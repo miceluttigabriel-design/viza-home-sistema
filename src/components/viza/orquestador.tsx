@@ -442,7 +442,7 @@ export function Orquestador({ user, onGoBase, onGoSales, onGoCrm, onGoGestion }:
 
       {/* ─── Barra superior ─── */}
       <header className="sticky top-0 z-40 border-b border-white/10 bg-black/80 backdrop-blur">
-        <div className="relative max-w-7xl mx-auto px-4 sm:px-6 py-3 flex flex-wrap items-center justify-center gap-x-5 gap-y-2">
+        <div className="relative max-w-7xl mx-auto px-4 sm:px-6 py-3 flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
           <div className="text-center sm:text-left">
             <h1 className="text-base sm:text-xl lg:text-2xl font-black tracking-tight text-white leading-none">
               SISTEMA ORQUESTADOR DE{" "}
@@ -473,7 +473,7 @@ export function Orquestador({ user, onGoBase, onGoSales, onGoCrm, onGoGestion }:
           {esSupremo && onGoGestion && (
             <button
               onClick={onGoGestion}
-              className="h-9 px-4 rounded-xl font-bold text-xs flex items-center gap-2 transition-all shadow-sm hover:brightness-110 lg:absolute lg:right-0 lg:top-1/2 lg:-translate-y-1/2"
+              className="h-9 px-4 rounded-xl font-bold text-xs flex items-center gap-2 transition-all shadow-sm hover:brightness-110 shrink-0 md:ml-auto"
               style={{ background: "linear-gradient(135deg, #b89853 0%, #D9B86B 100%)", color: AZUL_OSC }}
               title="Gestión de Accesos y Contraseñas"
             >
