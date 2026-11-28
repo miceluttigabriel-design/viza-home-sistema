@@ -390,7 +390,6 @@ function CasaCentral({ cx = 780, base = 450 }: { cx?: number; base?: number }) {
         stroke="#3b82f6"
         strokeOpacity="0.8"
         strokeWidth="1.5"
-        filter="url(#glow)"
       />
       <polygon
         points={`${cx},${base - 50} ${cx + 240},${base} ${cx},${base + 50} ${cx - 240},${base}`}
@@ -405,10 +404,6 @@ function CasaCentral({ cx = 780, base = 450 }: { cx?: number; base?: number }) {
         width={CENTRAL_W}
         height={CENTRAL_H}
         preserveAspectRatio="xMidYMid meet"
-        style={{
-          filter:
-            "drop-shadow(0 12px 14px rgba(0,0,0,0.55)) drop-shadow(0 0 22px rgba(56,160,255,0.22))",
-        }}
       />
     </g>
   );
