@@ -3,7 +3,6 @@
 import { useEffect, useState, useCallback, useRef, Fragment, useMemo } from "react";
 import {
   Search,
-  LogOut,
   Plus,
   X,
   Calculator,
@@ -18,11 +17,9 @@ import {
   Clock,
   Gift,
   AlertTriangle,
-  KeyRound,
   LayoutGrid,
   Check,
 } from "lucide-react";
-import { signOut } from "next-auth/react";
 import { toast } from "sonner";
 import {
   useCotizacionStore,
@@ -43,7 +40,6 @@ import { PlanCheque } from "./plan-cheque";
 import { PlanMayorista } from "./plan-mayorista";
 import { PlanEspecial } from "./plan-especial";
 import { CostoInterno, extractCosto } from "./costo-interno";
-import { CambiarContrasena } from "@/components/viza/cambiar-contrasena";
 import { ENCARGADOS_SUCURSAL } from "@/lib/encargados-sucursal";
 import { esProductoRegalo } from "@/lib/producto-regalo";
 import { StockSucursalChips } from "./stock-sucursal-chips";
@@ -393,8 +389,6 @@ export function SalesPanel({ user, onGoAdmin, onGoGestion, isSupremo, onGoBase, 
       document.removeEventListener("keydown", alEscape);
     };
   }, [presupuestarOpen]);
-  // Modal: cambiar mi propia contraseña (visible para todos los roles)
-  const [cambiarContrasenaOpen, setCambiarContrasenaOpen] = useState(false);
   // === ETIQUETAS (Task 86) ===
   // Creadas por el supremo: SOLO LECTURA, se cargan 1 vez al montar para
   // pintar bolitas/fondos y el listado por etiqueta. Si falla (o todavía
@@ -1535,13 +1529,9 @@ export function SalesPanel({ user, onGoAdmin, onGoGestion, isSupremo, onGoBase, 
             <span aria-hidden="true" className="order-3 basis-full w-full h-0" />
           </div>
 
-          {/* LADO DERECHO: Avatar + Cambiar contraseña (ENTRE MEDIO) + Cerrar sesión.
-              Task 132 (pedido del dueño): el chip CAMBIO R$/US$ (MOSTRADOR,
-              Task 87B) fue retirado de este header — cambio apenas visual,
-              la tasa de cambio se ve y se edita SOLO dentro de la Base.
-              Task 111: ml-auto en TODOS los tamaños (sin lg:ml-0) — si la
-              fila se parte, este grupo baja a una fila propia alineada a
-              la derecha, sin encimarse con los botones. */}
+          {/* LADO DERECHO: solo el Avatar. Pedido del dueño: CAMBIAR
+              CONTRASEÑA y CERRAR SESIÓN viven ÚNICAMENTE al lado del
+              usuario en el Orquestador, para todos los roles. */}
           <div className="flex items-center gap-2 sm:gap-3 shrink-0 ml-auto">
             <div
               className="h-9 w-9 rounded-full flex items-center justify-center text-xs font-bold shrink-0 cursor-default"
@@ -1551,53 +1541,9 @@ export function SalesPanel({ user, onGoAdmin, onGoGestion, isSupremo, onGoBase, 
             >
               {(user.name || user.email).charAt(0).toUpperCase()}
             </div>
-            {/* Cambiar contraseña - ENTRE MEDIO del usuario y Cerrar sesión
-                Task 143 (pedido del dueño): ambos botones ahora son DORADOS
-                plenos para destacar sobre el fondo azul del panel (antes eran
-                translúcidos y se perdían). Mismos iconos y acciones. */}
-            <button
-              onClick={() => setCambiarContrasenaOpen(true)}
-              className="h-9 w-9 rounded-xl flex items-center justify-center transition-all border shadow-md hover:brightness-110 shrink-0"
-              style={{
-                background: `linear-gradient(135deg, ${DORADO_OSCURO} 0%, ${DORADO} 55%, ${DORADO_CLARO} 100%)`,
-                color: AZUL_OSCURO,
-                borderColor: DORADO,
-              }}
-              title="Cambiar mi contraseña"
-              aria-label="Cambiar mi contraseña"
-            >
-              <KeyRound className="h-4 w-4" />
-            </button>
-            {/* Cerrar sesión - AL LADO DEL USUARIO, LADO DERECHO (justo después del avatar) */}
-            <button
-              onClick={() => signOut({ callbackUrl: "/" })}
-              className="h-9 w-9 rounded-xl flex items-center justify-center transition-all border shadow-md hover:brightness-110 shrink-0"
-              style={{
-                background: `linear-gradient(135deg, ${DORADO_OSCURO} 0%, ${DORADO} 55%, ${DORADO_CLARO} 100%)`,
-                color: AZUL_OSCURO,
-                borderColor: DORADO,
-              }}
-              title="Cerrar sesión"
-              aria-label="Cerrar sesión"
-            >
-              <LogOut className="h-4 w-4" />
-            </button>
           </div>
         </div>
       </header>
-
-      {/* Modal: Cambiar mi contraseña (visible para todos los roles autenticados)
-          IMPORTANTE: este modal vive FUERA del <header> (hermano, en la raíz).
-          El header usa backdrop-blur y backdrop-filter crea un "containing
-          block" para position:fixed: si el modal quedara dentro, su fixed
-          inset-0 se calcularía contra el header y el cuadro saldría cortado
-          (mismo bug del modal CRM, ya corregido). En gestion-accesos.tsx se
-          monta fuera del header, por eso allí nunca se cortó. */}
-      <CambiarContrasena
-        email={user.email}
-        open={cambiarContrasenaOpen}
-        onClose={() => setCambiarContrasenaOpen(false)}
-      />
 
       {/* ══════════════════════════════════════════════════════════════
           MODAL · LISTA DE CLASIFICADOS (Task 143, pedido del dueño)

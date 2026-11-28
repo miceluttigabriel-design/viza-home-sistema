@@ -8,7 +8,6 @@ import {
   ArrowUpDown,
   Search,
   ShoppingCart,
-  LogOut,
   X,
   Check,
   Trash2,
@@ -23,12 +22,10 @@ import {
   FileSpreadsheet,
   Tag,
   Pencil,
-  KeyRound,
   Coins,
   DatabaseBackup,
   Send,
 } from "lucide-react";
-import { signOut } from "next-auth/react";
 import { toast } from "sonner";
 import { formatPYG } from "@/lib/format";
 import { hashtagCeldaRoja, hoyParaguay } from "@/lib/hashtag-formato";
@@ -43,7 +40,6 @@ import { puedeUsarEncargadoCompra } from "@/lib/acceso-encargado-compra";
 // la ventana con la necesidad de compra de la red (mismo motor del
 // Departamento de Compra, sin salir de la lista de productos).
 import { DeterminarCompras } from "./determinar-compras";
-import { CambiarContrasena } from "@/components/viza/cambiar-contrasena";
 // Task 107 (pedido del dueño): el mini cuadrito de última actualización de stock
 // (el mismo del panel de ventas, Task 105) también DENTRO DE LA BASE.
 import { StockImportInfoCard } from "./stock-import-info-card";
@@ -544,9 +540,6 @@ export function AdminPanel({ user, onGoSales, onGoGestion, isSupremo, onGoOrques
   const [search, setSearch] = useState("");
   const [loadingProducts, setLoadingProducts] = useState(true);
   const [dirty, setDirty] = useState<Record<string, any>>({}); // id -> form de cambios
-  // Modal de cambio de contraseña propia (visible para todos los roles autenticados)
-  const [cambiarContrasenaOpen, setCambiarContrasenaOpen] = useState(false);
-  const onOpenCambiarContrasena = () => setCambiarContrasenaOpen(true);
   // Etiquetas de colores por producto: { [productId]: "verde" | "azul" | "dorado" | "rojo" }
   const [productLabels, setProductLabels] = useState<Record<string, string>>({});
   // Fila ACTIVA (solo visual): id del producto cuya linea queda pintada al
@@ -1332,27 +1325,6 @@ export function AdminPanel({ user, onGoSales, onGoGestion, isSupremo, onGoOrques
               </button>
             )}
 
-            {/* 4. Clave de cambiar contraseña */}
-            <button
-              onClick={onOpenCambiarContrasena}
-              className="h-9 w-9 rounded-xl flex items-center justify-center transition-colors shadow-sm hover:brightness-110"
-              style={{ background: "linear-gradient(135deg, #b89853 0%, #D9B86B 100%)", color: "#0d3d5e" }}
-              title="Cambiar mi contraseña"
-              aria-label="Cambiar mi contraseña"
-            >
-              <KeyRound className="h-4 w-4" />
-            </button>
-
-            {/* 5. Cerrar sesión */}
-            <button
-              onClick={() => signOut({ callbackUrl: "/" })}
-              className="h-9 w-9 rounded-xl flex items-center justify-center transition-colors shadow-sm hover:brightness-110"
-              style={{ background: "linear-gradient(135deg, #b89853 0%, #D9B86B 100%)", color: "#0d3d5e" }}
-              title="Cerrar sesión"
-              aria-label="Cerrar sesión"
-            >
-              <LogOut className="h-4 w-4" />
-            </button>
           </div>
 
           {/* Task 107 (pedido del dueño): MINI CUADRITO "última actualización de
@@ -1386,13 +1358,6 @@ export function AdminPanel({ user, onGoSales, onGoGestion, isSupremo, onGoOrques
           </div>
         </div>
       </header>
-
-      {/* Modal: Cambiar mi contraseña */}
-      <CambiarContrasena
-        email={user.email}
-        open={cambiarContrasenaOpen}
-        onClose={() => setCambiarContrasenaOpen(false)}
-      />
 
       {/* Modal: CREAR ETIQUETA (Task 84, solo supremo_admin) — montado
           SOLO cuando está abierto, así arranca limpio en cada apertura. */}

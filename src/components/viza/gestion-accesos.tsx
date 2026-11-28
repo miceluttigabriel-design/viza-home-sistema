@@ -3,7 +3,6 @@
 import { useEffect, useState } from "react";
 import {
   ShoppingCart,
-  LogOut,
   Search,
   KeyRound,
   Eye,
@@ -25,9 +24,7 @@ import {
   X,
   Trash2,
 } from "lucide-react";
-import { signOut } from "next-auth/react";
 import { toast } from "sonner";
-import { CambiarContrasena } from "@/components/viza/cambiar-contrasena";
 // Lista de encargados de sucursal con acceso al CRM (la MISMA lista que usa
 // la API /api/crm/ranking para decidir quién ve el CRM). Lib estática y
 // client-safe: no importa Prisma ni la base (ver cabecera del archivo).
@@ -385,8 +382,6 @@ export function GestionAccesos({ user, onGoSales, onGoAdmin, onGoOrquestador }: 
   const [pollingActivo, setPollingActivo] = useState(true);
   // Estado para sonido de notificaciones en tiempo real
   const [sonidoActivo, setSonidoActivo] = useState(true);
-  // Modal: cambiar mi propia contraseña (visible también para el supremo)
-  const [cambiarContrasenaOpen, setCambiarContrasenaOpen] = useState(false);
   // Modal: crear usuario nuevo (Task 77, pedido del dueño). Usa el POST
   // /api/admin/usuarios que YA existía en el sistema (la API solo deja al
   // SUPREMO). Sector y sucursal se asignan solos si el email está en los
@@ -1055,34 +1050,9 @@ export function GestionAccesos({ user, onGoSales, onGoAdmin, onGoOrquestador }: 
             <div className="h-9 w-9 rounded-full flex items-center justify-center text-xs font-bold" style={{ background: "linear-gradient(135deg, #b89853 0%, #D9B86B 100%)", color: "#0d3d5e" }}>
               {(user.name || user.email).charAt(0).toUpperCase()}
             </div>
-            <button
-              onClick={() => setCambiarContrasenaOpen(true)}
-              className="h-9 w-9 rounded-xl flex items-center justify-center transition-all shadow-sm hover:brightness-110"
-              style={{ background: "linear-gradient(135deg, #b89853 0%, #D9B86B 100%)", color: "#0d3d5e" }}
-              title="Cambiar mi contraseña"
-              aria-label="Cambiar mi contraseña"
-            >
-              <KeyRound className="h-4 w-4" />
-            </button>
-            <button
-              onClick={() => signOut({ callbackUrl: "/" })}
-              className="h-9 w-9 rounded-xl flex items-center justify-center transition-all shadow-sm hover:brightness-110"
-              style={{ background: "linear-gradient(135deg, #b89853 0%, #D9B86B 100%)", color: "#0d3d5e" }}
-              title="Cerrar sesión"
-              aria-label="Cerrar sesión"
-            >
-              <LogOut className="h-4 w-4" />
-            </button>
           </div>
         </div>
       </header>
-
-      {/* Modal: Cambiar mi contraseña */}
-      <CambiarContrasena
-        email={user.email}
-        open={cambiarContrasenaOpen}
-        onClose={() => setCambiarContrasenaOpen(false)}
-      />
 
       <main className="max-w-[1800px] mx-auto px-4 sm:px-6 lg:px-8 py-6 space-y-5">
         {/* Tarjeta de resumen (Task 76: tarjetas por tipo; Task 139: la

@@ -18,8 +18,10 @@
 
 import { useEffect, useRef, useState } from "react";
 import type { CSSProperties, ReactNode } from "react";
-import { Database, Calculator, Network, BarChart3, Lock } from "lucide-react";
+import { Database, Calculator, Network, BarChart3, Lock, KeyRound, LogOut } from "lucide-react";
+import { signOut } from "next-auth/react";
 import { accesosDeUsuario } from "@/lib/acceso-modulos";
+import { CambiarContrasena } from "@/components/viza/cambiar-contrasena";
 
 const SUCURSALES_CUADROS = ["NUEVA ESPERANZA", "KATUETE", "LA PALOMA", "SALTOS DEL GUAIRA"] as const;
 
@@ -406,6 +408,9 @@ function CasaCentral({ cx = 780, base = 450 }: { cx?: number; base?: number }) {
 
 export function Orquestador({ user, onGoBase, onGoSales, onGoCrm, onGoGestion }: OrquestadorProps) {
   const inicial = (user.name || user.email).charAt(0).toUpperCase();
+  // Pedido del dueño: CAMBIAR CONTRASEÑA y CERRAR SESIÓN viven SOLAMENTE al
+  // lado del usuario en este header del Orquestador, para TODOS los roles.
+  const [cambiarContrasenaOpen, setCambiarContrasenaOpen] = useState(false);
   const accesos = accesosDeUsuario(user);
   const esSupremo = accesos.esSupremo;
   const etiquetaUsuario =
@@ -468,6 +473,40 @@ export function Orquestador({ user, onGoBase, onGoSales, onGoCrm, onGoGestion }:
               </p>
             </div>
           </div>
+
+          {/* CAMBIAR CONTRASEÑA + CERRAR SESIÓN — al lado del usuario,
+              para todos los roles. Fuera de estos botones no se muestran. */}
+          <div className="flex items-center gap-2 shrink-0">
+            <button
+              type="button"
+              onClick={() => setCambiarContrasenaOpen(true)}
+              className="h-9 w-9 rounded-xl flex items-center justify-center shadow-md hover:brightness-110 transition-all shrink-0"
+              style={{
+                background: "linear-gradient(135deg, #b89853 0%, #D9B86B 55%, #efd89d 100%)",
+                color: AZUL_OSC,
+                border: "1px solid #D9B86B",
+              }}
+              title="Cambiar mi contraseña"
+              aria-label="Cambiar mi contraseña"
+            >
+              <KeyRound className="h-4 w-4" />
+            </button>
+            <button
+              type="button"
+              onClick={() => signOut({ callbackUrl: "/" })}
+              className="h-9 w-9 rounded-xl flex items-center justify-center shadow-md hover:brightness-110 transition-all shrink-0"
+              style={{
+                background: "linear-gradient(135deg, #b89853 0%, #D9B86B 55%, #efd89d 100%)",
+                color: AZUL_OSC,
+                border: "1px solid #D9B86B",
+              }}
+              title="Cerrar sesión"
+              aria-label="Cerrar sesión"
+            >
+              <LogOut className="h-4 w-4" />
+            </button>
+          </div>
+
           {esSupremo && onGoGestion && (
             <button
               onClick={onGoGestion}
@@ -480,6 +519,14 @@ export function Orquestador({ user, onGoBase, onGoSales, onGoCrm, onGoGestion }:
           )}
         </div>
       </header>
+
+      {/* Modal fuera del header: el backdrop-blur del header crea un
+          containing block y recortaría un position:fixed puesto adentro. */}
+      <CambiarContrasena
+        email={user.email}
+        open={cambiarContrasenaOpen}
+        onClose={() => setCambiarContrasenaOpen(false)}
+      />
 
       <main className="relative z-10 flex-1 flex flex-col items-center pt-4 pb-10">
         {/* ═══ ECOSISTEMA (pantallas grandes) ═══ */}
