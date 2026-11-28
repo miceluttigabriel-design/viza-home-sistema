@@ -105,9 +105,7 @@ export default function Home() {
         onGoSales={() => irA("sales")}
         onGoCrm={() => irA("crm")}
         onGoBase={accesos.puedeVerBase ? () => irA("base") : undefined}
-        // DEPARTAMENTO DISTRIBUCIÓN/LOGÍSTICA: con STOCK GENERAL eliminado,
-        // abre LA BASE, donde están las cantidades por sucursal.
-        onGoDistribucion={accesos.puedeVerBase ? () => irA("base") : undefined}
+        // DEPARTAMENTO DISTRIBUCIÓN/LOGÍSTICA: EN DESARROLLO, sin acceso para nadie.
         onGoCompra={verEncargadoCompra ? () => irA("compra") : undefined}
         onGoGestion={accesos.esSupremo ? () => irA("gestion") : undefined}
       />

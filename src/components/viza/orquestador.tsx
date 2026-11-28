@@ -51,7 +51,6 @@ interface OrquestadorProps {
   onGoCrm: () => void;
   onGoGestion?: () => void;
   onGoCompra?: () => void; // se conserva por compatibilidad: page.tsx todavía la pasa, ya no se dibuja en el Orquestador
-  onGoDistribucion?: () => void;
 }
 
 const GLASS: CSSProperties = {
@@ -70,19 +69,29 @@ function Tarjeta({
   titulo,
   onClick,
   bloqueado = false,
+  desarrollo = false,
   hint,
 }: {
   icon: ReactNode;
   titulo: ReactNode;
   onClick?: () => void;
   bloqueado?: boolean;
+  desarrollo?: boolean;
   hint?: string;
 }) {
-  const estilo: CSSProperties = {
-    background: "linear-gradient(135deg, #b89853 0%, #D9B86B 55%, #efd89d 100%)",
-    border: "1.5px solid #8a6d2f",
-    boxShadow: "0 0 22px rgba(217,184,107,0.40), inset 0 0 18px rgba(255,255,255,0.30)",
-  };
+  // Pedido del dueño: DISTRIBUCIÓN/LOGÍSTICA queda en rojo, EN DESARROLLO
+  // y sin acceso para nadie. Es solo visual: el módulo no se abre.
+  const estilo: CSSProperties = desarrollo
+    ? {
+        background: "linear-gradient(135deg, #fee2e2 0%, #fecaca 100%)",
+        border: "1.5px solid #b91c1c",
+        boxShadow: "0 0 22px rgba(185,28,28,0.28), inset 0 0 18px rgba(255,255,255,0.35)",
+      }
+    : {
+        background: "linear-gradient(135deg, #b89853 0%, #D9B86B 55%, #efd89d 100%)",
+        border: "1.5px solid #8a6d2f",
+        boxShadow: "0 0 22px rgba(217,184,107,0.40), inset 0 0 18px rgba(255,255,255,0.30)",
+      };
   const cuerpo = (
     <>
       <span className="absolute inset-x-0 top-0 h-[3px]" style={{ background: "rgba(0,0,0,0.22)" }} />
@@ -93,10 +102,20 @@ function Tarjeta({
         {icon}
       </div>
       <div className="min-w-0 flex-1">
-        <div className="text-[12px] font-black text-black leading-tight tracking-tight">{titulo}</div>
+        <div
+          className={`text-[12px] font-black leading-tight tracking-tight ${
+            desarrollo ? "text-red-900" : "text-black"
+          }`}
+        >
+          {titulo}
+        </div>
         {!onClick && (
           <p className="mt-1 text-[9.5px] font-black tracking-widest">
-            {bloqueado ? (
+            {desarrollo ? (
+              <span className="inline-flex items-center gap-1 text-red-700">
+                <Lock className="h-3 w-3" /> EN DESARROLLO · SIN ACCESO
+              </span>
+            ) : bloqueado ? (
               <span className="inline-flex items-center gap-1 text-black/70">
                 <Lock className="h-3 w-3" /> SIN ACCESO
               </span>
@@ -109,13 +128,17 @@ function Tarjeta({
     </>
   );
   const base = "relative overflow-hidden h-full w-full rounded-xl px-3 flex items-center gap-2.5 text-left";
-  const title = bloqueado ? "Sin acceso para tu tipo de usuario" : hint;
+  const title = desarrollo
+    ? "Módulo en desarrollo — sin acceso para ningún usuario"
+    : bloqueado
+      ? "Sin acceso para tu tipo de usuario"
+      : hint;
   return onClick ? (
     <button type="button" onClick={onClick} title={title} className={`group ${base} cursor-pointer transition-all duration-200 hover:-translate-y-0.5 hover:brightness-110`} style={estilo}>
       {cuerpo}
     </button>
   ) : (
-    <div title={title} className={`${base} select-none ${bloqueado ? "opacity-55 grayscale" : "opacity-90"}`} style={{ ...estilo, borderStyle: "dashed" }}>
+    <div title={title} className={`${base} select-none ${desarrollo ? "opacity-100" : bloqueado ? "opacity-55 grayscale" : "opacity-90"}`} style={{ ...estilo, borderStyle: "dashed" }}>
       {cuerpo}
     </div>
   );
@@ -154,15 +177,14 @@ function CrmCard({ onClick }: { onClick: () => void }) {
     />
   );
 }
-function DistriCard({ onClick }: { onClick?: () => void }) {
-  const b = !onClick;
+function DistriCard() {
   return (
     <Tarjeta
-      icon={<Network className="h-5 w-5" style={{ color: "#000" }} />}
+      icon={<Network className="h-5 w-5" style={{ color: "#b91c1c" }} />}
       titulo="DEPARTAMENTO DISTRIBUCIÓN/LOGÍSTICA"
-      onClick={onClick}
-      bloqueado={b}
-      hint="abrir La Base"
+      bloqueado
+      desarrollo
+      hint="Módulo en desarrollo — sin acceso para ningún usuario"
     />
   );
 }
@@ -375,7 +397,7 @@ function CasaCentral({ cx = 780, base = 450 }: { cx?: number; base?: number }) {
   );
 }
 
-export function Orquestador({ user, onGoBase, onGoSales, onGoCrm, onGoGestion, onGoDistribucion }: OrquestadorProps) {
+export function Orquestador({ user, onGoBase, onGoSales, onGoCrm, onGoGestion }: OrquestadorProps) {
   const inicial = (user.name || user.email).charAt(0).toUpperCase();
   const accesos = accesosDeUsuario(user);
   const esSupremo = accesos.esSupremo;
@@ -513,7 +535,7 @@ export function Orquestador({ user, onGoBase, onGoSales, onGoCrm, onGoGestion, o
           <p style={{ position: "absolute", left: R.panelAuto.x, top: 312, width: R.panelAuto.w }} className="text-center text-[11px] font-black tracking-[0.16em] text-white">
             AUTOMATIZACIÓN / INTEGRACIÓN
           </p>
-          <div style={place(R.distri)}><DistriCard onClick={onGoDistribucion} /></div>
+          <div style={place(R.distri)}><DistriCard /></div>
 
           {/* Cartel arriba de la Casa Central */}
           <div style={place(R.centralBanner)}><CentralBanner /></div>
@@ -532,7 +554,7 @@ export function Orquestador({ user, onGoBase, onGoSales, onGoCrm, onGoGestion, o
           <Conector color={C_COTIZ} />
           <div className="h-[76px]"><CrmCard onClick={onGoCrm} /></div>
           <Conector color={C_CRM} />
-          <div className="h-[76px]"><DistriCard onClick={onGoDistribucion} /></div>
+          <div className="h-[76px]"><DistriCard /></div>
           <Conector color={C_DISTRI} />
           <div className="grid grid-cols-1 gap-2.5">
             {SUCURSALES_CUADROS.map((nombre) => (
