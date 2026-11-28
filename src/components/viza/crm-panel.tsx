@@ -502,17 +502,6 @@ export function CrmPanel({
                     mostrarAprobadas ? "sm:grid-cols-3" : "sm:grid-cols-2"
                   }`}
                 >
-                  <div className="rounded-xl border border-stone-200 bg-stone-50 p-4">
-                    <p className="text-[10px] font-black uppercase tracking-widest text-stone-400">
-                      Emitidos
-                    </p>
-                    <p className="text-3xl font-black text-stone-800 mt-1">
-                      {miFila ? ValorPlan(miFila, plan) : 0}
-                    </p>
-                    <p className="text-[11px] text-stone-500 mt-1">
-                      {plan === "TODOS" ? "Todos los planes" : `Plan ${labelPlan(plan)}`}
-                    </p>
-                  </div>
                   {mostrarAprobadas && (
                     <div className="rounded-xl border border-stone-200 bg-stone-50 p-4">
                       <p className="text-[10px] font-black uppercase tracking-widest text-stone-400">
@@ -528,6 +517,17 @@ export function CrmPanel({
                       </p>
                     </div>
                   )}
+                  <div className="rounded-xl border border-stone-200 bg-stone-50 p-4">
+                    <p className="text-[10px] font-black uppercase tracking-widest text-stone-400">
+                      Emitidos
+                    </p>
+                    <p className="text-3xl font-black text-stone-800 mt-1">
+                      {miFila ? ValorPlan(miFila, plan) : 0}
+                    </p>
+                    <p className="text-[11px] text-stone-500 mt-1">
+                      {plan === "TODOS" ? "Todos los planes" : `Plan ${labelPlan(plan)}`}
+                    </p>
+                  </div>
                   <div className="rounded-xl border border-stone-200 bg-stone-50 p-4">
                     <p className="text-[10px] font-black uppercase tracking-widest text-stone-400">
                       Último
@@ -600,10 +600,10 @@ export function CrmPanel({
                       {modo === "general" && (
                         <th className="px-3 py-2 text-left w-[220px]">Sucursal</th>
                       )}
-                      <th className="px-3 py-2 text-center w-24">Emitidos</th>
                       {mostrarAprobadas && (
                         <th className="px-3 py-2 text-center w-24">Aprobadas</th>
                       )}
+                      <th className="px-3 py-2 text-center w-24">Emitidos</th>
                       <th className="px-3 py-2 text-center w-20">Último</th>
                     </tr>
                   </thead>
@@ -675,11 +675,6 @@ export function CrmPanel({
                               )}
                             </td>
                           )}
-                          <td className="px-3 py-2 text-center">
-                            <span className="text-base font-extrabold text-stone-800">
-                              {ValorPlan(f, plan)}
-                            </span>
-                          </td>
                           {mostrarAprobadas && (
                             <td className="px-3 py-2 text-center">
                               <span
@@ -691,6 +686,11 @@ export function CrmPanel({
                               </span>
                             </td>
                           )}
+                          <td className="px-3 py-2 text-center">
+                            <span className="text-base font-extrabold text-stone-800">
+                              {ValorPlan(f, plan)}
+                            </span>
+                          </td>
                           <td className="px-3 py-2 text-center text-xs text-stone-500">
                             {fmtFechaCorta(f.ultimo)}
                           </td>
