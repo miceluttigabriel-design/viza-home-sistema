@@ -4,9 +4,9 @@ import { authOptions } from "@/lib/auth";
 import { db } from "@/lib/db";
 import ExcelJS from "exceljs";
 import { esEmailSoloLectura } from "@/lib/usuarios-consulta";
-import { idsPorCapacidad, leerCapacidades } from "@/lib/producto-capacidad";
-import { idsPorCores, leerCores } from "@/lib/producto-cores";
-import { aplicarCondicionesEtiqueta, condicionesEtiqueta } from "@/lib/filtro-etiqueta";
+import { leerCapacidades } from "@/lib/producto-capacidad";
+import { leerCores } from "@/lib/producto-cores";
+import { whereParaFiltrosBase } from "@/lib/filtros-base-export";
 
 // ═══════════════════════════════════════════════════════════════════════════
 // TASK 167 - EXPORTAR LISTA DE PRECIOS (pedido del dueño)
@@ -53,69 +53,13 @@ export async function GET(req: NextRequest) {
     const { searchParams } = new URL(req.url);
     const scope = searchParams.get("scope") === "filtrado" ? "filtrado" : "completa";
 
-    const where: Record<string, unknown> = {};
-
-    if (scope === "filtrado") {
-      const category = searchParams.get("category");
-      const sku = searchParams.get("sku");
-      const search = searchParams.get("search");
-      const etiquetaColor = searchParams.get("etiquetaColor");
-
-      if (category && category !== "Todas") where.category = category;
-      if (sku) where.sku = { contains: sku };
-
-      // ─── Filtro por etiqueta (misma regla combinada que /api/products) ───
-      const condsEtiqueta = await condicionesEtiqueta(etiquetaColor, veBaseCompleta);
-      aplicarCondicionesEtiqueta(where, condsEtiqueta);
-
-      if (search) {
-        const orList: Record<string, unknown>[] = [
-          { name: { contains: search, mode: "insensitive" } },
-          { sku: { contains: search, mode: "insensitive" } },
-          { brand: { contains: search, mode: "insensitive" } },
-          { subcategory: { contains: search, mode: "insensitive" } },
-          { fabricante: { contains: search, mode: "insensitive" } },
-          { tipo: { contains: search, mode: "insensitive" } },
-          { marca: { contains: search, mode: "insensitive" } },
-          { modelo: { contains: search, mode: "insensitive" } },
-          { referencia: { contains: search, mode: "insensitive" } },
-        ];
-        const idsCap = await idsPorCapacidad(search.trim(), null);
-        if (idsCap.length > 0) orList.push({ id: { in: idsCap } });
-        const idsCores = await idsPorCores(search.trim(), null);
-        if (idsCores.length > 0) orList.push({ id: { in: idsCores } });
-        where.OR = orList;
-      }
-
-      // ─── Filtros por columna (espejo de /api/products) ───
-      let columnFilters: Record<string, string[]> = {};
-      const filtersParam = searchParams.get("filters");
-      if (filtersParam) {
-        try {
-          const parsed = JSON.parse(filtersParam);
-          if (parsed && typeof parsed === "object" && !Array.isArray(parsed)) {
-            for (const [k, v] of Object.entries(parsed)) {
-              if (Array.isArray(v) && v.length > 0) columnFilters[k] = v.map(String);
-            }
-          }
-        } catch {
-          // filtros inválidos → se ignoran (igual que el GET)
-        }
-      }
-      for (const [col, values] of Object.entries(columnFilters)) {
-        if (col === "capacidad") {
-          const idsCap = await idsPorCapacidad(null, values);
-          where.id = { in: idsCap.length > 0 ? idsCap : ["__sin_coincidencia__"] };
-          continue;
-        }
-        if (col === "cores") {
-          const idsCores = await idsPorCores(null, values);
-          where.id = { in: idsCores.length > 0 ? idsCores : ["__sin_coincidencia__"] };
-          continue;
-        }
-        where[col] = { in: values };
-      }
-    }
+    // Mismo `where` que el GET /api/products y que el relatorio de compras.
+    // Una sola implementación (src/lib/filtros-base-export.ts) para que los
+    // exports nunca se desincronicen de lo que está en pantalla.
+    const where =
+      scope === "filtrado"
+        ? await whereParaFiltrosBase(searchParams, veBaseCompleta)
+        : {};
 
     // Traer todas las filas del alcance elegido. 3.500 productos pesan poco y
     // entran en una sola consulta (el Excel se arma en memoria).

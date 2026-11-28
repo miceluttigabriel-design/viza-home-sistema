@@ -630,6 +630,7 @@ export function AdminPanel({ user, onGoSales, onGoGestion, isSupremo, onGoOrques
   // compra de la red, calculada por el mismo motor del Departamento de
   // Compra. Solo la abren los usuarios con acceso a ese módulo.
   const [determinarComprasOpen, setDeterminarComprasOpen] = useState(false);
+  const [exportandoRelatorioCompras, setExportandoRelatorioCompras] = useState(false);
 
   // Cargar etiquetas creadas (una vez al montar la Base). Si falla o aún
   // no existe la tabla, quedan solo las 4 fijas de siempre y nada se rompe
@@ -955,6 +956,63 @@ export function AdminPanel({ user, onGoSales, onGoGestion, isSupremo, onGoOrques
       });
     } finally {
       setExportandoPrecios(false);
+    }
+  };
+
+  // ─── EXPORTAR RELATORIO DE COMPRAS (pedido del dueño) ───
+  // Botón al lado de COMPRAS. Usa EXACTAMENTE los filtros de la Base
+  // (búsqueda, proveedor, etiquetas, columnas — combinables) que ya arma
+  // paramsDeFiltros(). Sin filtros, el backend baja todos los códigos que
+  // disparan la regla MIN/MAX. El Excel trae COD, DESCRIPCION, COLOR,
+  // CANTIDAD A COMPRAR, PRIORIDAD y los ULTIMOS VENDIDOS DEL MES.
+  const exportarRelatorioCompras = async () => {
+    if (exportandoRelatorioCompras) return;
+    setExportandoRelatorioCompras(true);
+    const toastId = toast.loading("Generando el relatorio de compras...");
+    try {
+      const params = paramsDeFiltros();
+      const res = await fetch(
+        `/api/stock/compra/exportar-relatorio?${params.toString()}`,
+        { cache: "no-store" }
+      );
+      if (!res.ok) {
+        const data = await res.json().catch(() => ({}));
+        throw new Error(data?.error || `Error HTTP ${res.status}`);
+      }
+      const totalExportado = Number(res.headers.get("X-Total-Productos") || "0");
+      if (totalExportado === 0) {
+        toast.warning(
+          "No hay códigos para comprar con los filtros activos de la Base.",
+          { id: toastId, duration: 8000 }
+        );
+        return;
+      }
+      let filename = "RELATORIO_COMPRAS.xlsx";
+      const cd = res.headers.get("Content-Disposition") || "";
+      const m = /filename="([^"]+)"/i.exec(cd);
+      if (m) filename = m[1];
+      const blob = await res.blob();
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = filename;
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      URL.revokeObjectURL(url);
+      toast.success(
+        `Relatorio listo: ${totalExportado} código${
+          totalExportado === 1 ? "" : "s"
+        } a comprar con los filtros de la Base.`,
+        { id: toastId, duration: 8000 }
+      );
+    } catch (error) {
+      toast.error(`No se pudo exportar: ${(error as Error).message}`, {
+        id: toastId,
+        duration: 12000,
+      });
+    } finally {
+      setExportandoRelatorioCompras(false);
     }
   };
 
@@ -1572,6 +1630,27 @@ export function AdminPanel({ user, onGoSales, onGoGestion, isSupremo, onGoOrques
                   >
                     <ShoppingCart className="h-3 w-3" />
                     COMPRAS
+                  </button>
+                )}
+
+                {/* EXPORTAR RELATORIO DE COMPRAS (pedido del dueño) — al lado
+                    de COMPRAS. Mismo acceso y mismos filtros de la Base: si
+                    no hay filtros baja todos los códigos según MIN/MAX; si
+                    hay proveedor, etiqueta, búsqueda o columnas, baja solo
+                    esa intersección (se pueden combinar). El Excel trae COD,
+                    DESCRIPCION, COLOR, CANTIDAD A COMPRAR, PRIORIDAD y los
+                    ULTIMOS VENDIDOS DEL MES por sucursal. */}
+                {puedeUsarEncargadoCompra(user.email, user.role) && !esLectura && (
+                  <button
+                    id="btn-exportar-relatorio-compras"
+                    onClick={() => void exportarRelatorioCompras()}
+                    disabled={exportandoRelatorioCompras}
+                    className="h-7 px-2.5 rounded-lg text-white font-bold text-[11px] flex items-center gap-1 hover:brightness-110 transition-colors disabled:opacity-60 disabled:cursor-wait"
+                    style={{ background: "linear-gradient(135deg, #8a6d2f 0%, #b08a3e 100%)" }}
+                    title="Exportar a Excel el relatorio de compras respetando los filtros de la Base: código, descripción, color, cantidad a comprar, prioridad y últimos vendidos del mes"
+                  >
+                    <FileSpreadsheet className="h-3 w-3" />
+                    {exportandoRelatorioCompras ? "EXPORTANDO…" : "EXPORTAR RELATORIO DE COMPRAS"}
                   </button>
                 )}
 
