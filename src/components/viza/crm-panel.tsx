@@ -183,9 +183,6 @@ export function CrmPanel({
   const [guardandoSuc, setGuardandoSuc] = useState<string | null>(null);
   // Task 170: período de consulta. Por defecto, el MES PASADO.
   const [fechas, setFechas] = useState(() => rangoMes(-1));
-  const [preset, setPreset] = useState<"MES_PASADO" | "MES_ACTUAL" | "TODO" | "OTRO">(
-    "MES_PASADO"
-  );
   const { desde, hasta } = fechas;
 
   const cargar = useCallback(async (silent = false) => {
@@ -214,19 +211,6 @@ export function CrmPanel({
       setRefrescando(false);
     }
   }, [desde, hasta]);
-
-  // Cambia el período con los atajos (mes pasado / mes actual / todo).
-  const aplicarPreset = useCallback(
-    (nuevo: "MES_PASADO" | "MES_ACTUAL" | "TODO") => {
-      setPreset(nuevo);
-      setFechas(
-        nuevo === "TODO"
-          ? { desde: "", hasta: "" }
-          : rangoMes(nuevo === "MES_PASADO" ? -1 : 0)
-      );
-    },
-    []
-  );
 
   // Carga inicial.
   useEffect(() => {
@@ -417,36 +401,20 @@ export function CrmPanel({
           </div>
         )}
 
-        {/* ─── Filtro por PERÍODO (Task 170, pedido del dueño) ─── */}
-        {/* Arranca en el MES PASADO y permite cualquier rango de fechas para
-            consultar cuántos presupuestos se emitieron en cada mes. */}
+        {/* ─── Filtro por PERÍODO (pedido del dueño) ─── */}
+        {/* Sin atajos: MES PASADO / MES ACTUAL / TODO se eliminan. El rango
+            se define SOLO con los campos DESDE / HASTA (arranca en el mes
+            pasado igual que antes, pero ya no hay botones de preset). */}
         <div className="bg-white rounded-2xl border border-stone-200 shadow-sm px-4 py-3 flex flex-wrap items-center gap-2">
           <span className="text-[11px] font-bold uppercase tracking-wide text-stone-400 mr-1">
             PERÍODO:
           </span>
-          <Chip
-            activo={preset === "MES_PASADO"}
-            onClick={() => aplicarPreset("MES_PASADO")}
-          >
-            MES PASADO
-          </Chip>
-          <Chip
-            activo={preset === "MES_ACTUAL"}
-            onClick={() => aplicarPreset("MES_ACTUAL")}
-          >
-            MES ACTUAL
-          </Chip>
-          <Chip activo={preset === "TODO"} onClick={() => aplicarPreset("TODO")}>
-            TODO
-          </Chip>
-          <span className="mx-1 hidden sm:block h-5 w-px bg-stone-200" aria-hidden="true" />
           <label className="flex items-center gap-1.5 text-[11px] font-bold text-stone-500">
             DESDE
             <input
               type="date"
               value={desde}
               onChange={(e) => {
-                setPreset("OTRO");
                 setFechas((f) => ({ ...f, desde: e.target.value }));
               }}
               className="h-7 px-2 rounded-lg border border-stone-300 bg-white text-xs font-medium text-stone-700 focus:border-[#1e6ba8] focus:ring-2 focus:ring-blue-100 outline-none"
@@ -458,7 +426,6 @@ export function CrmPanel({
               type="date"
               value={hasta}
               onChange={(e) => {
-                setPreset("OTRO");
                 setFechas((f) => ({ ...f, hasta: e.target.value }));
               }}
               className="h-7 px-2 rounded-lg border border-stone-300 bg-white text-xs font-medium text-stone-700 focus:border-[#1e6ba8] focus:ring-2 focus:ring-blue-100 outline-none"
