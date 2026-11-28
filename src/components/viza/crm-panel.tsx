@@ -283,6 +283,12 @@ export function CrmPanel({
     [modo, sucursales]
   );
 
+  // Pedido del dueño: la columna APROBADAS viene del PEDIDO ESPECIAL. Solo
+  // tiene sentido en "TODOS" y en "PEDIDO ESPECIAL"; en CUOTA/CONTADO/
+  // MAYORISTA/SAFRA/CHEQUE el valor NO se muestra (ni en la card, ni en la
+  // tabla, ni en el pie). El dato sigue viniendo del server, no se pierde.
+  const mostrarAprobadas = plan === "TODOS" || plan === "ESPECIAL";
+
   const filas = useMemo(() => {
     return [...ranking]
       .filter((f) => modo !== "general" || filtro === "GENERAL" || f.sucursal === filtro)
@@ -296,7 +302,9 @@ export function CrmPanel({
   }, [ranking, modo, filtro, plan]);
 
   const sumaVista = filas.reduce((acc, f) => acc + ValorPlan(f, plan), 0);
-  const aprobadasVista = filas.reduce((acc, f) => acc + f.aprobadas, 0);
+  const aprobadasVista = mostrarAprobadas
+    ? filas.reduce((acc, f) => acc + f.aprobadas, 0)
+    : 0;
   const totalHeader =
     plan === "TODOS"
       ? totalGeneral
@@ -489,7 +497,11 @@ export function CrmPanel({
               </div>
             ) : (
               <>
-                <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 p-5">
+                <div
+                  className={`grid grid-cols-1 gap-3 p-5 ${
+                    mostrarAprobadas ? "sm:grid-cols-3" : "sm:grid-cols-2"
+                  }`}
+                >
                   <div className="rounded-xl border border-stone-200 bg-stone-50 p-4">
                     <p className="text-[10px] font-black uppercase tracking-widest text-stone-400">
                       Emitidos
@@ -501,15 +513,21 @@ export function CrmPanel({
                       {plan === "TODOS" ? "Todos los planes" : `Plan ${labelPlan(plan)}`}
                     </p>
                   </div>
-                  <div className="rounded-xl border border-stone-200 bg-stone-50 p-4">
-                    <p className="text-[10px] font-black uppercase tracking-widest text-stone-400">
-                      Aprobados
-                    </p>
-                    <p className="text-3xl font-black text-green-700 mt-1">
-                      {miFila?.aprobadas ?? 0}
-                    </p>
-                    <p className="text-[11px] text-stone-500 mt-1">Presupuestos aprobados</p>
-                  </div>
+                  {mostrarAprobadas && (
+                    <div className="rounded-xl border border-stone-200 bg-stone-50 p-4">
+                      <p className="text-[10px] font-black uppercase tracking-widest text-stone-400">
+                        Aprobados
+                      </p>
+                      <p className="text-3xl font-black text-green-700 mt-1">
+                        {miFila?.aprobadas ?? 0}
+                      </p>
+                      <p className="text-[11px] text-stone-500 mt-1">
+                        {plan === "ESPECIAL"
+                          ? "Pedidos especiales aprobados"
+                          : "Presupuestos aprobados"}
+                      </p>
+                    </div>
+                  )}
                   <div className="rounded-xl border border-stone-200 bg-stone-50 p-4">
                     <p className="text-[10px] font-black uppercase tracking-widest text-stone-400">
                       Último
@@ -583,7 +601,9 @@ export function CrmPanel({
                         <th className="px-3 py-2 text-left w-[220px]">Sucursal</th>
                       )}
                       <th className="px-3 py-2 text-center w-24">Emitidos</th>
-                      <th className="px-3 py-2 text-center w-24">Aprobadas</th>
+                      {mostrarAprobadas && (
+                        <th className="px-3 py-2 text-center w-24">Aprobadas</th>
+                      )}
                       <th className="px-3 py-2 text-center w-20">Último</th>
                     </tr>
                   </thead>
@@ -660,15 +680,17 @@ export function CrmPanel({
                               {ValorPlan(f, plan)}
                             </span>
                           </td>
-                          <td className="px-3 py-2 text-center">
-                            <span
-                              className={`text-sm font-bold ${
-                                f.aprobadas > 0 ? "text-green-700" : "text-stone-300"
-                              }`}
-                            >
-                              {f.aprobadas}
-                            </span>
-                          </td>
+                          {mostrarAprobadas && (
+                            <td className="px-3 py-2 text-center">
+                              <span
+                                className={`text-sm font-bold ${
+                                  f.aprobadas > 0 ? "text-green-700" : "text-stone-300"
+                                }`}
+                              >
+                                {f.aprobadas}
+                              </span>
+                            </td>
+                          )}
                           <td className="px-3 py-2 text-center text-xs text-stone-500">
                             {fmtFechaCorta(f.ultimo)}
                           </td>
@@ -691,10 +713,12 @@ export function CrmPanel({
             {plan !== "TODOS" ? ` · Plan ${labelPlan(plan)}` : ""}
           </span>
           <span className="flex items-center gap-3">
-            <span className="inline-flex items-center gap-1">
-              <CheckCircle2 className="h-3.5 w-3.5 text-green-600" />
-              {aprobadasVista} aprobada{aprobadasVista !== 1 ? "s" : ""}
-            </span>
+            {mostrarAprobadas && (
+              <span className="inline-flex items-center gap-1">
+                <CheckCircle2 className="h-3.5 w-3.5 text-green-600" />
+                {aprobadasVista} aprobada{aprobadasVista !== 1 ? "s" : ""}
+              </span>
+            )}
             <span className="inline-flex items-center gap-1">
               <Clock className="h-3.5 w-3.5 text-stone-400" />
               {sumaVista} emitido{sumaVista !== 1 ? "s" : ""}
