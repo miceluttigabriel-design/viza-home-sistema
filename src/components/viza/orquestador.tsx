@@ -18,7 +18,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import type { CSSProperties, ReactNode } from "react";
-import { Database, Calculator, Network, BarChart3, Lock, MapPin, Building2 } from "lucide-react";
+import { Database, Calculator, Network, BarChart3, Lock } from "lucide-react";
 import { accesosDeUsuario } from "@/lib/acceso-modulos";
 
 const SUCURSALES_CUADROS = ["NUEVA ESPERANZA", "KATUETE", "LA PALOMA", "SALTOS DEL GUAIRA"] as const;
@@ -200,8 +200,7 @@ function DistriCard() {
 // Cartel de sucursal (como los banners del ejemplo)
 function SucursalBanner({ nombre }: { nombre: string }) {
   return (
-    <div className="h-full w-full rounded-xl px-3 flex items-center gap-2.5 select-none" style={BANNER_DORADO} title={`${nombre} — stock controlado por el Departamento Distribución/Logística`}>
-      <MapPin className="h-5 w-5 shrink-0" style={{ color: AZUL }} />
+    <div className="h-full w-full rounded-xl px-4 flex items-center justify-center text-center gap-2.5 select-none" style={BANNER_DORADO} title={`${nombre} — stock controlado por el Departamento Distribución/Logística`}>
       <div className="min-w-0">
         <p className="text-[12px] font-black leading-tight" style={{ color: AZUL }}>SUCURSAL {nombre}</p>
         <p className="text-[9px] font-bold tracking-widest mt-0.5" style={{ color: AZUL_OSC }}>
@@ -217,11 +216,10 @@ function SucursalBanner({ nombre }: { nombre: string }) {
 function CentralBanner() {
   return (
     <div
-      className="h-full w-full rounded-xl px-3 flex items-center gap-2.5 select-none"
+      className="h-full w-full rounded-xl px-4 flex items-center justify-center text-center gap-2.5 select-none"
       style={BANNER_DORADO}
       title="CASA CENTRAL — Central en el primer piso + Salón Katuete en planta baja"
     >
-      <Building2 className="h-5 w-5 shrink-0" style={{ color: AZUL }} />
       <div className="min-w-0">
         <p className="text-[12px] font-black leading-tight" style={{ color: AZUL }}>CENTRAL · PRIMER PISO</p>
         <p className="text-[9px] font-bold tracking-widest mt-0.5" style={{ color: AZUL_OSC }}>
