@@ -1162,9 +1162,16 @@ export function AdminPanel({ user, onGoSales, onGoGestion, isSupremo, onGoOrques
     const saldosSucursal = new Map(
       (product.stockPorSucursalBase ?? []).map((s) => [s.sucursal, s.saldo])
     );
+    let totalSucursales = 0;
     for (const s of COLS_STOCK_SUCURSALES) {
-      form[s.key] = saldosSucursal.get(s.sucursal) ?? 0;
+      const saldo = saldosSucursal.get(s.sucursal) ?? 0;
+      form[s.key] = saldo;
+      totalSucursales += saldo;
     }
+    // STOCK TOTAL = la suma EXACTA de las 5 columnas de sucursal (CT + NE +
+    // KT + LP + STD). Así el número de arriba siempre cuadra con lo que se
+    // ve abajo, incluso si el stock global de Product quedó desfasado.
+    form.stock = totalSucursales;
 
     // Si hay cambios en inputs que afectan cálculos, recalcular
     const recalcInputs = [
@@ -2895,6 +2902,22 @@ const Cell = memo(function Cell({
             }`}
           />
         </div>
+      </td>
+    );
+  }
+
+  // STOCK TOTAL: suma de las 5 sucursales (se calcula en getDisplayValues).
+  // Solo lectura para que nunca se grabe a mano un número distinto de la
+  // suma de las columnas de abajo. La flechita del encabezado sigue ordenando.
+  if (col.key === "stock") {
+    const total = Number(value);
+    return (
+      <td
+        title="STOCK TOTAL = STOCK CT + STOCK NE + STOCK KT + STOCK LP + STOCK STD (solo lectura)"
+        className="px-2 py-0.5 text-right tabular-nums border-r border-stone-50 whitespace-nowrap font-bold text-stone-800"
+        style={{ backgroundColor: "#dceef8" }}
+      >
+        {Number.isFinite(total) ? total : 0}
       </td>
     );
   }
