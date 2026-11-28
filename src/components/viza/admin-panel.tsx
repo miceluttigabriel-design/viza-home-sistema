@@ -40,6 +40,11 @@ import { puedeEditarTasaCambio } from "@/lib/permisos-cambio";
 // INSTANTE en STOCK GENERAL (columnas de la Base, STOCK/SALDO y el registro
 // de última edición) — misma pestaña y otras pestañas.
 import { avisarProductoEditado } from "@/lib/replicacion-productos";
+import { puedeUsarEncargadoCompra } from "@/lib/acceso-encargado-compra";
+// DETERMINAR COMPRAS (pedido del dueño): botón dentro de la Base que abre
+// la ventana con la necesidad de compra de la red (mismo motor del
+// Departamento de Compra, sin salir de la lista de productos).
+import { DeterminarCompras } from "./determinar-compras";
 import { CambiarContrasena } from "@/components/viza/cambiar-contrasena";
 // Task 107 (pedido del dueño): el mini cuadrito de última actualización de stock
 // (el mismo del panel de ventas, Task 105) también DENTRO DE LA BASE.
@@ -120,6 +125,10 @@ interface Product {
   // Task 98: CORES (columna nueva; vive en tabla aparte ProductCores
   // y llega fusionada desde GET /api/products, igual que capacidad)
   cores?: string | null;
+  // MIN / MAX de stock (pedido del dueño; tabla aparte ProductMinMax,
+  // fusionadas desde GET /api/products como capacidad y cores).
+  stockMin?: number | null;
+  stockMax?: number | null;
   coluna1: string | null;
   coluna2: string | null;
   stock: number;
@@ -162,6 +171,10 @@ interface AdminPanelProps {
   // se renderiza (ningún otro usuario lo ve) — misma regla de la casa que
   // onGoOrquestador/onGoBase.
   onGoStock?: () => void;
+  // DETERMINAR COMPRAS: llega desde page.tsx solo para los usuarios con
+  // acceso al Departamento de Compra (supremo + lista de emails). Habilita
+  // el botón de la Base y su acceso directo al módulo completo.
+  onGoCompra?: () => void;
 }
 
 const PAGE_SIZE = 50; // Más productos por página (filas compactas permiten ver más)
@@ -344,6 +357,14 @@ const COLUMNS: ColDef[] = [
   { key: "hashtag", label: "#HASHTAG", type: "text", group: "DATOS" },
   // STOCK movida ENTRE COD SHOW y Costo R$ (atras de Costo R$ = antes, en frente de COD SHOW = despues)
   { key: "stock", label: "STOCK", type: "num", group: "DATOS FINALES" },
+  // MIN y MAX (pedido del dueño): dos columnas nuevas a la DERECHA de STOCK.
+  // El admin anota el stock mínimo (punto de reposición) y el máximo (techo
+  // de compra) de cada producto. Viven en la tabla APARTE ProductMinMax
+  // (ver src/lib/producto-minmax.ts) y llegan fusionadas desde
+  // GET /api/products, igual que capacidad y cores. Editables como cualquier
+  // número; sin filtro por valor (igual que STOCK).
+  { key: "stockMin", label: "MIN", type: "num", group: "DATOS FINALES" },
+  { key: "stockMax", label: "MAX", type: "num", group: "DATOS FINALES" },
   // Costos
   { key: "costBR", label: "Costo R$", type: "num", group: "COSTOS" },
   { key: "rsToGs", label: "R$ A GS", type: "calc", group: "COSTOS" },
@@ -490,7 +511,7 @@ const frozenWidthByKey: Record<string, number> = Object.fromEntries(
   FROZEN_COLUMNS.map((c) => [c.key, c.width])
 );
 
-export function AdminPanel({ user, onGoSales, onGoGestion, isSupremo, onGoOrquestador, modoLectura, onGoStock }: AdminPanelProps) {
+export function AdminPanel({ user, onGoSales, onGoGestion, isSupremo, onGoOrquestador, modoLectura, onGoStock, onGoCompra }: AdminPanelProps) {
   // Modo SOLO LECTURA (Task 78): el usuario de COMPRAS ve la base completa
   // pero no edita nada. Default false = admins de siempre, sin cambios.
   const esLectura = modoLectura === true;
@@ -553,6 +574,11 @@ export function AdminPanel({ user, onGoSales, onGoGestion, isSupremo, onGoOrques
   // clickeables y para pintar la fila (clase dinámica inyectada más abajo).
   const [etiquetasCreadas, setEtiquetasCreadas] = useState<EtiquetaCreada[]>([]);
   const [modalEtiquetaOpen, setModalEtiquetaOpen] = useState(false);
+
+  // DETERMINAR COMPRAS (pedido del dueño): ventana con la necesidad de
+  // compra de la red, calculada por el mismo motor del Departamento de
+  // Compra. Solo la abren los usuarios con acceso a ese módulo.
+  const [determinarComprasOpen, setDeterminarComprasOpen] = useState(false);
 
   // Cargar etiquetas creadas (una vez al montar la Base). Si falla o aún
   // no existe la tabla, quedan solo las 4 fijas de siempre y nada se rompe
@@ -1253,6 +1279,16 @@ export function AdminPanel({ user, onGoSales, onGoGestion, isSupremo, onGoOrques
         />
       )}
 
+      {/* Modal: DETERMINAR COMPRAS (pedido del dueño) — ventana rápida desde
+          la Base con la necesidad de compra de la red. Se monta SOLO abierta. */}
+      {determinarComprasOpen && (
+        <DeterminarCompras
+          open
+          onClose={() => setDeterminarComprasOpen(false)}
+          onGoCompra={onGoCompra}
+        />
+      )}
+
       {/* Modal: TASA DE CAMBIO (Task 87, solo supremo_admin) — montado SOLO
           cuando está abierto, así arranca limpio en cada apertura. Al
           aplicar: actualiza las tasas del panel Y recarga la lista de
@@ -1453,6 +1489,24 @@ export function AdminPanel({ user, onGoSales, onGoGestion, isSupremo, onGoOrques
                     lo ve; los usuarios de consulta (solo lectura) no. */}
                 {!esLectura && (
                   <StockAutoControl onActualizado={() => void fetchProducts()} />
+                )}
+
+                {/* Botón DETERMINAR COMPRAS (pedido del dueño) — dentro de la
+                    Base: abre la ventana con la necesidad de compra de la red
+                    (mismo motor del Departamento de Compra) sin salir de la
+                    lista de productos. Solo para supremo + emails habilitados
+                    (src/lib/acceso-encargado-compra.ts): el backend re-valida. */}
+                {puedeUsarEncargadoCompra(user.email, user.role) && !esLectura && (
+                  <button
+                    id="btn-determinar-compras"
+                    onClick={() => setDeterminarComprasOpen(true)}
+                    className="h-7 px-2.5 rounded-lg text-white font-bold text-[11px] flex items-center gap-1 hover:brightness-110 transition-colors"
+                    style={{ background: "linear-gradient(135deg, #0e7490 0%, #155e75 100%)" }}
+                    title="Determinar la necesidad de compra de la red (mismo cálculo del Departamento de Compra)"
+                  >
+                    <ShoppingCart className="h-3 w-3" />
+                    DETERMINAR COMPRAS
+                  </button>
                 )}
 
                 {/* Boton CREAR ETIQUETA (Task 84, pedido del dueño) — solo
@@ -1847,6 +1901,9 @@ tr.fila-etiquetada-${e.id}:hover td {
                                 // #HASHTAG: sin filtro por valor (la celda es un editor
                                 // propio, no un dato filtrable de la base)
                                 null
+                              ) : col.key === "stockMin" || col.key === "stockMax" ? (
+                                // MIN / MAX: sin filtro por valor (igual que STOCK)
+                                null
                               ) : col.key === "name" ? (
                                 // DESCRIPCION: flechita de orden alfabético (pedido del
                                 // usuario: A hacia abajo / Z hacia adelante) + su filtro
@@ -1883,7 +1940,7 @@ tr.fila-etiquetada-${e.id}:hover td {
                               )}
                             </div>
                           </div>
-                          {isOpen && col.key !== "stock" && col.key !== "hashtag" && (
+                          {isOpen && col.key !== "stock" && col.key !== "hashtag" && col.key !== "stockMin" && col.key !== "stockMax" && (
                             <FilterDropdown
                               colKey={col.key}
                               selected={columnFilters[col.key] || []}

@@ -207,6 +207,7 @@ export default function Home() {
       onGoGestion={accesos.esSupremo ? () => irA("gestion") : undefined}
       isSupremo={accesos.esSupremo}
       modoLectura={esConsultaBase || accesos.baseSoloLectura}
+      onGoCompra={verEncargadoCompra ? () => irA("compra") : undefined}
     />
   );
 }

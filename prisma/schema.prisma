@@ -505,6 +505,26 @@ model ProductStockIdeal {
 }
 
 // ============================================================
+// MIN / MAX DE STOCK POR PRODUCTO (pedido del dueño)
+// Dos columnas nuevas en la Base, a la DERECHA de STOCK: el stock MÍNIMO
+// (punto de reposición) y el MÁXIMO (techo de compra) que el admin anota
+// por producto. Dato de trabajo — no dispara nada por sí solo.
+// MISMO patrón que ProductCapacidad / ProductCores / ProductStockIdeal:
+// tabla aparte (sin relación a Product a propósito), UNIQUE(productId) y
+// AUTO-GESTIONADA en src/lib/producto-minmax.ts (si la tabla no existe, la
+// primera operación la crea sola con SQL idempotente — jamás rompe la app).
+// ============================================================
+model ProductMinMax {
+  id        String   @id @default(cuid())
+  productId String   // Product.id (sin relación a propósito, mismo motivo que arriba)
+  stockMin  Int      @default(0) // MIN: punto de reposición
+  stockMax  Int      @default(0) // MAX: techo de compra
+  updatedAt DateTime @updatedAt
+
+  @@unique([productId])
+}
+
+// ============================================================
 // Task 105 (pedido del dueño): REGISTRO DE IMPORTACIONES DE STOCK.
 // "cada vez que yo suba el excel para actualizar stock y agregar nuevos
 // productos seria importante que lo equipo tenga esto informado en su

@@ -10,6 +10,7 @@ import { naceConMargenDefault } from "@/lib/gasto-adm";
 import { calcularValorMayorista } from "@/lib/margen-mayorista";
 import { guardarCapacidad, idsPorCapacidad, leerCapacidades } from "@/lib/producto-capacidad";
 import { guardarCores, idsPorCores, leerCores } from "@/lib/producto-cores";
+import { guardarMinMax, leerMinMax } from "@/lib/producto-minmax";
 import { stockPorSucursalDeIds } from "@/lib/stock-por-sucursal";
 import { esEmailSoloLectura } from "@/lib/usuarios-consulta";
 import { getTasasCambio } from "@/lib/tasas-cambio";
@@ -239,6 +240,14 @@ export async function GET(req: NextRequest) {
     // el orden que pidió el dueño.
     const coresMap = await leerCores(products.map((p) => p.id));
 
+    // ─── MIN / MAX por producto (pedido del dueño) ───
+    // Dos columnas nuevas a la DERECHA de STOCK. Tabla aparte
+    // AUTO-GESTIONADA (ver src/lib/producto-minmax.ts): si aún no existe se
+    // crea sola y NUNCA rompe esta ruta (devuelve mapa vacío y los productos
+    // salen con MIN/MAX en 0, igual que antes). Salen fusionadas como
+    // "stockMin"/"stockMax" de cada producto, igual que capacidad y cores.
+    const minMaxMap = await leerMinMax(products.map((p) => p.id));
+
     // ─── STOCK POR SUCURSAL (Task 104, pedido del dueño) ───
     // Cuadritos del buscador del vendedor: el stock de CADA sucursal de
     // venta (KATUETE / LA PALOMA / NUEVA ESPERANZA / SALTOS DEL GUAIRA)
@@ -280,6 +289,8 @@ export async function GET(req: NextRequest) {
         hashtag: hashtagsSalida.get(p.id) ?? null,
         capacidad: capacidadesMap.get(p.id) ?? null,
         cores: coresMap.get(p.id) ?? null,
+        stockMin: minMaxMap.get(p.id)?.min ?? 0,
+        stockMax: minMaxMap.get(p.id)?.max ?? 0,
         // Task 104: cuadritos de stock por sucursal del buscador (sin depósito)
         stockPorSucursal: stockSucMap.get(p.id) ?? [],
       })),

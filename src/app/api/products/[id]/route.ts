@@ -12,6 +12,7 @@ import { getTasasCambio, TASAS_DEFAULT, TasasCambio } from "@/lib/tasas-cambio";
 import { calcularValorMayorista } from "@/lib/margen-mayorista";
 import { guardarCapacidad } from "@/lib/producto-capacidad";
 import { guardarCores } from "@/lib/producto-cores";
+import { guardarMinMax, leerMinMax } from "@/lib/producto-minmax";
 
 // Recalcula los campos derivados según las fórmulas del Excel.
 // Task 87: las tasas ya NO están fijas acá — vienen de la TasaCambio
@@ -256,6 +257,30 @@ export async function PUT(
       coresSalida = valorCores;
     }
 
+    // ─── MIN / MAX (pedido del dueño, columnas nuevas de la Base) ───
+    // Viven en tabla APARTE (ProductMinMax, mismo patrón que CAPACIDAD y
+    // CORES — lección de la casa: columnas nuevas en Product rompen sin db
+    // push). Si el body trae cualquiera de las dos, se guardan las dos (la
+    // que no vino conserva su valor actual); si falla, el guardado del
+    // producto NO se rompe por esto.
+    let minMaxSalida: { min: number; max: number } | undefined;
+    if (body.stockMin !== undefined || body.stockMax !== undefined) {
+      const numero = (v: unknown): number => {
+        const n = Math.floor(Number(v));
+        return Number.isFinite(n) && n > 0 ? n : 0;
+      };
+      const actuales = await leerMinMax([id]);
+      const previo = actuales.get(id) ?? { min: 0, max: 0 };
+      const min = body.stockMin !== undefined ? numero(body.stockMin) : previo.min;
+      const max = body.stockMax !== undefined ? numero(body.stockMax) : previo.max;
+      try {
+        await guardarMinMax(id, min, max);
+      } catch {
+        // MIN/MAX son un extra: jamás frenan el guardado principal
+      }
+      minMaxSalida = { min, max };
+    }
+
     // ─── COSTO EDITADO Y GUARDADO (regla del usuario) ───
     // El cliente solo envía los campos que el admin tocó (objeto "dirty"),
     // así que si el body trae un campo de COSTO de entrada es porque el admin
@@ -300,6 +325,12 @@ export async function PUT(
     // tocó) para que la celda quede actualizada al instante.
     if (coresSalida !== undefined) {
       productSalida.cores = coresSalida;
+    }
+    // MIN / MAX guardados (si esta edición los tocó) para que la celda
+    // quede actualizada al instante.
+    if (minMaxSalida !== undefined) {
+      productSalida.stockMin = minMaxSalida.min;
+      productSalida.stockMax = minMaxSalida.max;
     }
 
     return NextResponse.json({ product: productSalida });
