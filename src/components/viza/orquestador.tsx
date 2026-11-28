@@ -5,7 +5,7 @@
 //
 //   · CENTRO-ARRIBA: CASA CENTRAL de KATUETE con la FACHADA REAL de la
 //     sucursal (foto recortada con fondo transparente) = LA BASE
-//   · IZQUIERDA: columna MÓDULOS (LA BASE CENTRAL → COTIZADOR → CRM) →
+//   · IZQUIERDA: columna MÓDULOS (BASE / NUCLEO → COTIZADOR → CRM) →
 //     AUTOMATIZACIÓN / DISTRIBUCIÓN. STOCK GENERAL ya no se dibuja: las
 //     cantidades por sucursal viven dentro de LA BASE.
 //   · ADELANTE: las 3 sucursales (Nueva Esperanza, La Paloma y
@@ -127,16 +127,12 @@ function BaseCard({ onClick }: { onClick?: () => void }) {
       icon={<Database className="h-5 w-5" style={{ color: "#000" }} />}
       titulo={
         <>
-          <div className="text-[11px] font-black text-black leading-none">LA BASE</div>
-          <div className="mt-0.5 flex flex-col gap-0.5">
-            <span className="text-[10px] font-black uppercase tracking-tight">CENTRAL</span>
-            <span className="text-[8px] font-bold tracking-widest opacity-85">KATUETE · CASA CENTRAL</span>
-          </div>
+          <div className="text-[12px] font-black text-black leading-none tracking-tight">BASE / NUCLEO</div>
         </>
       }
       onClick={onClick}
       bloqueado={!onClick}
-      hint="abrir La Base"
+      hint="abrir BASE / NUCLEO"
     />
   );
 }
@@ -303,7 +299,7 @@ type Rect = { x: number; y: number; w: number; h: number };
 const place = (r: Rect): CSSProperties => ({ position: "absolute", left: r.x, top: r.y, width: r.w, height: r.h });
 
 const R = {
-  // Pedido del dueño: LA BASE CENTRAL ocupa el lugar que antes tenía
+  // Pedido del dueño: BASE / NUCLEO ocupa el lugar que antes tenía
   // STOCK GENERAL, arriba de la columna de MÓDULOS DEL SISTEMA.
   panelMod: { x: 16, y: 8, w: 300, h: 282 },
   base: { x: 32, y: 44, w: 268, h: 70 },
@@ -493,7 +489,7 @@ export function Orquestador({ user, onGoBase, onGoSales, onGoCrm, onGoGestion, o
             <Linea d="M 990 648 C 938 640, 900 570, 906 481" t="sync" ida={false} />
 
             {/* Módulos (columna izquierda) → Central: la primera línea sale
-                de LA BASE CENTRAL, que ocupa el lugar de Stock General. */}
+                de BASE / NUCLEO, que ocupa el lugar de Stock General. */}
             <Linea d="M 308 79 C 395 130, 470 270, 524 396" t="pedidos" ida={false} />
             <Linea d="M 308 159 C 400 200, 480 300, 527 418" t="pagos" ida={false} />
             <Linea d="M 308 239 C 405 275, 490 330, 530 440" t="post" ida={false} />
@@ -503,7 +499,7 @@ export function Orquestador({ user, onGoBase, onGoSales, onGoCrm, onGoGestion, o
             <CasaCentral />
           </svg>
 
-          {/* Columna izquierda: LA BASE CENTRAL abre MÓDULOS DEL SISTEMA,
+          {/* Columna izquierda: BASE / NUCLEO abre MÓDULOS DEL SISTEMA,
               seguida de COTIZADOR y CRM; abajo AUTOMATIZACIÓN / INTEGRACIÓN */}
           <div className="rounded-3xl" style={{ ...place(R.panelMod), ...GLASS }} />
           <p style={{ position: "absolute", left: R.panelMod.x, top: 20, width: R.panelMod.w }} className="text-center text-[13px] font-black tracking-[0.18em] text-white">
