@@ -150,8 +150,6 @@ interface AppUser {
 
 interface AdminPanelProps {
   user: AppUser;
-  onGoSales: () => void;
-  onGoGestion?: () => void;
   isSupremo?: boolean;
   // Task 91 (mudanza visual): SOLO llega al supremo_admin desde page.tsx →
   // habilita el botón ORQUESTADOR (ir a los 4 cuadros). Si no llega, el botón
@@ -529,7 +527,7 @@ const frozenWidthByKey: Record<string, number> = Object.fromEntries(
   FROZEN_COLUMNS.map((c) => [c.key, c.width])
 );
 
-export function AdminPanel({ user, onGoSales, onGoGestion, isSupremo, onGoOrquestador, modoLectura, onGoCompra }: AdminPanelProps) {
+export function AdminPanel({ user, isSupremo, onGoOrquestador, modoLectura, onGoCompra }: AdminPanelProps) {
   // Modo SOLO LECTURA (Task 78): el usuario de COMPRAS ve la base completa
   // pero no edita nada. Default false = admins de siempre, sin cambios.
   const esLectura = modoLectura === true;
@@ -1286,16 +1284,9 @@ export function AdminPanel({ user, onGoSales, onGoGestion, isSupremo, onGoOrques
               {(user.name || user.email).charAt(0).toUpperCase()}
             </div>
 
-            {/* 2. Carrito de ventas (solo icono) */}
-            <button
-              onClick={onGoSales}
-              className="h-9 w-9 rounded-xl flex items-center justify-center transition-colors shadow-sm hover:brightness-110"
-              style={{ background: "linear-gradient(135deg, #b89853 0%, #D9B86B 100%)", color: "#0d3d5e" }}
-              title="Ir a Ventas"
-              aria-label="Ir a Ventas"
-            >
-              <ShoppingCart className="h-4 w-4" />
-            </button>
+            {/* Carrito de Cotizador/Ventas: eliminado de LA BASE (pedido del
+                dueño). El Cotizador sigue en el Orquestador; acá solo queda
+                el botón ORQUESTADOR para volver. */}
 
             {/* 2. Task 91 (mudanza visual): ORQUESTADOR — solo supremo (la prop
                 solo llega al supremo desde page.tsx). Vuelve al Orquestador:
@@ -1312,18 +1303,8 @@ export function AdminPanel({ user, onGoSales, onGoGestion, isSupremo, onGoOrques
               </button>
             )}
 
-            {/* 3. GDA (dorado, texto oscuro) */}
-            {isSupremo && onGoGestion && (
-              <button
-                onClick={onGoGestion}
-                className="h-9 px-3 rounded-xl font-bold text-[10px] flex items-center justify-center whitespace-nowrap transition-colors shadow-sm hover:brightness-110"
-                style={{ background: "linear-gradient(135deg, #b89853 0%, #D9B86B 100%)", color: "#0d3d5e" }}
-                title="Gestión de Accesos y Contraseñas"
-                aria-label="Gestión de Accesos y Contraseñas"
-              >
-                GESTIÓN DE ACCESOS
-              </button>
-            )}
+            {/* GESTIÓN DE ACCESOS: eliminada de LA BASE (pedido del dueño).
+                Queda ÚNICAMENTE en el Orquestador, para el supremo. */}
 
           </div>
 

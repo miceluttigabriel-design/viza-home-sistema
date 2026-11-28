@@ -172,9 +172,7 @@ export default function Home() {
   return (
     <AdminPanel
       user={user}
-      onGoSales={() => irA("sales")}
       onGoOrquestador={() => irA("orquestador")}
-      onGoGestion={accesos.esSupremo ? () => irA("gestion") : undefined}
       isSupremo={accesos.esSupremo}
       modoLectura={esConsultaBase || accesos.baseSoloLectura}
       onGoCompra={verEncargadoCompra ? () => irA("compra") : undefined}
