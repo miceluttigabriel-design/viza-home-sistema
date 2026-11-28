@@ -59,6 +59,15 @@ const GLASS: CSSProperties = {
   boxShadow: "0 0 26px rgba(56,160,255,0.28), inset 0 0 18px rgba(56,160,255,0.12)",
 };
 
+// Pedido del dueño: los carteles de CENTRAL y de las SUCURSALES van en el
+// DORADO de VIZA (el mismo de los módulos) con la letra en el AZUL del logo.
+// GLASS sigue siendo el azul de los paneles de fondo, no se toca.
+const BANNER_DORADO: CSSProperties = {
+  background: "linear-gradient(135deg, #b89853 0%, #D9B86B 55%, #efd89d 100%)",
+  border: "1.5px solid #8a6d2f",
+  boxShadow: "0 0 22px rgba(217,184,107,0.38), inset 0 0 18px rgba(255,255,255,0.30)",
+};
+
 // ─── Tarjeta de módulo / departamento (DORADO VIZA con letra NEGRA) ───
 // Pedido del dueño: los cuadros del Orquestador (La Base, Stock General,
 // Cotizador, CRM y los Departamentos) van en el DORADO de VIZA y con la
@@ -191,11 +200,11 @@ function DistriCard() {
 // Cartel de sucursal (como los banners del ejemplo)
 function SucursalBanner({ nombre }: { nombre: string }) {
   return (
-    <div className="h-full w-full rounded-xl px-3 flex items-center gap-2.5 select-none" style={GLASS} title={`${nombre} — stock controlado por el Departamento Distribución/Logística`}>
-      <MapPin className="h-5 w-5 shrink-0" style={{ color: C_DISTRI }} />
+    <div className="h-full w-full rounded-xl px-3 flex items-center gap-2.5 select-none" style={BANNER_DORADO} title={`${nombre} — stock controlado por el Departamento Distribución/Logística`}>
+      <MapPin className="h-5 w-5 shrink-0" style={{ color: AZUL }} />
       <div className="min-w-0">
-        <p className="text-[12px] font-black text-white leading-tight">SUCURSAL {nombre}</p>
-        <p className="text-[9px] font-bold tracking-widest mt-0.5" style={{ color: C_DISTRI }}>
+        <p className="text-[12px] font-black leading-tight" style={{ color: AZUL }}>SUCURSAL {nombre}</p>
+        <p className="text-[9px] font-bold tracking-widest mt-0.5" style={{ color: AZUL_OSC }}>
           SHOWROOM + DEPÓSITO · PRÓXIMAMENTE
         </p>
       </div>
@@ -209,13 +218,13 @@ function CentralBanner() {
   return (
     <div
       className="h-full w-full rounded-xl px-3 flex items-center gap-2.5 select-none"
-      style={GLASS}
+      style={BANNER_DORADO}
       title="CASA CENTRAL — Central en el primer piso + Salón Katuete en planta baja"
     >
-      <Building2 className="h-5 w-5 shrink-0" style={{ color: DORADO }} />
+      <Building2 className="h-5 w-5 shrink-0" style={{ color: AZUL }} />
       <div className="min-w-0">
-        <p className="text-[12px] font-black text-white leading-tight">CENTRAL · PRIMER PISO</p>
-        <p className="text-[9px] font-bold tracking-widest mt-0.5" style={{ color: DORADO }}>
+        <p className="text-[12px] font-black leading-tight" style={{ color: AZUL }}>CENTRAL · PRIMER PISO</p>
+        <p className="text-[9px] font-bold tracking-widest mt-0.5" style={{ color: AZUL_OSC }}>
           + SALÓN KATUETE
         </p>
       </div>
