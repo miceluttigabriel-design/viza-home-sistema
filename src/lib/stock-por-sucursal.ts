@@ -41,6 +41,35 @@ const ES_SUCURSAL_DE_VENTA = new Set<string>(ORDEN_SUCURSALES);
 // Devuelve Map productId → [{sucursal, saldo}, ...] (solo saldos > 0,
 // ordenados por el orden oficial). Best-effort: ante cualquier error
 // (tabla ausente, BD caída) devuelve el mapa vacío.
+// Para LA BASE: las MISMAS filas del ERP pero SIN filtrar CENTRAL. El dueño
+// pidió una columna STOCK CT (CENTRAL / depósito general) al frente de las
+// cuatro sucursales de venta. Este mapa es SOLO para la tabla de la Base; el
+// buscador del vendedor sigue usando stockPorSucursalDeIds (sin CENTRAL).
+// Best-effort: tabla ausente o error → mapa vacío, nada se rompe.
+export async function stockPorSucursalDeIdsConCentral(
+  ids: string[]
+): Promise<Map<string, StockSucursalInfo[]>> {
+  const mapa = new Map<string, StockSucursalInfo[]>();
+  if (!ids || ids.length === 0) return mapa;
+  try {
+    const filas = await db.stockSucursal.findMany({
+      where: { productId: { in: ids } },
+      select: { productId: true, sucursal: true, saldo: true },
+    });
+    for (const f of filas) {
+      const sucursal = String(f.sucursal || "").trim().toUpperCase();
+      if (sucursal !== "CENTRAL" && !ES_SUCURSAL_DE_VENTA.has(sucursal)) continue;
+      const saldo = Math.round(Number(f.saldo) || 0);
+      const lista = mapa.get(f.productId) ?? [];
+      lista.push({ sucursal, saldo });
+      mapa.set(f.productId, lista);
+    }
+  } catch {
+    // Sin tabla / sin datos: la Base sigue cargando igual, con CT en 0.
+  }
+  return mapa;
+}
+
 export async function stockPorSucursalDeIds(
   ids: string[]
 ): Promise<Map<string, StockSucursalInfo[]>> {

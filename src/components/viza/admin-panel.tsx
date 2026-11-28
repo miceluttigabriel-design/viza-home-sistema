@@ -129,6 +129,10 @@ interface Product {
   // fusionadas desde GET /api/products como capacidad y cores).
   stockMin?: number | null;
   stockMax?: number | null;
+  // Saldos por sucursal que vienen del Stock General (tabla StockSucursal).
+  // Incluye CENTRAL para la columna STOCK CT, además de las 4 de venta.
+  // Alimenta STOCK CT / NE / KT / LP / STD de la Base (solo lectura).
+  stockPorSucursalBase?: { sucursal: string; saldo: number }[] | null;
   coluna1: string | null;
   coluna2: string | null;
   stock: number;
@@ -259,6 +263,22 @@ interface ColDef {
   group?: string;
 }
 
+// Columnas STOCK por sucursal de venta (pedido del dueño). Los saldos salen
+// de GET /api/products en "stockPorSucursal" (tabla StockSucursal del Stock
+// General). CENTRAL NO entra: es el depósito en tránsito, igual que en el
+// buscador del vendedor. El prefijo "stockSuc_" marca la celda como
+// SOLO LECTURA dentro de Cell (no se guarda por PUT).
+const COLS_STOCK_SUCURSALES = [
+  // STOCK CT = CENTRAL (depósito general). En el buscador del vendedor NO se
+  // muestra porque está en tránsito, pero en la Base el dueño lo quiere ver
+  // como primera columna de sucursales.
+  { key: "stockSuc_CT", label: "STOCK CT", sucursal: "CENTRAL" },
+  { key: "stockSuc_NE", label: "STOCK NE", sucursal: "NUEVA ESPERANZA" },
+  { key: "stockSuc_KT", label: "STOCK KT", sucursal: "KATUETE" },
+  { key: "stockSuc_LP", label: "STOCK LP", sucursal: "LA PALOMA" },
+  { key: "stockSuc_STD", label: "STOCK STD", sucursal: "SALTOS DEL GUAIRA" },
+] as const;
+
 const COLUMNS: ColDef[] = [
   // Orden de columnas a pedido del usuario (Task 97, despues del COD fijo):
   //   COD > PROVEDOR > GRUPO > SUBGRUPO > MARCA > TIPO PRODUCTO > MODELO >
@@ -356,7 +376,18 @@ const COLUMNS: ColDef[] = [
   // auto-gestionada, así que nada de lo existente se ve afectado.
   { key: "hashtag", label: "#HASHTAG", type: "text", group: "DATOS" },
   // STOCK movida ENTRE COD SHOW y Costo R$ (atras de Costo R$ = antes, en frente de COD SHOW = despues)
-  { key: "stock", label: "STOCK", type: "num", group: "DATOS FINALES" },
+  { key: "stock", label: "STOCK TOTAL", type: "num", group: "DATOS FINALES" },
+  // Cuatro columnas de stock por sucursal, EN FRENTE de STOCK TOTAL (a su
+  // derecha). Valores leídos del Stock General, NO editables desde acá.
+  // El botón "− / +" del encabezado las oculta/expande juntas.
+  ...COLS_STOCK_SUCURSALES.map(
+    (s): ColDef => ({
+      key: s.key,
+      label: s.label,
+      type: "num",
+      group: "DATOS FINALES",
+    })
+  ),
   // MIN y MAX (pedido del dueño): dos columnas nuevas a la DERECHA de STOCK.
   // El admin anota el stock mínimo (punto de reposición) y el máximo (techo
   // de compra) de cada producto. Viven en la tabla APARTE ProductMinMax
@@ -540,6 +571,35 @@ export function AdminPanel({ user, onGoSales, onGoGestion, isSupremo, onGoOrques
   const [openFilterColumn, setOpenFilterColumn] = useState<string | null>(null);
   // Ordenamiento de la columna STOCK: null (sin orden) | "desc" (mayor a menor) | "asc" (menor a mayor)
   const [stockSort, setStockSort] = useState<"asc" | "desc" | null>(null);
+  // Las 4 columnas de stock por sucursal se ocultan/expanden JUNTAS con un
+  // solo botón del encabezado (− abiertas / + cerradas). Se recuerda la
+  // preferencia en localStorage; si no hay nada guardado arrancan abiertas.
+  const [sucursalesVisibles, setSucursalesVisibles] = useState(true);
+  useEffect(() => {
+    try {
+      const guardado = window.localStorage.getItem("viza-base-stock-sucursales");
+      if (guardado === "0") setSucursalesVisibles(false);
+    } catch {
+      // Sin localStorage (modo privado): arrancan abiertas, igual que siempre.
+    }
+  }, []);
+  const toggleSucursales = () => {
+    setSucursalesVisibles((visible) => {
+      const siguiente = !visible;
+      try {
+        window.localStorage.setItem(
+          "viza-base-stock-sucursales",
+          siguiente ? "1" : "0"
+        );
+      } catch {
+        // Preferencia no persistida: el cambio sigue activo en esta sesión.
+      }
+      return siguiente;
+    });
+  };
+  const columnasVisibles = sucursalesVisibles
+    ? COLUMNS
+    : COLUMNS.filter((c) => !c.key.startsWith("stockSuc_"));
   // Ordenamiento de la columna COD (número: mayor a menor / menor a mayor)
   const [codSort, setCodSort] = useState<"asc" | "desc" | null>(null);
   // Ordenamiento de la columna DESCRIPCION (alfabético: Z-A = desc / A-Z = asc)
@@ -1096,6 +1156,16 @@ export function AdminPanel({ user, onGoSales, onGoGestion, isSupremo, onGoOrques
       form[col.key] = changes[col.key] !== undefined ? changes[col.key] : (product as any)[col.key] ?? "";
     }
 
+    // STOCK CT / NE / KT / LP / STD: saldos del Stock General. Se calculan
+    // SIEMPRE desde el producto, nunca desde "dirty", porque son solo lectura
+    // y el PUT de la Base no los toca.
+    const saldosSucursal = new Map(
+      (product.stockPorSucursalBase ?? []).map((s) => [s.sucursal, s.saldo])
+    );
+    for (const s of COLS_STOCK_SUCURSALES) {
+      form[s.key] = saldosSucursal.get(s.sucursal) ?? 0;
+    }
+
     // Si hay cambios en inputs que afectan cálculos, recalcular
     const recalcInputs = [
       "costBR", "costUS", "costGs", "discountPct", "addPct", "admPct",
@@ -1129,6 +1199,22 @@ export function AdminPanel({ user, onGoSales, onGoGestion, isSupremo, onGoOrques
 
     return form;
   };
+
+  // Fila extra del encabezado: UN solo botón "− / +" sobre el bloque de las
+  // 4 columnas de sucursal. Abiertas abarca las 4; cerradas queda sobre el
+  // hueco que dejaron (entonces muestra "+"). El cálculo de colSpans incluye
+  // ACCIONES y COD, que son celdas fijas fuera de COLUMNS.
+  const indiceBoton =
+    (sucursalesVisibles
+      ? columnasVisibles.findIndex((c) => c.key === "stockSuc_CT")
+      : columnasVisibles.findIndex((c) => c.key === "stock") + 1) + 2 +
+    (esLectura ? -1 : 0);
+  const anchoBoton = sucursalesVisibles ? COLS_STOCK_SUCURSALES.length : 1;
+  const colAntesBoton = Math.max(0, indiceBoton);
+  const colDespuesBoton = Math.max(
+    0,
+    columnasVisibles.length + (esLectura ? 1 : 2) - colAntesBoton - anchoBoton
+  );
 
   return (
     <div className="h-screen flex flex-col bg-stone-100 overflow-hidden">
@@ -1821,6 +1907,28 @@ tr.fila-etiquetada-${e.id}:hover td {
             <div className="overflow-auto h-full">
               <table className="admin-table border-collapse text-xs">
                 <thead className="border-b border-stone-200 sticky top-0 z-30" style={{ backgroundColor: "#D9B86B", color: "#1c1917" }}>
+                  {/* Fila de control: un único botón para ocultar/expandir de golpe
+                      STOCK NE / KT / LP / STD. "−" cuando están abiertas, "+"
+                      cuando están ocultas. */}
+                  <tr style={{ height: "17px" }}>
+                    <th colSpan={colAntesBoton} className="p-0" style={{ backgroundColor: "#D9B86B" }} />
+                    <th colSpan={anchoBoton} className="p-0 text-center align-middle" style={{ backgroundColor: "#D9B86B" }}>
+                      <button
+                        id="btn-toggle-stock-sucursales"
+                        type="button"
+                        onClick={toggleSucursales}
+                        title={
+                          sucursalesVisibles
+                            ? "Ocultar STOCK CT, STOCK NE, STOCK KT, STOCK LP y STOCK STD"
+                            : "Mostrar STOCK CT, STOCK NE, STOCK KT, STOCK LP y STOCK STD"
+                        }
+                        className="mx-auto flex h-[15px] w-[22px] items-center justify-center rounded border border-stone-700/40 bg-white/60 font-black leading-none text-[13px] text-stone-800 hover:bg-white"
+                      >
+                        {sucursalesVisibles ? "−" : "+"}
+                      </button>
+                    </th>
+                    <th colSpan={colDespuesBoton} className="p-0" style={{ backgroundColor: "#D9B86B" }} />
+                  </tr>
                   <tr>
                     {/* Columna acciones — NO existe en MODO SOLO LECTURA (Task 78):
                         sin guardar, etiquetar ni borrar. */}
@@ -1850,7 +1958,7 @@ tr.fila-etiquetada-${e.id}:hover td {
                         />
                       </div>
                     </th>
-                    {COLUMNS.map((col) => {
+                    {columnasVisibles.map((col) => {
                       const hasFilter =
                         !!columnFilters[col.key] && columnFilters[col.key].length > 0;
                       const isOpen = openFilterColumn === col.key;
@@ -1887,7 +1995,7 @@ tr.fila-etiquetada-${e.id}:hover td {
                                 // STOCK: sin filtro por valor, solo flechita de ordenamiento
                                 <ColumnSortButton
                                   dir={stockSort}
-                                  label="STOCK"
+                                  label="STOCK TOTAL"
                                   onClick={() => {
                                     setStockSort((prev) =>
                                       prev === null ? "desc" : prev === "desc" ? "asc" : null
@@ -1903,6 +2011,10 @@ tr.fila-etiquetada-${e.id}:hover td {
                                 null
                               ) : col.key === "stockMin" || col.key === "stockMax" ? (
                                 // MIN / MAX: sin filtro por valor (igual que STOCK)
+                                null
+                              ) : col.key.startsWith("stockSuc_") ? (
+                                // STOCK NE/KT/LP/STD: saldo leído del Stock General,
+                                // no es dato filtrable ni editable desde la Base.
                                 null
                               ) : col.key === "name" ? (
                                 // DESCRIPCION: flechita de orden alfabético (pedido del
@@ -1940,7 +2052,7 @@ tr.fila-etiquetada-${e.id}:hover td {
                               )}
                             </div>
                           </div>
-                          {isOpen && col.key !== "stock" && col.key !== "hashtag" && col.key !== "stockMin" && col.key !== "stockMax" && (
+                          {isOpen && col.key !== "stock" && col.key !== "hashtag" && col.key !== "stockMin" && col.key !== "stockMax" && !col.key.startsWith("stockSuc_") && (
                             <FilterDropdown
                               colKey={col.key}
                               selected={columnFilters[col.key] || []}
@@ -1967,13 +2079,13 @@ tr.fila-etiquetada-${e.id}:hover td {
                 <tbody>
                   {loadingProducts ? (
                     <tr>
-                      <td colSpan={COLUMNS.length + (esLectura ? 1 : 2)} className="text-center py-12 text-stone-400">
+                      <td colSpan={columnasVisibles.length + (esLectura ? 1 : 2)} className="text-center py-12 text-stone-400">
                         Cargando productos...
                       </td>
                     </tr>
                   ) : products.length === 0 ? (
                     <tr>
-                      <td colSpan={COLUMNS.length + (esLectura ? 1 : 2)} className="text-center py-12 text-stone-400">
+                      <td colSpan={columnasVisibles.length + (esLectura ? 1 : 2)} className="text-center py-12 text-stone-400">
                         No se encontraron productos.
                       </td>
                     </tr>
@@ -1986,6 +2098,7 @@ tr.fila-etiquetada-${e.id}:hover td {
                           key={p.id}
                           product={p}
                           rowIndex={ri}
+                          columnas={columnasVisibles}
                           form={form}
                           isDirty={isDirty}
                           modoLectura={esLectura}
@@ -2330,6 +2443,7 @@ tr.fila-etiquetada-${e.id}:hover td {
 const ExcelRow = memo(function ExcelRow({
   product,
   rowIndex,
+  columnas,
   form,
   isDirty,
   modoLectura,
@@ -2347,6 +2461,9 @@ const ExcelRow = memo(function ExcelRow({
 }: {
   product: Product;
   rowIndex: number;
+  // Columnas visibles en este momento ( el botón − / + oculta o expande el
+  // bloque de STOCK CT/NE/KT/LP/STD en la fila del encabezado).
+  columnas: ColDef[];
   form: any;
   isDirty: boolean;
   // MODO SOLO LECTURA (Task 78): sin columna ACCIONES y celdas readOnly.
@@ -2489,7 +2606,7 @@ const ExcelRow = memo(function ExcelRow({
         <div style={{ fontSize: "11px" }} className="truncate max-w-[94px]">{product.sku}</div>
       </td>
       {/* Todas las columnas */}
-      {COLUMNS.map((col, ci) => (
+      {columnas.map((col, ci) => (
         <Cell
           key={col.key}
           col={col}
@@ -2782,6 +2899,23 @@ const Cell = memo(function Cell({
     );
   }
 
+  // STOCK CT / NE / KT / LP / STD: saldos del Stock General. Son SOLO
+  // LECTURA (se actualizan con la planilla del ERP, no con el Guardar de la
+  // Base), por eso no entran en dirty ni se mandan en el PUT. Fondo celeste
+  // para que se distingan de las celdas editables.
+  if (col.key.startsWith("stockSuc_")) {
+    const saldo = Number(value);
+    return (
+      <td
+        title={`${col.label}: saldo del Stock General (solo lectura)`}
+        className="px-2 py-0.5 text-right tabular-nums border-r border-stone-50 whitespace-nowrap text-stone-700"
+        style={{ backgroundColor: "#e8f4fb" }}
+      >
+        {Number.isFinite(saldo) ? saldo : 0}
+      </td>
+    );
+  }
+
   // Celdas calculadas (read-only, fondo verde claro)
   if (col.type === "calc") {
     // Solo las columnas marginC1..30 son porcentajes; el resto son Gs
@@ -2965,7 +3099,7 @@ const ColumnSortButton = memo(function ColumnSortButton({
   onClick,
 }: {
   dir: "asc" | "desc" | null;
-  label: "COD" | "STOCK" | "DESCRIPCION";
+  label: "COD" | "STOCK" | "STOCK TOTAL" | "DESCRIPCION";
   onClick: () => void;
 }) {
   const esAlfabetico = label === "DESCRIPCION";

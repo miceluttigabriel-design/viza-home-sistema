@@ -11,7 +11,10 @@ import { calcularValorMayorista } from "@/lib/margen-mayorista";
 import { guardarCapacidad, idsPorCapacidad, leerCapacidades } from "@/lib/producto-capacidad";
 import { guardarCores, idsPorCores, leerCores } from "@/lib/producto-cores";
 import { guardarMinMax, leerMinMax } from "@/lib/producto-minmax";
-import { stockPorSucursalDeIds } from "@/lib/stock-por-sucursal";
+import {
+  stockPorSucursalDeIds,
+  stockPorSucursalDeIdsConCentral,
+} from "@/lib/stock-por-sucursal";
 import { esEmailSoloLectura } from "@/lib/usuarios-consulta";
 import { getTasasCambio } from "@/lib/tasas-cambio";
 
@@ -258,6 +261,14 @@ export async function GET(req: NextRequest) {
     // Si la tabla aún no existe, sale [] y NADA se rompe (best-effort).
     const stockSucMap = await stockPorSucursalDeIds(products.map((p) => p.id));
 
+    // ─── STOCK CT (CENTRAL) para LA BASE ───
+    // Misma tabla StockSucursal, SIN filtrar CENTRAL. El buscador sigue
+    // recibiendo solo las 4 sucursales de venta (stockPorSucursal); la Base
+    // recibe además CENTRAL en "stockPorSucursalBase" para la columna CT.
+    const stockSucBaseMap = await stockPorSucursalDeIdsConCentral(
+      products.map((p) => p.id)
+    );
+
     // ─── VENCIDOS FUERA DE LA VISTA DEL VENDEDOR (Task 95, pedido del dueño) ───
     // El valor del # se paga como PREMIO al vendedor y tiene fecha de validez.
     // Cuando la fecha ya pasó, el # desaparece SOLO para la gente de ventas:
@@ -293,6 +304,8 @@ export async function GET(req: NextRequest) {
         stockMax: minMaxMap.get(p.id)?.max ?? 0,
         // Task 104: cuadritos de stock por sucursal del buscador (sin depósito)
         stockPorSucursal: stockSucMap.get(p.id) ?? [],
+        // Base: las 5 sucursales (CENTRAL primero) para STOCK CT/NE/KT/LP/STD
+        stockPorSucursalBase: stockSucBaseMap.get(p.id) ?? [],
       })),
       total,
       page,
