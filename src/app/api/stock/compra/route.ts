@@ -17,6 +17,7 @@ import { puedeUsarEncargadoCompra } from "@/lib/acceso-encargado-compra";
 // POST /api/stock/compra          → analiza + IA + guarda historial
 // POST /api/stock/compra?ia=0     → solo recalcula (sin IA ni historial,
 //                                   para el refresco automático)
+// POST ...?ia=0&soloMinMax=1      → botón COMPRAS de LA BASE: SOLO MIN/MAX
 //
 // Analiza la NECESIDAD DE COMPRA de la red: stock de las 4 sucursales +
 // CENTRAL + ventas detectadas. NO genera órdenes de compra ni compra a
@@ -52,6 +53,9 @@ async function responder(req: NextRequest) {
 
     const { searchParams } = new URL(req.url);
     const conIA = searchParams.get("ia") !== "0";
+    // El botón COMPRAS de LA BASE pide ?soloMinMax=1: usa ÚNICAMENTE
+    // MIN/MAX. Sin ese parámetro sigue el Departamento de Compra completo.
+    const soloMinMax = searchParams.get("soloMinMax") === "1";
 
     // Historial PROPIO de la compra (no se pisa con el de distribución).
     const { nodos, productos, saldosPorProducto } = await cargarDatosEncargado(
@@ -59,11 +63,17 @@ async function responder(req: NextRequest) {
     );
 
     if (productos.length === 0) {
-      const plan = calcularPlanCompra({ nodos, productos: [] });
+      const plan = calcularPlanCompra({
+        nodos,
+        productos: [],
+        soloMinMax,
+      });
       const ia = conIA
         ? analisisCompraRespaldo(
             plan,
-            "Todavía no hay stock por sucursal. Importá la planilla del ERP para activar al Departamento de Compra."
+            soloMinMax
+              ? "Cargá MIN y MAX en LA BASE para que aparezcan productos en COMPRAS."
+              : "Todavía no hay stock por sucursal. Importá la planilla del ERP para activar al Departamento de Compra."
           )
         : null;
       return NextResponse.json({
@@ -79,6 +89,7 @@ async function responder(req: NextRequest) {
       nodos,
       productos,
       generadoEn: new Date().toISOString(),
+      soloMinMax,
     });
 
     // La foto se guarda SOLO en el análisis explícito: así el refresco

@@ -136,11 +136,15 @@ export interface ResumenCompra {
   codigosIgnorados: number;
   /** filas disparadas por MIN/MAX de LA BASE */
   porMinMax: number;
+  /** productos con MIN/MAX cargado, aún los que no disparan compra */
+  minMaxConfigurados: number;
 }
 
 export interface PlanCompra {
   generadoEn: string;
   modo: ReglaCompra | "MIXTO";
+  /** true = plan del botón COMPRAS: ningún otro criterio entra */
+  soloMinMax: boolean;
   sucursales: string[];
   nodos: string[];
   filas: FilaCompra[];
@@ -184,6 +188,7 @@ export function filtrarPlanPorProveedor(
     noSeleccionados: plan.resumen.noSeleccionados,
     codigosIgnorados: plan.resumen.codigosIgnorados,
     porMinMax: filas.filter((f) => f.regla === "MINMAX").length,
+    minMaxConfigurados: plan.resumen.minMaxConfigurados,
   };
   return {
     ...plan,
@@ -290,6 +295,10 @@ export function calcularPlanCompra(entrada: EntradaPlanEncargado): PlanCompra {
   const sucursales: string[] = SUCURSALES_BALANCE.filter((s) => nodos.includes(s));
   const nodosDeposito = nodos.filter((n) => !sucursales.includes(n));
   const generadoEn = entrada.generadoEn || new Date().toISOString();
+  // Pedido del dueño: el botón COMPRAS de LA BASE usa SOLAMENTE MIN/MAX.
+  // Sin MIN cargado, el producto NO figura acá. El Departamento de Compra
+  // completo sigue con su cálculo anterior (ventas / Stock Ideal).
+  const soloMinMax = entrada.soloMinMax === true;
 
   const filas: FilaCompra[] = [];
   const ventas: VentaCompra[] = [];
@@ -305,41 +314,49 @@ export function calcularPlanCompra(entrada: EntradaPlanEncargado): PlanCompra {
   let noSeleccionados = 0;
   let codigosIgnorados = 0;
   let bienesEmpresa = 0;
+  let minMaxConfigurados = 0;
 
   for (const producto of entrada.productos || []) {
-    // Pedido del dueño: los BIENES DE USO DE LA EMPRESA (proveedor
-    // AUTOMOTOR S.A.: vehículos) NO se consideran para compra. No son
-    // mercadería de venta.
-    if (esBienDeEmpresa(producto.proveedor)) {
-      bienesEmpresa += 1;
-      continue;
-    }
-    // MIN / MAX de LA BASE manda: si el dueño cargó MIN, ese producto entra
-    // al análisis aunque tenga otra etiqueta. Es la regla nueva del botón
-    // COMPRAS y no debe quedar escondida por una etiqueta vieja.
     const stockMin = entero(producto.stockMin);
     // Si MAX no vino (o es menor al MIN), el techo queda en el propio MIN:
     // nunca se propone comprar de menos para "llegar" a un número imposible.
     const stockMax = Math.max(stockMin, entero(producto.stockMax));
     const usaMinMax = stockMin > 0;
 
-    // Regla del dueño (Task 168): el Departamento de Compra analiza
-    //   · SELECCIONADO   (etiqueta verde)
-    //   · PARA PEDIDO    (etiqueta azul)
-    //   · SIN ETIQUETA   (en blanco, todavía sin categoría)
-    // Si un producto en blanco recibe CUALQUIER otra etiqueta (DESCONTINUADO,
-    // QUEMA STOCK, VIZA LÍQUIDA, etc.) queda FUERA del análisis.
-    const etiqueta = String(producto.etiqueta || "").toLowerCase();
-    const comprable =
-      etiqueta === "" || etiqueta === "verde" || etiqueta === "azul";
-    if (!comprable && !usaMinMax) {
-      noSeleccionados += 1;
-      continue;
-    }
-    // Regla del dueño: descartar códigos menores a 100.000.
-    if (!codigoCompraValido(producto.sku)) {
-      codigosIgnorados += 1;
-      continue;
+    // Modo EXCLUSIVO del botón COMPRAS de LA BASE: SOLO entra quien tiene
+    // MIN cargado. Sin determinante, el producto NO aparece acá. Las otras
+    // reglas (etiqueta, código, bienes de empresa, Stock Ideal, ventas)
+    // siguen vigentes en el Departamento de Compra completo.
+    if (soloMinMax) {
+      if (!usaMinMax) continue;
+      minMaxConfigurados += 1;
+    } else {
+      // Pedido del dueño: los BIENES DE USO DE LA EMPRESA (proveedor
+      // AUTOMOTOR S.A.: vehículos) NO se consideran para compra. No son
+      // mercadería de venta.
+      if (esBienDeEmpresa(producto.proveedor)) {
+        bienesEmpresa += 1;
+        continue;
+      }
+      // Regla del dueño (Task 168): el Departamento de Compra analiza
+      //   · SELECCIONADO   (etiqueta verde)
+      //   · PARA PEDIDO    (etiqueta azul)
+      //   · SIN ETIQUETA   (en blanco, todavía sin categoría)
+      // Si un producto en blanco recibe CUALQUIER otra etiqueta
+      // (DESCONTINUADO, QUEMA STOCK, VIZA LÍQUIDA, etc.) queda FUERA.
+      const etiqueta = String(producto.etiqueta || "").toLowerCase();
+      const comprable =
+        etiqueta === "" || etiqueta === "verde" || etiqueta === "azul";
+      if (!comprable && !usaMinMax) {
+        noSeleccionados += 1;
+        continue;
+      }
+      // Regla del dueño: descartar códigos menores a 100.000.
+      if (!codigoCompraValido(producto.sku)) {
+        codigosIgnorados += 1;
+        continue;
+      }
+      if (usaMinMax) minMaxConfigurados += 1;
     }
 
     productosAnalizados += 1;
@@ -384,27 +401,30 @@ export function calcularPlanCompra(entrada: EntradaPlanEncargado): PlanCompra {
       0
     );
 
-    unidadesVendidas += vendidoRed;
-    unidadesEnCentral += central;
-    if (vendidoRed > 0) productosConVenta += 1;
+    // El botón COMPRAS no muestra ventas: su único criterio es MIN / MAX.
+    if (!soloMinMax) {
+      unidadesVendidas += vendidoRed;
+      unidadesEnCentral += central;
+      if (vendidoRed > 0) productosConVenta += 1;
 
-    // Bajas de stock por sucursal: se muestran SIEMPRE, aunque la red ya
-    // tenga stock suficiente o el producto haya quedado en 0 en todas.
-    for (const s of sucursales) {
-      const vendidoSucursal = entero(producto.vendido[s]);
-      if (vendidoSucursal <= 0) continue;
-      const actual = entero(producto.saldos[s]);
-      ventas.push({
-        sku: producto.sku,
-        producto: producto.nombre,
-        tipo: producto.tipo,
-        color: colorTexto,
-        proveedor,
-        sucursal: s,
-        anterior: actual + vendidoSucursal,
-        actual,
-        vendido: vendidoSucursal,
-      });
+      // Bajas de stock por sucursal: se muestran SIEMPRE, aunque la red ya
+      // tenga stock suficiente o el producto haya quedado en 0 en todas.
+      for (const s of sucursales) {
+        const vendidoSucursal = entero(producto.vendido[s]);
+        if (vendidoSucursal <= 0) continue;
+        const actual = entero(producto.saldos[s]);
+        ventas.push({
+          sku: producto.sku,
+          producto: producto.nombre,
+          tipo: producto.tipo,
+          color: colorTexto,
+          proveedor,
+          sucursal: s,
+          anterior: actual + vendidoSucursal,
+          actual,
+          vendido: vendidoSucursal,
+        });
+      }
     }
 
     // REGLA DEL BOTÓN COMPRAS: STOCK TOTAL < MIN → comprar hasta el MAX.
@@ -507,53 +527,77 @@ export function calcularPlanCompra(entrada: EntradaPlanEncargado): PlanCompra {
   const prioridadBaja = filas.filter((f) => f.prioridad === "BAJA").length;
   const porMinMax = filas.filter((f) => f.regla === "MINMAX").length;
 
-  if (sinProveedor > 0) {
+  if (soloMinMax) {
+    // Botón COMPRAS: avisos SOLO de MIN / MAX. Nada de etiquetas, códigos,
+    // ventas, ideales ni CENTRAL para no mezclar otros determinantes.
+    if (minMaxConfigurados === 0) {
+      alertas.add(
+        "Cargá MIN y MAX en LA BASE: sin ese determinante este informe queda vacío."
+      );
+    } else if (porMinMax === 0) {
+      alertas.add(
+        `${minMaxConfigurados} producto(s) con MIN/MAX cargado: ningún STOCK TOTAL bajó del MIN.`
+      );
+    } else {
+      alertas.add(
+        `${porMinMax} código(s) con STOCK TOTAL por debajo del MIN: comprar hasta completar el MAX.`
+      );
+    }
+    if (sinProveedor > 0) {
+      alertas.add(
+        `${sinProveedor} código(s) con necesidad de compra no tienen PROVEEDOR (columna FABRICANTE) en la Base. Completalo para poder agrupar el pedido.`
+      );
+    }
+  } else {
+    if (sinProveedor > 0) {
+      alertas.add(
+        `${sinProveedor} código(s) con necesidad de compra no tienen PROVEEDOR (columna FABRICANTE) en la Base. Completalo para poder agrupar el pedido.`
+      );
+    }
+    if (noSeleccionados > 0) {
+      alertas.add(
+        `${noSeleccionados} producto(s) tienen otra etiqueta en la Base (por ejemplo DESCONTINUADO o QUEMA STOCK): quedaron fuera del análisis de compra, salvo los que tienen MIN configurado. El Encargado analiza SELECCIONADO, PARA PEDIDO y los que están SIN etiqueta.`
+      );
+    }
+    if (porMinMax > 0) {
+      alertas.add(
+        `${porMinMax} código(s) tienen STOCK TOTAL por debajo del MIN cargado en LA BASE: se compra hasta completar el MAX. Esa regla tiene prioridad sobre el cálculo por Stock Ideal o ventas.`
+      );
+    }
+    if (bienesEmpresa > 0) {
+      alertas.add(
+        `${bienesEmpresa} código(s) son BIENES DE USO DE LA EMPRESA (proveedor AUTOMOTOR S.A.: vehículos) y NO se incluyen en la compra. Se ven aparte en STOCK GENERAL.`
+      );
+    }
+    if (codigosIgnorados > 0) {
+      alertas.add(
+        `${codigosIgnorados} código(s) menores a ${CODIGO_MINIMO_COMPRA.toLocaleString("es-PY")} fueron descartados: el Departamento de Compra solo trabaja desde ese código en adelante.`
+      );
+    }
+    if (prioridadAlta > 0) {
+      alertas.add(
+        `${prioridadAlta} código(s) están en QUIEBRE (0 en las sucursales) o con menos de la mitad de su objetivo. Son los primeros a comprar.`
+      );
+    }
+    if (productosConVenta === 0) {
+      alertas.add(
+        "Todavía no hay ventas detectadas entre análisis. La primera pasada guarda la foto del stock; desde la siguiente, cada bajada se cuenta como venta y aparece acá."
+      );
+    }
+    if (unidadesEnCentral > 0) {
+      alertas.add(
+        `CENTRAL tiene ${unidadesEnCentral.toLocaleString("es-PY")} unidad(es) ya compradas / en tránsito. Cuentan como STOCK disponible para reponer las 4 sucursales con el DEPARTAMENTO DISTRIBUCIÓN/LOGÍSTICA: NO se compra para CENTRAL.`
+      );
+    }
     alertas.add(
-      `${sinProveedor} código(s) con necesidad de compra no tienen PROVEEDOR (columna FABRICANTE) en la Base. Completalo para poder agrupar el pedido.`
+      "El DEPARTAMENTO DE COMPRA solo recomienda: el sistema NO genera órdenes de compra ni compra a proveedores."
     );
   }
-  if (noSeleccionados > 0) {
-    alertas.add(
-      `${noSeleccionados} producto(s) tienen otra etiqueta en la Base (por ejemplo DESCONTINUADO o QUEMA STOCK): quedaron fuera del análisis de compra, salvo los que tienen MIN configurado. El Encargado analiza SELECCIONADO, PARA PEDIDO y los que están SIN etiqueta.`
-    );
-  }
-  if (porMinMax > 0) {
-    alertas.add(
-      `${porMinMax} código(s) tienen STOCK TOTAL por debajo del MIN cargado en LA BASE: se compra hasta completar el MAX. Esa regla tiene prioridad sobre el cálculo por Stock Ideal o ventas.`
-    );
-  }
-  if (bienesEmpresa > 0) {
-    alertas.add(
-      `${bienesEmpresa} código(s) son BIENES DE USO DE LA EMPRESA (proveedor AUTOMOTOR S.A.: vehículos) y NO se incluyen en la compra. Se ven aparte en STOCK GENERAL.`
-    );
-  }
-  if (codigosIgnorados > 0) {
-    alertas.add(
-      `${codigosIgnorados} código(s) menores a ${CODIGO_MINIMO_COMPRA.toLocaleString("es-PY")} fueron descartados: el Departamento de Compra solo trabaja desde ese código en adelante.`
-    );
-  }
-  if (prioridadAlta > 0) {
-    alertas.add(
-      `${prioridadAlta} código(s) están en QUIEBRE (0 en las sucursales) o con menos de la mitad de su objetivo. Son los primeros a comprar.`
-    );
-  }
-  if (productosConVenta === 0) {
-    alertas.add(
-      "Todavía no hay ventas detectadas entre análisis. La primera pasada guarda la foto del stock; desde la siguiente, cada bajada se cuenta como venta y aparece acá."
-    );
-  }
-  if (unidadesEnCentral > 0) {
-    alertas.add(
-      `CENTRAL tiene ${unidadesEnCentral.toLocaleString("es-PY")} unidad(es) ya compradas / en tránsito. Cuentan como STOCK disponible para reponer las 4 sucursales con el DEPARTAMENTO DISTRIBUCIÓN/LOGÍSTICA: NO se compra para CENTRAL.`
-    );
-  }
-  alertas.add(
-    "El DEPARTAMENTO DE COMPRA solo recomienda: el sistema NO genera órdenes de compra ni compra a proveedores."
-  );
 
   const modosActivos = Array.from(modos);
-  const modo: PlanCompra["modo"] =
-    modosActivos.length === 0
+  const modo: PlanCompra["modo"] = soloMinMax
+    ? "MINMAX"
+    : modosActivos.length === 0
       ? conIdeal === 0
         ? "VENTAS"
         : sinIdeal === 0
@@ -566,6 +610,7 @@ export function calcularPlanCompra(entrada: EntradaPlanEncargado): PlanCompra {
   return {
     generadoEn,
     modo,
+    soloMinMax,
     sucursales,
     nodos,
     filas,
@@ -585,6 +630,7 @@ export function calcularPlanCompra(entrada: EntradaPlanEncargado): PlanCompra {
       noSeleccionados,
       codigosIgnorados,
       porMinMax,
+      minMaxConfigurados,
     },
     alertas: Array.from(alertas),
   };

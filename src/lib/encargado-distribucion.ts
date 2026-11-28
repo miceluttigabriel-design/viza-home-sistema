@@ -77,6 +77,9 @@ export interface EntradaPlanEncargado {
   nodos: string[];
   productos: EntradaProductoEncargado[];
   generadoEn?: string;
+  /** Modo EXCLUSIVO del botón COMPRAS de LA BASE: solo MIN/MAX, sin
+   *  etiquetas, códigos, ideales ni ventas como disparador. */
+  soloMinMax?: boolean;
 }
 
 export type MotivoTransferencia = "EQUILIBRIO" | "REPOSICION";

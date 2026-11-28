@@ -4,11 +4,12 @@
 // DETERMINAR COMPRAS — ventana rápida desde LA BASE
 //
 // Pedido del dueño: un botón DETERMINAR COMPRAS dentro de la Base que,
-// sin salir de la lista de productos, calcule la NECESIDAD DE COMPRA de
-// la red y la muestre agrupada por proveedor.
+// sin salir de la lista de productos, muestre SOLO los productos con
+// MIN / MAX cargado y STOCK TOTAL por debajo del MIN, agrupados por proveedor.
+// Sin MIN determinado, la ventana queda vacía a propósito.
 //
 // El cálculo NO se duplica acá: es el MISMO motor del Departamento de
-// Compra (POST /api/stock/compra?ia=0 → calcularPlanCompra). Esta ventana
+// Compra (POST /api/stock/compra?ia=0&soloMinMax=1 → calcularPlanCompra). Esta ventana
 // solo lo pide, lo resume y lo deja listo para decidir. La regla de oro
 // sigue intacta: el sistema recomienda, NUNCA genera órdenes de compra.
 //
@@ -19,7 +20,6 @@
 import { Fragment, useCallback, useEffect, useMemo, useState } from "react";
 import {
   AlertTriangle,
-  ArrowRight,
   Loader2,
   RefreshCw,
   Search,
@@ -40,8 +40,6 @@ const DORADO = "#D9B86B";
 interface DeterminarComprasProps {
   open: boolean;
   onClose: () => void;
-  // Si llega, el pie ofrece ABRIR EL DEPARTAMENTO DE COMPRA completo.
-  onGoCompra?: () => void;
 }
 
 function fmtNum(n: number): string {
@@ -86,11 +84,7 @@ interface GrupoCompra {
   unidades: number;
 }
 
-export function DeterminarCompras({
-  open,
-  onClose,
-  onGoCompra,
-}: DeterminarComprasProps) {
+export function DeterminarCompras({ open, onClose }: DeterminarComprasProps) {
   const [plan, setPlan] = useState<PlanCompra | null>(null);
   const [cargando, setCargando] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -101,7 +95,9 @@ export function DeterminarCompras({
     setCargando(true);
     setError(null);
     try {
-      const res = await fetch("/api/stock/compra?ia=0", {
+      // ?soloMinMax=1: este botón no mezcla etiquetas, códigos, ideales ni
+      // ventas. Solo productos con MIN cargado en LA BASE.
+      const res = await fetch("/api/stock/compra?ia=0&soloMinMax=1", {
         method: "POST",
         cache: "no-store",
       });
@@ -188,7 +184,7 @@ export function DeterminarCompras({
                 DETERMINAR COMPRAS
               </h2>
               <p className="text-[9px] font-bold uppercase tracking-widest text-cyan-200/90">
-                Regla MIN / MAX de LA BASE · desde COD 100.000
+                Solo MIN / MAX de LA BASE · ningún otro criterio
               </p>
             </div>
           </div>
@@ -233,7 +229,7 @@ export function DeterminarCompras({
                 Determinando la necesidad de compra…
               </p>
               <p className="text-[11px] text-stone-400">
-                Leyendo MIN / MAX de LA BASE, STOCK TOTAL, CENTRAL y ventas detectadas.
+                Leyendo solo MIN / MAX y STOCK TOTAL de LA BASE.
               </p>
             </div>
           )}
@@ -244,7 +240,16 @@ export function DeterminarCompras({
               {resumen && (
                 <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-2">
                   {[
-                    { label: "POR MIN / MAX", value: resumen.porMinMax, color: "#b45309" },
+                    {
+                      label: "CON MIN / MAX",
+                      value: resumen.minMaxConfigurados,
+                      color: "#b45309",
+                    },
+                    {
+                      label: "BAJO EL MIN",
+                      value: resumen.porMinMax,
+                      color: "#b45309",
+                    },
                     { label: "CÓDIGOS A COMPRAR", value: resumen.productos, color: AZUL },
                     { label: "UNIDADES", value: resumen.unidades, color: AZUL },
                     { label: "PROVEEDORES", value: resumen.proveedores, color: AZUL },
@@ -252,11 +257,6 @@ export function DeterminarCompras({
                       label: "PRIORIDAD ALTA",
                       value: resumen.prioridadAlta,
                       color: resumen.prioridadAlta > 0 ? "#b45309" : "#15803d",
-                    },
-                    {
-                      label: "VENTAS DETECTADAS",
-                      value: resumen.unidadesVendidas,
-                      color: resumen.unidadesVendidas > 0 ? AZUL : "#6b7280",
                     },
                   ].map((c) => (
                     <div
@@ -283,9 +283,9 @@ export function DeterminarCompras({
                     Sin necesidad de compra
                   </p>
                   <p className="text-[11px] text-emerald-700 mt-0.5">
-                    {plan.modo === "MINMAX"
-                      ? "Ningún STOCK TOTAL quedó por debajo del MIN cargado en LA BASE."
-                      : "Las sucursales están cubiertas con el stock actual y CENTRAL."}
+                    {(resumen?.minMaxConfigurados ?? 0) === 0
+                      ? "Cargá MIN y MAX en LA BASE. Sin ese determinante no aparece ningún producto acá."
+                      : "Ningún STOCK TOTAL quedó por debajo del MIN cargado en LA BASE."}
                   </p>
                 </div>
               )}
@@ -455,30 +455,12 @@ export function DeterminarCompras({
           <span className="text-[9px] font-semibold text-stone-400 uppercase tracking-wide">
             Solo recomendación · el sistema no genera órdenes de compra
           </span>
-          <div className="flex items-center gap-2">
-            <button
-              onClick={onClose}
-              className="h-8 px-3 rounded-lg bg-white border border-stone-300 text-stone-600 text-[11px] font-bold hover:bg-stone-100 transition-colors"
-            >
-              CERRAR
-            </button>
-            {onGoCompra && (
-              <button
-                onClick={() => {
-                  onClose();
-                  onGoCompra();
-                }}
-                className="h-8 px-3 rounded-lg text-white text-[11px] font-black tracking-wide flex items-center gap-1.5 hover:brightness-110 transition-colors"
-                style={{
-                  background: `linear-gradient(135deg, ${CIAN} 0%, #155e75 100%)`,
-                }}
-                title="Abrir el Departamento de Compra completo"
-              >
-                ABRIR DEPARTAMENTO
-                <ArrowRight className="h-3.5 w-3.5" />
-              </button>
-            )}
-          </div>
+          <button
+            onClick={onClose}
+            className="h-8 px-3 rounded-lg bg-white border border-stone-300 text-stone-600 text-[11px] font-bold hover:bg-stone-100 transition-colors"
+          >
+            CERRAR
+          </button>
         </div>
       </div>
     </div>

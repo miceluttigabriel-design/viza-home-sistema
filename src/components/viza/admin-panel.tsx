@@ -1378,7 +1378,6 @@ export function AdminPanel({ user, onGoSales, onGoGestion, isSupremo, onGoOrques
         <DeterminarCompras
           open
           onClose={() => setDeterminarComprasOpen(false)}
-          onGoCompra={onGoCompra}
         />
       )}
 
