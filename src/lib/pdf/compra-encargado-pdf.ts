@@ -245,11 +245,13 @@ export function generarPdfCompra(
   });
   doc.text(
     `Base: SELECCIONADO + PARA PEDIDO + sin etiqueta · COD 100.000+ · ${
-      plan.modo === "IDEAL"
-        ? "Stock Ideal"
-        : plan.modo === "VENTAS"
-          ? "mínimo 1 por sucursal"
-          : "Ideal + ventas detectadas"
+      plan.modo === "MINMAX"
+        ? "MIN / MAX de LA BASE"
+        : plan.modo === "IDEAL"
+          ? "Stock Ideal"
+          : plan.modo === "VENTAS"
+            ? "mínimo 1 por sucursal"
+            : "Ideal + ventas detectadas"
     }`,
     pageW - MARGEN,
     96,
@@ -435,15 +437,16 @@ export function generarPdfCompra(
   // ───────────── DETALLE POR CÓDIGO ─────────────
   tituloSeccion("DETALLE POR CÓDIGO, COLOR Y PRIORIDAD");
   const colsDet: Columna[] = [
-    { label: "COD", w: 48 },
-    { label: "PRODUCTO", w: 140 },
-    { label: "COLOR", w: 56 },
-    { label: "STOCK TOTAL", w: 54, align: "right" },
-    { label: "CENTRAL", w: 46, align: "right" },
-    { label: "OBJETIVO", w: 50, align: "right" },
-    { label: "COMPRAR", w: 48, align: "right" },
-    { label: "VENDIDO", w: 44, align: "right" },
-    { label: "PRIOR.", w: 34, align: "center" },
+    { label: "COD", w: 42 },
+    { label: "PRODUCTO", w: 124 },
+    { label: "COLOR", w: 46 },
+    { label: "STOCK TOTAL", w: 50, align: "right" },
+    { label: "CENTRAL", w: 42, align: "right" },
+    { label: "MIN / MAX", w: 52, align: "right" },
+    { label: "OBJETIVO", w: 46, align: "right" },
+    { label: "COMPRAR", w: 46, align: "right" },
+    { label: "VENDIDO", w: 40, align: "right" },
+    { label: "PRIOR.", w: 32, align: "center" },
   ];
 
   if (plan.filas.length === 0) {
@@ -506,8 +509,11 @@ export function generarPdfCompra(
             f.sku,
             f.producto,
             f.color || "—",
-            fmtNum(f.stockSucursales),
+            fmtNum(f.stockSucursales + f.central),
             fmtNum(f.central),
+            f.stockMin !== null
+              ? `${fmtNum(f.stockMin)} / ${fmtNum(f.stockMax ?? 0)}`
+              : "—",
             fmtNum(f.objetivoRed),
             fmtNum(f.compra),
             fmtNum(f.vendidoRed),

@@ -96,6 +96,39 @@ export async function leerMinMax(
   }
 }
 
+// ─── Lectura global: qué productos tienen MIN/MAX configurados ───
+// El motor de compra necesita descubrir productos que ya tienen MIN/MAX
+// pero todavía NO aparecen en StockSucursal (stock 0 en las 5 sucursales).
+// Sin esta lectura, un producto con MIN 15 / MAX 45 y STOCK TOTAL 0 quedaría
+// fuera del análisis y el botón COMPRAS no lo mostraría — justo el caso que
+// el dueño quiere detectar. Misma tolerancia a tabla ausente que leerMinMax.
+export async function leerMinMaxConfigurados(): Promise<Map<string, MinMaxProducto>> {
+  const intentar = async (): Promise<Map<string, MinMaxProducto>> => {
+    const mapa = new Map<string, MinMaxProducto>();
+    const filas = await db.productMinMax.findMany({
+      where: {
+        OR: [{ stockMin: { gt: 0 } }, { stockMax: { gt: 0 } }],
+      },
+      select: { productId: true, stockMin: true, stockMax: true },
+    });
+    for (const f of filas) {
+      mapa.set(f.productId, { min: f.stockMin, max: f.stockMax });
+    }
+    return mapa;
+  };
+  try {
+    return await intentar();
+  } catch (error) {
+    if (!esErrorTablaFaltante(error)) return new Map();
+    if (!(await ensureTablaProductMinMax())) return new Map();
+  }
+  try {
+    return await intentar();
+  } catch {
+    return new Map();
+  }
+}
+
 // ─── Escritura: MIN/MAX de UN producto ───
 // Los dos valores se guardan siempre (0 es un valor válido: "sin mínimo /
 // sin máximo configurado"). Si la tabla no existe todavía → se crea sola y

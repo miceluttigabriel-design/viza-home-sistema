@@ -19,6 +19,7 @@ import { db } from "@/lib/db";
 import { leerSucursalesStock } from "@/lib/stock-sucursal";
 import { leerIdeales, productIdsConIdeal } from "@/lib/stock-ideal";
 import { leerCores } from "@/lib/producto-cores";
+import { leerMinMaxConfigurados } from "@/lib/producto-minmax";
 import {
   ordenarSucursales,
   parsearColores,
@@ -76,15 +77,21 @@ export async function cargarDatosEncargado(
   // ── Productos: los que tienen stock + los que tienen ideal + los que
   //    tenían saldo en la última foto (aunque hoy ya no estén en ninguna
   //    sucursal: esa bajada también fue una venta) ──
-  const [idsConIdeal, historial] = await Promise.all([
+  const [idsConIdeal, historial, minMaxMap] = await Promise.all([
     productIdsConIdeal(),
     leerUltimaFoto(tipoHistorial),
+    leerMinMaxConfigurados(),
   ]);
 
   const idsSet = new Set<string>([
     ...saldosPorProducto.keys(),
     ...idsConIdeal,
   ]);
+  // MIN/MAX manda en el botón COMPRAS: un producto con MIN/MAX configurado
+  // debe analizarse aunque hoy tenga STOCK TOTAL 0 y no figure en StockSucursal.
+  for (const [productId, mm] of minMaxMap) {
+    if (mm.min > 0 || mm.max > 0) idsSet.add(productId);
+  }
   for (const [productId, porNodo] of historial) {
     for (const nodo of porNodo.values()) {
       if (nodo.saldoPrevio > 0) {
@@ -163,6 +170,8 @@ export async function cargarDatosEncargado(
       saldos,
       ideales,
       vendido,
+      stockMin: minMaxMap.get(p.id)?.min ?? 0,
+      stockMax: minMaxMap.get(p.id)?.max ?? 0,
     };
   });
 

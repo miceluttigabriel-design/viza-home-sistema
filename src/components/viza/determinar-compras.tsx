@@ -30,6 +30,7 @@ import type {
   FilaCompra,
   PlanCompra,
   PrioridadCompra,
+  ReglaCompra,
 } from "@/lib/encargado-compra";
 
 const AZUL = "#0d3d5e";
@@ -45,6 +46,22 @@ interface DeterminarComprasProps {
 
 function fmtNum(n: number): string {
   return Math.round(Number(n) || 0).toLocaleString("es-PY");
+}
+
+function BadgeRegla({ regla }: { regla: ReglaCompra }) {
+  const estilos =
+    regla === "MINMAX"
+      ? "bg-amber-50 text-amber-700 ring-amber-200"
+      : regla === "IDEAL"
+        ? "bg-cyan-50 text-cyan-700 ring-cyan-200"
+        : "bg-stone-100 text-stone-600 ring-stone-200";
+  return (
+    <span
+      className={`inline-flex rounded-full px-2 py-0.5 text-[8px] font-black ring-1 ${estilos}`}
+    >
+      {regla === "MINMAX" ? "MIN/MAX" : regla}
+    </span>
+  );
 }
 
 function BadgePrioridad({ p }: { p: PrioridadCompra }) {
@@ -171,7 +188,7 @@ export function DeterminarCompras({
                 DETERMINAR COMPRAS
               </h2>
               <p className="text-[9px] font-bold uppercase tracking-widest text-cyan-200/90">
-                Necesidad de compra de la red · desde COD 100.000
+                Regla MIN / MAX de LA BASE · desde COD 100.000
               </p>
             </div>
           </div>
@@ -216,7 +233,7 @@ export function DeterminarCompras({
                 Determinando la necesidad de compra…
               </p>
               <p className="text-[11px] text-stone-400">
-                Leyendo stock por sucursal, CENTRAL, tipo, color y ventas detectadas.
+                Leyendo MIN / MAX de LA BASE, STOCK TOTAL, CENTRAL y ventas detectadas.
               </p>
             </div>
           )}
@@ -225,8 +242,9 @@ export function DeterminarCompras({
             <>
               {/* Resumen */}
               {resumen && (
-                <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-2">
+                <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-2">
                   {[
+                    { label: "POR MIN / MAX", value: resumen.porMinMax, color: "#b45309" },
                     { label: "CÓDIGOS A COMPRAR", value: resumen.productos, color: AZUL },
                     { label: "UNIDADES", value: resumen.unidades, color: AZUL },
                     { label: "PROVEEDORES", value: resumen.proveedores, color: AZUL },
@@ -265,7 +283,9 @@ export function DeterminarCompras({
                     Sin necesidad de compra
                   </p>
                   <p className="text-[11px] text-emerald-700 mt-0.5">
-                    Las sucursales están cubiertas con el stock actual y CENTRAL.
+                    {plan.modo === "MINMAX"
+                      ? "Ningún STOCK TOTAL quedó por debajo del MIN cargado en LA BASE."
+                      : "Las sucursales están cubiertas con el stock actual y CENTRAL."}
                   </p>
                 </div>
               )}
@@ -313,17 +333,29 @@ export function DeterminarCompras({
                           <th className="px-2 py-1.5 text-left font-black tracking-wide">
                             COLOR
                           </th>
-                          <th className="px-2 py-1.5 text-right font-black tracking-wide">
-                            STOCK SUC.
+                          <th
+                            className="px-2 py-1.5 text-right font-black tracking-wide"
+                            title="STOCK CT + STOCK NE + STOCK KT + STOCK LP + STOCK STD"
+                          >
+                            STOCK TOTAL
                           </th>
                           <th className="px-2 py-1.5 text-right font-black tracking-wide">
                             CENTRAL
+                          </th>
+                          <th className="px-2 py-1.5 text-right font-black tracking-wide">
+                            MIN
+                          </th>
+                          <th className="px-2 py-1.5 text-right font-black tracking-wide">
+                            MAX
                           </th>
                           <th className="px-2 py-1.5 text-right font-black tracking-wide">
                             OBJETIVO
                           </th>
                           <th className="px-2 py-1.5 text-right font-black tracking-wide">
                             COMPRAR
+                          </th>
+                          <th className="px-2 py-1.5 text-center font-black tracking-wide">
+                            REGLA
                           </th>
                           <th className="px-2 py-1.5 text-center font-black tracking-wide">
                             PRIORIDAD
@@ -335,7 +367,7 @@ export function DeterminarCompras({
                           <Fragment key={g.proveedor}>
                             <tr>
                               <td
-                                colSpan={8}
+                                colSpan={11}
                                 className="px-2 py-1.5 text-[9px] font-black tracking-widest uppercase"
                                 style={{
                                   background: "rgba(217,184,107,0.18)",
@@ -360,17 +392,26 @@ export function DeterminarCompras({
                                 <td className="px-2 py-1 text-stone-600 whitespace-nowrap">
                                   {f.color || "—"}
                                 </td>
-                                <td className="px-2 py-1 text-right tabular-nums text-stone-700">
-                                  {fmtNum(f.stockSucursales)}
+                                <td className="px-2 py-1 text-right tabular-nums font-bold text-stone-800">
+                                  {fmtNum(f.stockSucursales + f.central)}
                                 </td>
                                 <td className="px-2 py-1 text-right tabular-nums text-stone-500">
                                   {fmtNum(f.central)}
+                                </td>
+                                <td className="px-2 py-1 text-right tabular-nums font-bold text-amber-700">
+                                  {f.stockMin !== null ? fmtNum(f.stockMin) : "—"}
+                                </td>
+                                <td className="px-2 py-1 text-right tabular-nums font-bold text-amber-700">
+                                  {f.stockMax !== null ? fmtNum(f.stockMax) : "—"}
                                 </td>
                                 <td className="px-2 py-1 text-right tabular-nums text-stone-500">
                                   {fmtNum(f.objetivoRed)}
                                 </td>
                                 <td className="px-2 py-1 text-right tabular-nums font-black text-stone-900">
                                   {fmtNum(f.compra)}
+                                </td>
+                                <td className="px-2 py-1 text-center">
+                                  <BadgeRegla regla={f.regla} />
                                 </td>
                                 <td className="px-2 py-1 text-center">
                                   <BadgePrioridad p={f.prioridad} />

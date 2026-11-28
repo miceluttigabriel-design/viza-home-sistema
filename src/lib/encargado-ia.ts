@@ -353,14 +353,17 @@ function contextoCompra(plan: PlanCompra) {
   return {
     fecha: plan.generadoEn,
     modo:
-      plan.modo === "IDEAL"
-        ? "Stock Ideal configurado"
-        : plan.modo === "VENTAS"
-          ? "Sin ideal: mínimo 1 por sucursal (o lo vendido, si fue mayor)"
-          : "Ideal + ventas detectadas",
+      plan.modo === "MINMAX"
+        ? "MIN / MAX de LA BASE: comprar hasta el MAX cuando el STOCK TOTAL baja del MIN"
+        : plan.modo === "IDEAL"
+          ? "Stock Ideal configurado"
+          : plan.modo === "VENTAS"
+            ? "Sin ideal: mínimo 1 por sucursal (o lo vendido, si fue mayor)"
+            : "Ideal + ventas detectadas",
     reglas: [
       "Productos SELECCIONADO (verde), PARA PEDIDO (azul) y SIN etiqueta (en blanco)",
-      "Productos con otra etiqueta (DESCONTINUADO, QUEMA STOCK, etc.) quedan fuera",
+      "Productos con otra etiqueta quedan fuera, salvo los que tienen MIN cargado en LA BASE",
+      "MIN / MAX de LA BASE manda: STOCK TOTAL < MIN → comprar hasta el MAX",
       "Solo códigos desde 100.000",
       "Cada sucursal necesita al menos 1 unidad",
       "CENTRAL solo cuenta como stock ya comprado (en tránsito/depósito): NUNCA se compra para CENTRAL, solo para las 4 sucursales",
@@ -388,6 +391,10 @@ function contextoCompra(plan: PlanCompra) {
       proveedor: f.proveedor,
       stockSucursales: f.stockSucursales,
       stockCentral: f.central,
+      stockTotal: f.stockSucursales + f.central,
+      regla: f.regla,
+      min: f.stockMin,
+      max: f.stockMax,
       objetivoRed: f.objetivoRed,
       faltaRed: f.faltaRed,
       compraSugerida: f.compra,
@@ -428,12 +435,17 @@ REGLAS QUE NUNCA PODÉS ROMPER:
 8. Solo se analizan productos con etiqueta SELECCIONADO (verde) o PARA
    PEDIDO (azul) y los que están SIN etiqueta (en blanco). Si un producto
    tiene cualquier otra etiqueta (DESCONTINUADO, QUEMA STOCK, etc.) queda
-   FUERA del análisis: no lo propongas. Tampoco códigos viejos (menores a
-   100.000).
+   FUERA del análisis: no lo propongas. EXCEPCIÓN: si tiene MIN cargado en
+   LA BASE, entra igual por la regla nueva del botón COMPRAS. Tampoco
+   códigos viejos (menores a 100.000).
 9. Cada una de las 4 sucursales necesita al menos 1 unidad del producto
    analizado. La necesidad de compra es lo que falta DESPUÉS de contar el
    stock de las sucursales y el de CENTRAL. Nunca propongas comprar para
    CENTRAL.
+10. Cuando una fila diga regla MINMAX, el STOCK TOTAL (4 sucursales +
+   CENTRAL) bajó del MIN y la compra sugerida es exactamente lo que falta
+   para llegar al MAX. Esa regla manda por encima del Stock Ideal o las
+   ventas detectadas. Usá los campos min/max del JSON, no los otros.
 
 Respondé SOLO con un objeto JSON válido, sin markdown ni texto extra:
 {

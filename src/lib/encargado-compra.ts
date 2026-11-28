@@ -11,7 +11,11 @@
 //   · CENTRAL (stock ya comprado, en tránsito o en depósito) SOLO cuenta
 //     como stock disponible: NUNCA es destino de compra. El ENCARGADO DE
 //     DISTRIBUCIÓN lo reparte entre las sucursales.
-//   · Calcula el objetivo SOLO de las 4 sucursales de venta:
+//   · Si LA BASE tiene MIN / MAX para el producto, ESA REGLA MANDA: con
+//     STOCK TOTAL (4 sucursales + CENTRAL) por debajo del MIN, se compra
+//     hasta completar el MAX. Es lo que dispara el botón COMPRAS de la Base.
+//   · Sin MIN configurado, Calcula el objetivo SOLO de las 4 sucursales de
+//     venta:
 //       - con STOCK IDEAL: la suma de los ideales de las sucursales;
 //       - sin ideal: el stock actual + lo vendido (reponer lo que salió).
 //   · Necesidad de compra = lo que falta a las sucursales después de contar
@@ -48,6 +52,7 @@ export function codigoCompraValido(sku: unknown): boolean {
 }
 
 export type PrioridadCompra = "ALTA" | "MEDIA" | "BAJA";
+export type ReglaCompra = "MINMAX" | "IDEAL" | "VENTAS";
 
 export const PRIORIDAD_ORDEN: Record<PrioridadCompra, number> = {
   ALTA: 0,
@@ -82,6 +87,11 @@ export interface FilaCompra {
   compra: number;
   vendidoRed: number;
   prioridad: PrioridadCompra;
+  /** qué regla disparó la fila: MIN/MAX de la Base, Stock Ideal o ventas */
+  regla: ReglaCompra;
+  /** NULL = el producto no tiene MIN/MAX configurado en LA BASE */
+  stockMin: number | null;
+  stockMax: number | null;
   detalle: DetalleSucursalCompra[];
 }
 
@@ -124,11 +134,13 @@ export interface ResumenCompra {
   noSeleccionados: number;
   /** productos descartados por código menor a 100.000 */
   codigosIgnorados: number;
+  /** filas disparadas por MIN/MAX de LA BASE */
+  porMinMax: number;
 }
 
 export interface PlanCompra {
   generadoEn: string;
-  modo: "IDEAL" | "VENTAS" | "MIXTO";
+  modo: ReglaCompra | "MIXTO";
   sucursales: string[];
   nodos: string[];
   filas: FilaCompra[];
@@ -171,6 +183,7 @@ export function filtrarPlanPorProveedor(
     unidadesEnCentral: filas.reduce((acc, f) => acc + f.central, 0),
     noSeleccionados: plan.resumen.noSeleccionados,
     codigosIgnorados: plan.resumen.codigosIgnorados,
+    porMinMax: filas.filter((f) => f.regla === "MINMAX").length,
   };
   return {
     ...plan,
@@ -254,6 +267,16 @@ function objetivoSucursales(
   };
 }
 
+// MIN/MAX es una regla GLOBAL (STOCK TOTAL de la red), no un ideal por
+// sucursal. Se reparte parejo solo para el detalle visible; la compra se
+// calcula con el TOTAL, nunca sumando estas filas.
+function repartirObjetivo(total: number, cantidad: number): number[] {
+  if (cantidad <= 0) return [];
+  const base = Math.floor(total / cantidad);
+  const resto = total - base * cantidad;
+  return Array.from({ length: cantidad }, (_, i) => base + (i < resto ? 1 : 0));
+}
+
 // ═══════════════════════════════════════════════════════════════════
 // CÁLCULO PRINCIPAL
 // ═══════════════════════════════════════════════════════════════════
@@ -277,6 +300,7 @@ export function calcularPlanCompra(entrada: EntradaPlanEncargado): PlanCompra {
   let unidadesEnCentral = 0;
   let conIdeal = 0;
   let sinIdeal = 0;
+  const modos = new Set<ReglaCompra>();
   let sinProveedor = 0;
   let noSeleccionados = 0;
   let codigosIgnorados = 0;
@@ -290,6 +314,15 @@ export function calcularPlanCompra(entrada: EntradaPlanEncargado): PlanCompra {
       bienesEmpresa += 1;
       continue;
     }
+    // MIN / MAX de LA BASE manda: si el dueño cargó MIN, ese producto entra
+    // al análisis aunque tenga otra etiqueta. Es la regla nueva del botón
+    // COMPRAS y no debe quedar escondida por una etiqueta vieja.
+    const stockMin = entero(producto.stockMin);
+    // Si MAX no vino (o es menor al MIN), el techo queda en el propio MIN:
+    // nunca se propone comprar de menos para "llegar" a un número imposible.
+    const stockMax = Math.max(stockMin, entero(producto.stockMax));
+    const usaMinMax = stockMin > 0;
+
     // Regla del dueño (Task 168): el Departamento de Compra analiza
     //   · SELECCIONADO   (etiqueta verde)
     //   · PARA PEDIDO    (etiqueta azul)
@@ -299,7 +332,7 @@ export function calcularPlanCompra(entrada: EntradaPlanEncargado): PlanCompra {
     const etiqueta = String(producto.etiqueta || "").toLowerCase();
     const comprable =
       etiqueta === "" || etiqueta === "verde" || etiqueta === "azul";
-    if (!comprable) {
+    if (!comprable && !usaMinMax) {
       noSeleccionados += 1;
       continue;
     }
@@ -316,9 +349,17 @@ export function calcularPlanCompra(entrada: EntradaPlanEncargado): PlanCompra {
     const colores = Array.isArray(producto.colores) ? producto.colores : [];
     const colorTexto = colores.length > 0 ? colores.join(" / ") : null;
 
-    const { objetivos, conIdeal: tieneIdeal } = objetivoSucursales(producto, sucursales);
-    if (tieneIdeal) conIdeal += 1;
-    else sinIdeal += 1;
+    const { objetivos: objetivosBase, conIdeal: tieneIdeal } =
+      objetivoSucursales(producto, sucursales);
+    const regla: ReglaCompra = usaMinMax
+      ? "MINMAX"
+      : tieneIdeal
+        ? "IDEAL"
+        : "VENTAS";
+    if (!usaMinMax) {
+      if (tieneIdeal) conIdeal += 1;
+      else sinIdeal += 1;
+    }
 
     const stockSucursales = sucursales.reduce(
       (acc, s) => acc + entero(producto.saldos[s]),
@@ -330,8 +371,14 @@ export function calcularPlanCompra(entrada: EntradaPlanEncargado): PlanCompra {
       (acc, n) => acc + entero(producto.saldos[n]),
       0
     );
-    const stockRed = stockSucursales + central;
-    const objetivoRed = objetivos.reduce((a, b) => a + b, 0);
+    const stockRed = stockSucursales + central; // = STOCK TOTAL de LA BASE
+    const objetivoBaseRed = objetivosBase.reduce((a, b) => a + b, 0);
+    const objetivoRed = usaMinMax ? stockMax : objetivoBaseRed;
+    // Detalle por sucursal: con MIN/MAX se reparte el MAX solo a los efectos
+    // de mostrar; la decisión de comprar usa el STOCK TOTAL, no este detalle.
+    const objetivos = usaMinMax
+      ? repartirObjetivo(stockMax, sucursales.length)
+      : objetivosBase;
     const vendidoRed = sucursales.reduce(
       (acc, s) => acc + entero(producto.vendido[s]),
       0
@@ -360,8 +407,18 @@ export function calcularPlanCompra(entrada: EntradaPlanEncargado): PlanCompra {
       });
     }
 
-    const faltaRed = Math.max(0, objetivoRed - stockRed);
+    // REGLA DEL BOTÓN COMPRAS: STOCK TOTAL < MIN → comprar hasta el MAX.
+    // Con MIN configurado y stock por encima del mismo, NO hay compra, aunque
+    // el cálculo viejo de ideal/ventas pidiera algo: el dueño pidió que MIN
+    // sea el disparador y MAX el techo.
+    const faltaRed = usaMinMax
+      ? stockRed < stockMin
+        ? Math.max(0, stockMax - stockRed)
+        : 0
+      : Math.max(0, objetivoBaseRed - stockRed);
     if (faltaRed <= 0) continue;
+
+    modos.add(regla);
 
     if (proveedor === "SIN PROVEEDOR") sinProveedor += 1;
 
@@ -376,7 +433,9 @@ export function calcularPlanCompra(entrada: EntradaPlanEncargado): PlanCompra {
       };
     });
 
-    const prioridad = prioridadDe(stockSucursales, objetivoRed, vendidoRed, detalle);
+    const prioridad: PrioridadCompra = usaMinMax
+      ? "ALTA"
+      : prioridadDe(stockSucursales, objetivoRed, vendidoRed, detalle);
 
     const saldos: Record<string, number> = {};
     for (const s of sucursales) saldos[s] = entero(producto.saldos[s]);
@@ -399,6 +458,9 @@ export function calcularPlanCompra(entrada: EntradaPlanEncargado): PlanCompra {
       compra: faltaRed,
       vendidoRed,
       prioridad,
+      regla,
+      stockMin: usaMinMax ? stockMin : null,
+      stockMax: usaMinMax ? stockMax : null,
       detalle,
     });
   }
@@ -443,6 +505,7 @@ export function calcularPlanCompra(entrada: EntradaPlanEncargado): PlanCompra {
   const prioridadAlta = filas.filter((f) => f.prioridad === "ALTA").length;
   const prioridadMedia = filas.filter((f) => f.prioridad === "MEDIA").length;
   const prioridadBaja = filas.filter((f) => f.prioridad === "BAJA").length;
+  const porMinMax = filas.filter((f) => f.regla === "MINMAX").length;
 
   if (sinProveedor > 0) {
     alertas.add(
@@ -451,7 +514,12 @@ export function calcularPlanCompra(entrada: EntradaPlanEncargado): PlanCompra {
   }
   if (noSeleccionados > 0) {
     alertas.add(
-      `${noSeleccionados} producto(s) tienen otra etiqueta en la Base (por ejemplo DESCONTINUADO o QUEMA STOCK): quedaron fuera del análisis de compra. El Encargado analiza SELECCIONADO, PARA PEDIDO y los que están SIN etiqueta.`
+      `${noSeleccionados} producto(s) tienen otra etiqueta en la Base (por ejemplo DESCONTINUADO o QUEMA STOCK): quedaron fuera del análisis de compra, salvo los que tienen MIN configurado. El Encargado analiza SELECCIONADO, PARA PEDIDO y los que están SIN etiqueta.`
+    );
+  }
+  if (porMinMax > 0) {
+    alertas.add(
+      `${porMinMax} código(s) tienen STOCK TOTAL por debajo del MIN cargado en LA BASE: se compra hasta completar el MAX. Esa regla tiene prioridad sobre el cálculo por Stock Ideal o ventas.`
     );
   }
   if (bienesEmpresa > 0) {
@@ -483,8 +551,17 @@ export function calcularPlanCompra(entrada: EntradaPlanEncargado): PlanCompra {
     "El DEPARTAMENTO DE COMPRA solo recomienda: el sistema NO genera órdenes de compra ni compra a proveedores."
   );
 
+  const modosActivos = Array.from(modos);
   const modo: PlanCompra["modo"] =
-    conIdeal === 0 ? "VENTAS" : sinIdeal === 0 ? "IDEAL" : "MIXTO";
+    modosActivos.length === 0
+      ? conIdeal === 0
+        ? "VENTAS"
+        : sinIdeal === 0
+          ? "IDEAL"
+          : "MIXTO"
+      : modosActivos.length === 1
+        ? modosActivos[0]
+        : "MIXTO";
 
   return {
     generadoEn,
@@ -507,6 +584,7 @@ export function calcularPlanCompra(entrada: EntradaPlanEncargado): PlanCompra {
       unidadesEnCentral,
       noSeleccionados,
       codigosIgnorados,
+      porMinMax,
     },
     alertas: Array.from(alertas),
   };

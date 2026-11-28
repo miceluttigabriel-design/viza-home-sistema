@@ -1595,7 +1595,7 @@ export function AdminPanel({ user, onGoSales, onGoGestion, isSupremo, onGoOrques
                     onClick={() => setDeterminarComprasOpen(true)}
                     className="h-7 px-2.5 rounded-lg text-white font-bold text-[11px] flex items-center gap-1 hover:brightness-110 transition-colors"
                     style={{ background: "linear-gradient(135deg, #0e7490 0%, #155e75 100%)" }}
-                    title="Determinar la necesidad de compra de la red (mismo cálculo del Departamento de Compra)"
+                    title="Determinar compras con MIN / MAX de LA BASE (STOCK TOTAL < MIN → comprar hasta MAX)"
                   >
                     <ShoppingCart className="h-3 w-3" />
                     COMPRAS

@@ -68,6 +68,9 @@ export interface EntradaProductoEncargado {
   ideales: Record<string, number>;
   /** unidades que bajaron desde el análisis anterior (ventas/consumo) */
   vendido: Record<string, number>;
+  /** MIN / MAX configurados en LA BASE (0 = sin regla de reposición) */
+  stockMin?: number | null;
+  stockMax?: number | null;
 }
 
 export interface EntradaPlanEncargado {

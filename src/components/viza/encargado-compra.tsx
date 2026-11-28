@@ -481,7 +481,7 @@ export function EncargadoCompra({ open, onClose, modo = "modal" }: EncargadoComp
                 El Departamento de Compra está analizando la red…
               </p>
               <p className="text-[11px] text-stone-400">
-                Leyendo stock por sucursal, CENTRAL, tipo, color y ventas detectadas.
+                Leyendo MIN / MAX de LA BASE, STOCK TOTAL, CENTRAL y ventas detectadas.
               </p>
             </div>
           )}
@@ -490,8 +490,13 @@ export function EncargadoCompra({ open, onClose, modo = "modal" }: EncargadoComp
           {plan && tab === "necesidades" && (
             <>
               {resumen && (
-                <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-2">
+                <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-2">
                   {[
+                    {
+                      label: "POR MIN / MAX",
+                      value: fmtNum(resumen.porMinMax),
+                      color: "#b45309",
+                    },
                     {
                       label: "CÓDIGOS A COMPRAR",
                       value: fmtNum(resumen.productos),
@@ -593,7 +598,9 @@ export function EncargadoCompra({ open, onClose, modo = "modal" }: EncargadoComp
                   </p>
                   <p className="text-xs text-emerald-700 mt-1">
                     {sinCompras
-                      ? "Las 4 sucursales están cubiertas con el stock actual, CENTRAL y las transferencias internas."
+                      ? plan?.modo === "MINMAX"
+                        ? "Ningún STOCK TOTAL quedó por debajo del MIN cargado en LA BASE."
+                        : "Las 4 sucursales están cubiertas con el stock actual, CENTRAL y las transferencias internas."
                       : "Probá con otra búsqueda o quitá el filtro de proveedor."}
                   </p>
                 </div>
@@ -625,6 +632,7 @@ export function EncargadoCompra({ open, onClose, modo = "modal" }: EncargadoComp
                               <th className="text-left px-3 py-2 text-[8px] font-black tracking-widest text-stone-500">COLOR</th>
                               <th className="text-right px-3 py-2 text-[8px] font-black tracking-widest text-stone-500">STOCK TOTAL</th>
                               <th className="text-right px-3 py-2 text-[8px] font-black tracking-widest text-stone-500">CENTRAL</th>
+                              <th className="text-right px-3 py-2 text-[8px] font-black tracking-widest text-amber-700">MIN / MAX</th>
                               <th className="text-right px-3 py-2 text-[8px] font-black tracking-widest text-stone-500">OBJETIVO</th>
                               <th className="text-right px-3 py-2 text-[8px] font-black tracking-widest text-cyan-700">COMPRAR</th>
                               <th className="text-right px-3 py-2 text-[8px] font-black tracking-widest text-stone-500">VENDIDO</th>
@@ -647,6 +655,11 @@ export function EncargadoCompra({ open, onClose, modo = "modal" }: EncargadoComp
                                   >
                                     {f.producto}
                                   </div>
+                                  {f.regla === "MINMAX" && (
+                                    <span className="inline-flex rounded-full bg-amber-50 px-1.5 py-0.5 text-[8px] font-black text-amber-700 ring-1 ring-amber-200">
+                                      MIN / MAX
+                                    </span>
+                                  )}
                                   {(f.tipo || f.marca) && (
                                     <div className="text-[8px] text-stone-400 font-medium truncate max-w-[240px]">
                                       {[f.tipo, f.marca].filter(Boolean).join(" · ")}
@@ -656,11 +669,16 @@ export function EncargadoCompra({ open, onClose, modo = "modal" }: EncargadoComp
                                 <td className="px-3 py-2">
                                   <ChipColores colores={f.colores} color={f.color} />
                                 </td>
-                                <td className="px-3 py-2 text-right tabular-nums text-stone-600">
-                                  {fmtNum(f.stockSucursales)}
+                                <td className="px-3 py-2 text-right tabular-nums font-bold text-stone-700">
+                                  {fmtNum(f.stockSucursales + f.central)}
                                 </td>
                                 <td className="px-3 py-2 text-right tabular-nums text-stone-600">
                                   {fmtNum(f.central)}
+                                </td>
+                                <td className="px-3 py-2 text-right tabular-nums font-bold text-amber-700">
+                                  {f.stockMin !== null
+                                    ? `${fmtNum(f.stockMin)} / ${fmtNum(f.stockMax ?? 0)}`
+                                    : "—"}
                                 </td>
                                 <td className="px-3 py-2 text-right tabular-nums text-stone-600">
                                   {fmtNum(f.objetivoRed)}
