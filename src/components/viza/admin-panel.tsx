@@ -1505,7 +1505,7 @@ export function AdminPanel({ user, onGoSales, onGoGestion, isSupremo, onGoOrques
                     title="Determinar la necesidad de compra de la red (mismo cálculo del Departamento de Compra)"
                   >
                     <ShoppingCart className="h-3 w-3" />
-                    DETERMINAR COMPRAS
+                    COMPRAS
                   </button>
                 )}
 
