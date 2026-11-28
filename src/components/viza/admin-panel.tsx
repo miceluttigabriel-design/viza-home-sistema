@@ -1991,11 +1991,6 @@ tr.fila-etiquetada-${e.id}:hover td {
                           }}
                         >
                           <div className="flex flex-col items-center">
-                            {col.group && (
-                              <span className="text-[9px] font-normal mb-0.5" style={{ color: "#1c1917" }}>
-                                {col.group}
-                              </span>
-                            )}
                             <div className="flex items-center gap-1">
                               <span>{col.label}</span>
                               {col.key === "stock" ? (
