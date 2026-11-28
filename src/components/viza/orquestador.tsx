@@ -16,7 +16,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import type { CSSProperties, ReactNode } from "react";
-import { Database, Boxes, Calculator, Network, ShoppingCart, BarChart3, Lock, MapPin, Building2 } from "lucide-react";
+import { Database, Boxes, Calculator, Network, BarChart3, Lock, MapPin, Building2 } from "lucide-react";
 import { accesosDeUsuario } from "@/lib/acceso-modulos";
 
 const SUCURSALES_CUADROS = ["NUEVA ESPERANZA", "KATUETE", "LA PALOMA", "SALTOS DEL GUAIRA"] as const;
@@ -28,7 +28,6 @@ const C_STOCK = "#4aa8f0";
 const C_COTIZ = "#34d399";
 const C_CRM = "#f59e0b";
 const C_DISTRI = "#a78bfa";
-const C_COMPRA = "#22d3ee";
 const FONT = "'Montserrat', sans-serif";
 
 // Colores de las líneas (leyenda)
@@ -54,7 +53,7 @@ interface OrquestadorProps {
   onGoSales: () => void;
   onGoCrm: () => void;
   onGoGestion?: () => void;
-  onGoCompra?: () => void;
+  onGoCompra?: () => void; // se conserva por compatibilidad: page.tsx todavía la pasa, ya no se dibuja en el Orquestador
   onGoDistribucion?: () => void;
 }
 
@@ -186,19 +185,6 @@ function DistriCard({ onClick }: { onClick?: () => void }) {
     />
   );
 }
-function CompraCard({ onClick, hint }: { onClick?: () => void; hint?: string }) {
-  const b = !onClick;
-  return (
-    <Tarjeta
-      icon={<ShoppingCart className="h-5 w-5" style={{ color: "#000" }} />}
-      titulo="DEPARTAMENTO DE COMPRA"
-      onClick={onClick}
-      bloqueado={b}
-      hint={hint}
-    />
-  );
-}
-
 // Cartel de sucursal (como los banners del ejemplo)
 function SucursalBanner({ nombre }: { nombre: string }) {
   return (
@@ -340,11 +326,13 @@ const R = {
   cotiz: { x: 32, y: 124, w: 268, h: 70 },
   crm: { x: 32, y: 204, w: 268, h: 70 },
   // Mismo ancho y estilo que el panel de módulos, justo debajo.
-  panelAuto: { x: 16, y: 300, w: 300, h: 188 },
+  // El panel de automatización ya no aloja el Departamento de Compra
+  // (pedido del dueño: se eliminó del Orquestador), así que se achica
+  // a una sola tarjeta y la Base sube con él.
+  panelAuto: { x: 16, y: 300, w: 300, h: 120 },
   distri: { x: 32, y: 336, w: 268, h: 64 },
-  compra: { x: 32, y: 408, w: 268, h: 64 },
   // La Base cierra la columna, debajo del panel de automatización.
-  base: { x: 32, y: 504, w: 268, h: 70 },
+  base: { x: 32, y: 430, w: 268, h: 70 },
   // Katuete es la CASA CENTRAL. Ya no se dibuja con el edificio isométrico
   // genérico: el centro y arriba va la FACHADA REAL de la sucursal (foto con
   // fondo transparente). Las otras 3 sucursales van adelante, en una fila.
@@ -426,7 +414,7 @@ function CasaCentral({ cx = 780, base = 450 }: { cx?: number; base?: number }) {
   );
 }
 
-export function Orquestador({ user, onGoBase, onGoStock, onGoSales, onGoCrm, onGoGestion, onGoCompra, onGoDistribucion }: OrquestadorProps) {
+export function Orquestador({ user, onGoBase, onGoStock, onGoSales, onGoCrm, onGoGestion, onGoDistribucion }: OrquestadorProps) {
   const inicial = (user.name || user.email).charAt(0).toUpperCase();
   const accesos = accesosDeUsuario(user);
   const esSupremo = accesos.esSupremo;
@@ -574,7 +562,6 @@ export function Orquestador({ user, onGoBase, onGoStock, onGoSales, onGoCrm, onG
             AUTOMATIZACIÓN / INTEGRACIÓN
           </p>
           <div style={place(R.distri)}><DistriCard onClick={onGoDistribucion} /></div>
-          <div style={place(R.compra)}><CompraCard onClick={onGoCompra} hint="abrir el Departamento de Compra" /></div>
 
           {/* La Base cierra la columna izquierda */}
           <div style={place(R.base)}><BaseCard onClick={onGoBase} /></div>
@@ -593,8 +580,6 @@ export function Orquestador({ user, onGoBase, onGoStock, onGoSales, onGoCrm, onG
           <div className="h-[76px]"><BaseCard onClick={onGoBase} /></div>
           <Conector />
           <div className="h-[76px]"><DistriCard onClick={onGoDistribucion} /></div>
-          <Conector color={C_COMPRA} />
-          <div className="h-[76px]"><CompraCard onClick={onGoCompra} hint="abrir el Departamento de Compra" /></div>
           <Conector color={C_STOCK} />
           <div className="h-[76px]"><StockCard onClick={onGoStock} /></div>
           <Conector color={C_COTIZ} />
