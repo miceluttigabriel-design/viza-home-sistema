@@ -481,6 +481,44 @@ model StockSucursal {
 }
 
 // ============================================================
+// VENTAS MENSUALES DEL BOTÓN COMPRAS (pedido del dueño)
+// El total del mes se deriva SOLO de bajadas de stock en las 4
+// sucursales de venta (NE/KT/LP/STD). CENTRAL y STOCK TOTAL no entran.
+// El mes va en la clave: cada 1º arranca en cero sin borrar el historial.
+// TABLAS APARTE y AUTO-GESTIONADAS en src/lib/venta-mensual.ts (mismo
+// patrón que StockSucursal). No tocan el modelo Product.
+// ============================================================
+model VentaMensual {
+  id        String   @id @default(cuid())
+  productId String
+  mes       String   // "YYYY-MM" (America/Asuncion)
+  sucursal  String   // NUEVA ESPERANZA | KATUETE | LA PALOMA | SALTOS DEL GUAIRA
+  cantidad  Int      @default(0)
+  updatedAt DateTime @updatedAt
+
+  @@unique([productId, sucursal, mes])
+  @@index([mes])
+}
+
+model VentaDetalle {
+  id        String   @id @default(cuid())
+  origenId  String   // ID de corrida: evita contar dos veces un reintento
+  origen    String   @default("IMPORTACION")
+  productId String
+  sku       String
+  sucursal  String
+  mes       String
+  cantidad  Int
+  anterior  Int
+  actual    Int
+  createdAt DateTime @default(now())
+
+  @@unique([origenId, productId, sucursal])
+  @@index([mes])
+  @@index([productId, createdAt])
+}
+
+// ============================================================
 // STOCK IDEAL POR PRODUCTO Y SUCURSAL (Task 127, pedido del dueño)
 // Módulo de DISTRIBUCIÓN INTELIGENTE DE INVENTARIO: el dueño define
 // CUÁNTO debería haber de cada producto en cada nodo (CENTRAL y cada

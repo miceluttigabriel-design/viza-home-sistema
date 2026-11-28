@@ -853,6 +853,7 @@ export async function POST(req: NextRequest) {
             filasGuardadas: 0,
             productosTocados: 0,
             sucursales: 0,
+            ventasRegistradas: 0,
             errores: [msg],
           };
         }
@@ -899,6 +900,7 @@ export async function POST(req: NextRequest) {
             filasGuardadas: sucursalesGuardadas.filasGuardadas,
             productosTocados: sucursalesGuardadas.productosTocados,
             sucursales: sucursalesGuardadas.sucursales,
+            ventasRegistradas: sucursalesGuardadas.ventasRegistradas,
           }
         : null,
       errores,

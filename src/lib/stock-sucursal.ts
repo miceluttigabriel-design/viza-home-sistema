@@ -17,8 +17,10 @@
 // manuales. Y NUNCA rompe la app: si algo falla, las funciones de
 // lectura devuelven vacío / null y todo lo demás sigue funcionando
 // igual que siempre.
+import { createHash } from "crypto";
 import { db } from "@/lib/db";
 import { Prisma } from "@prisma/client";
+import { registrarBajasStock } from "@/lib/venta-mensual";
 
 export interface SucursalResumen {
   nombre: string;
@@ -192,6 +194,8 @@ export interface GuardarSaldosResultado {
   filasGuardadas: number;
   productosTocados: number;
   sucursales: number;
+  /** bajadas de NE/KT/LP/STD convertidas en ventas del mes */
+  ventasRegistradas: number;
   errores: string[];
 }
 
@@ -218,6 +222,7 @@ export async function guardarStockPorSucursal(
     filasGuardadas: 0,
     productosTocados: 0,
     sucursales: 0,
+    ventasRegistradas: 0,
     errores: [],
   };
   try {
@@ -262,6 +267,46 @@ export async function guardarStockPorSucursal(
     resultado.productosTocados = productIds.length;
     resultado.sucursales = sucursalesSet.size;
 
+    // 1.b) VENTAS MENSUALES (pedido del dueño): tomar la foto ANTES de
+    // borrar. Después se compara con lo que dejó la planilla y cada bajada
+    // en NE/KT/LP/STD se convierte en una venta del mes. CENTRAL y STOCK
+    // TOTAL no entran nunca en ese cálculo.
+    const saldosAnteriores = new Map<string, Map<string, number>>();
+    try {
+      const filasViejas = await db.stockSucursal.findMany({
+        where: { productId: { in: productIds } },
+        select: { productId: true, sucursal: true, saldo: true },
+      });
+      for (const f of filasViejas) {
+        let porSucursal = saldosAnteriores.get(f.productId);
+        if (!porSucursal) {
+          porSucursal = new Map<string, number>();
+          saldosAnteriores.set(f.productId, porSucursal);
+        }
+        porSucursal.set(f.sucursal, Number(f.saldo) || 0);
+      }
+    } catch {
+      // Si no se puede leer la foto, no se inventan ventas.
+    }
+    const saldosNuevos = new Map<string, Map<string, number>>();
+    for (const id of productIds) saldosNuevos.set(id, new Map<string, number>());
+    for (const f of filas) {
+      saldosNuevos.get(f.productId)?.set(f.sucursal, f.saldo);
+    }
+    const idsASku = new Map<string, string>();
+    for (const [sku, id] of skusToId) idsASku.set(id, sku);
+    const firmaImportacion = filas
+      .slice()
+      .sort((a, b) =>
+        `${a.productId}|${a.sucursal}`.localeCompare(`${b.productId}|${b.sucursal}`)
+      )
+      .map((f) => `${f.productId}|${f.sucursal}|${f.saldo}`)
+      .join(";");
+    const origenId = createHash("sha1")
+      .update(`${firmaImportacion}|${resultado.productosTocados}`)
+      .digest("hex")
+      .slice(0, 32);
+
     // 2) BORRAR lo viejo de esos productos (set absoluto, solo ellos).
     for (let i = 0; i < productIds.length; i += LOTE_IDS) {
       const lote = productIds.slice(i, i + LOTE_IDS);
@@ -300,6 +345,24 @@ export async function guardarStockPorSucursal(
         resultado.errores.push(`Lote de sucursales ${Math.floor(i / LOTE_INSERT) + 1}: ${msg}`);
       }
     }
+    // 4) Registrar las ventas detectadas por la bajada de saldo. Va DESPUÉS
+    //    del guardado: si esto falla, el inventario ya quedó aplicado.
+    try {
+      const ventas = await registrarBajasStock({
+        anterior: saldosAnteriores,
+        actual: saldosNuevos,
+        idsASku,
+        origen: "IMPORTACION",
+        origenId,
+      });
+      resultado.ventasRegistradas = ventas.movimientos;
+      for (const e of ventas.errores) {
+        console.warn("[VENTAS MENSUALES] No se registraron todas las bajadas:", e);
+      }
+    } catch (err: any) {
+      console.warn("[VENTAS MENSUALES] Fallo el registro de bajadas:", err?.message || String(err));
+    }
+
     resultado.ok = resultado.errores.length === 0;
     return resultado;
   } catch (error: any) {
