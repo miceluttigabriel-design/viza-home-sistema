@@ -383,19 +383,7 @@ function CasaCentral({ cx = 780, base = 450 }: { cx?: number; base?: number }) {
       <ellipse cx={cx} cy={base + 18} rx={300} ry={40} fill="url(#centralGlow)">
         <animate attributeName="opacity" values="0.55;1;0.55" dur="5s" repeatCount="indefinite" />
       </ellipse>
-      {/* plataforma isométrica, igual estilo que las sucursales */}
-      <polygon
-        points={`${cx},${base - 62} ${cx + 270},${base} ${cx},${base + 62} ${cx - 270},${base}`}
-        fill="#101d36"
-        stroke="#3b82f6"
-        strokeOpacity="0.8"
-        strokeWidth="1.5"
-      />
-      <polygon
-        points={`${cx},${base - 50} ${cx + 240},${base} ${cx},${base + 50} ${cx - 240},${base}`}
-        fill="#1a2a48"
-        opacity="0.8"
-      />
+      {/*sin plataforma: el dueño quiere la fachada recortada sobre el fondo, sin la "vereda" isométrica que la rodeaba*/}
       {/* fachada real de Katuete (foto recortada, fondo transparente) */}
       <image
         href="/orquestador/central-viza-home.webp"
