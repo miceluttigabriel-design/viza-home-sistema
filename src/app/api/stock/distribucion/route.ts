@@ -2,7 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { db } from "@/lib/db";
 import { getServerSession } from "next-auth";
 import { authOptions } from "@/lib/auth";
-import { puedeIrAStockGeneral } from "@/lib/acceso-stock-general";
+import { puedeUsarDistribucion } from "@/lib/acceso-distribucion";
 import { leerSucursalesStock, leerSaldosSucursal } from "@/lib/stock-sucursal";
 import { leerIdeales, productIdsConIdeal } from "@/lib/stock-ideal";
 import { leerCores } from "@/lib/producto-cores";
@@ -87,7 +87,7 @@ export async function GET(_req: NextRequest) {
     // (hoy: viza@viza.com.py — VILMAR CESAR ZAGO PEREIRA, Task 127).
     const role = (session.user as any)?.role || "";
     const email = (session.user as any)?.email || "";
-    if (role !== "admin" && role !== "supremo_admin" && !puedeIrAStockGeneral(email)) {
+    if (role !== "admin" && role !== "supremo_admin" && !puedeUsarDistribucion(email)) {
       return NextResponse.json(
         { error: "Sin permiso para el módulo de distribución" },
         { status: 403 }

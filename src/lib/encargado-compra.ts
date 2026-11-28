@@ -566,7 +566,7 @@ export function calcularPlanCompra(entrada: EntradaPlanEncargado): PlanCompra {
     }
     if (bienesEmpresa > 0) {
       alertas.add(
-        `${bienesEmpresa} código(s) son BIENES DE USO DE LA EMPRESA (proveedor AUTOMOTOR S.A.: vehículos) y NO se incluyen en la compra. Se ven aparte en STOCK GENERAL.`
+        `${bienesEmpresa} código(s) son BIENES DE USO DE LA EMPRESA (proveedor AUTOMOTOR S.A.: vehículos) y NO se incluyen en la compra. Se ven aparte en LA BASE.`
       );
     }
     if (codigosIgnorados > 0) {

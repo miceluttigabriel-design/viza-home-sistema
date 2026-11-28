@@ -46,7 +46,7 @@ interface EncargadoCompraProps {
   open: boolean;
   onClose: () => void;
   // Pedido del dueño: además de la ventana (modal), el módulo puede abrirse
-  // como PÁGINA COMPLETA, igual que STOCK GENERAL: solo el módulo en pantalla
+  // como PÁGINA COMPLETA, igual que LA BASE: solo el módulo en pantalla
   // y el botón para volver al ORQUESTADOR.
   modo?: "modal" | "pagina";
 }
@@ -278,7 +278,7 @@ export function EncargadoCompra({ open, onClose, modo = "modal" }: EncargadoComp
         >
           <div className="flex items-center gap-3 min-w-0">
             {/* Página completa (pedido del dueño): mismo botón de vuelta que
-                STOCK GENERAL, para regresar al ORQUESTADOR. */}
+                LA BASE, para regresar al ORQUESTADOR. */}
             {esPagina && (
               <button
                 onClick={onClose}

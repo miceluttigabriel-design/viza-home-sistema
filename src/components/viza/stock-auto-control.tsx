@@ -277,7 +277,7 @@ export function StockAutoControl({ onActualizado }: StockAutoControlProps = {}) 
             : "bg-stone-100 text-stone-700 ring-stone-300"
         }`}
         title={
-          "Stock automatico: con el interruptor ACTIVADO la PC exporta el inventario del CtrCredito e importa la planilla en STOCK GENERAL todos los dias de 07:00 a 21:00, cada 1 hora. Apagado, no importa nada."
+          "Stock automatico: con el interruptor ACTIVADO la PC exporta el inventario del CtrCredito e importa la planilla directamente en LA BASE todos los dias de 07:00 a 21:00, cada 1 hora. Apagado, no importa nada."
         }
       >
         <RefreshCw className={`h-3 w-3 ${Boolean(esperandoDesde) ? "animate-spin" : ""}`} />

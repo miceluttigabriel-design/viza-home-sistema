@@ -1,17 +1,16 @@
-// ─── REPLICACIÓN EN VIVO: LA BASE → STOCK GENERAL (Task 126, pedido del dueño) ───
+// ─── REPLICACIÓN EN VIVO ENTRE PESTAÑAS DE LA BASE (pedido del dueño) ───────
 //
 // "cada vez que um producto sea editado y guardado quiero que el mismo
 //  replique en el stock por favor... incluso los registros... toda edicion
 //  hecha y guardada en estas colunas (PROVEDOR, GRUPO, SUB-GRUPO, MARCA,
 //  TIPO PRODUCTO, MODELO, CAPACIDAD, CORES, REF.FABRICA, DESCRIPCION)
-//  hay que replicar en el stock general".
+//  hay que replicar en el stock".
 //
-// LA BASE y STOCK GENERAL ya leen del MISMO modelo Product (misma base de
-// datos), así que lo guardado está SIEMPRE en la BD. Lo único que faltaba
-// es que la vista STOCK GENERAL se entere AL INSTANTE de que hubo un
-// guardado en LA BASE: hasta hoy solo refrescaba al montarse o al cambiar
-// un filtro, así que si quedaba abierta en OTRA pestaña (o detrás de la
-// ventana de la Base) seguía mostrando los valores de la última carga.
+// STOCK GENERAL quedó eliminado: LA BASE es la única vista de inventario y
+// lee del MISMO modelo Product (misma base de datos), así que lo guardado
+// está SIEMPRE en la BD. Lo único que faltaba es que otra pestaña abierta
+// de LA BASE se entere AL INSTANTE del guardado: hasta hoy solo refrescaba
+// al montarse o al cambiar un filtro.
 //
 // Este módulo avisa "se guardó / eliminó un producto" por TRES canales
 // BEST-EFFORT (jamás rompen el guardado del producto):
@@ -20,8 +19,8 @@
 //   · RESPALDO viejo → localStorage + evento "storage" (por si el
 //     navegador no tiene BroadcastChannel)
 //
-// STOCK GENERAL se suscribe (ver stock-general.tsx) y al recibir el aviso
-// vuelve a pedir TODOS sus datos → las columnas de la Base (PROVEDOR,
+// LA BASE se suscribe y al recibir el aviso vuelve a pedir TODOS sus datos →
+// las columnas de la Base (PROVEDOR,
 // GRUPO, SUB-GRUPO, MARCA, TIPO PRODUCTO, MODELO, CAPACIDAD, CORES,
 // REF.FABRICA, DESCRIPCION), el STOCK/SALDO y el registro de última
 // edición (badge naranja del COD) se actualizan solos.
@@ -54,7 +53,7 @@ export function avisarProductoEditado(
   if (typeof window === "undefined") return;
   const completo: DetalleEdicionProducto = { ...detalle, en: Date.now() };
 
-  // 1) Misma pestaña (por si STOCK GENERAL u otra vista está montada acá).
+  // 1) Misma pestaña (por si otra vista de LA BASE está montada acá).
   try {
     window.dispatchEvent(
       new CustomEvent<DetalleEdicionProducto>(EVENTO_PRODUCTO_EDITADO, {

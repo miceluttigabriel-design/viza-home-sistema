@@ -2,7 +2,7 @@
 //  STOCK AUTOMATICO (CtrCredito -> sistema.viza.com.py) - CONFIGURACION
 // ----------------------------------------------------------------------------
 //  Guarda el INTERRUPTOR ON/OFF y el estado de la ultima corrida del robot
-//  que exporta el inventario del CtrCredito y lo importa en STOCK GENERAL
+//  que exporta el inventario del CtrCredito y lo importa en LA BASE
 //  (el mismo boton IMPORTAR PLANILLA, pero sin que nadie lo apriete).
 //
 //  El robot corre en la PC de la empresa (el CtrCredito vive en la red

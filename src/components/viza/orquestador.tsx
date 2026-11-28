@@ -5,7 +5,9 @@
 //
 //   · CENTRO-ARRIBA: CASA CENTRAL de KATUETE con la FACHADA REAL de la
 //     sucursal (foto recortada con fondo transparente) = LA BASE
-//   · IZQUIERDA: columna MÓDULOS → AUTOMATIZACIÓN → LA BASE
+//   · IZQUIERDA: columna MÓDULOS (LA BASE CENTRAL → COTIZADOR → CRM) →
+//     AUTOMATIZACIÓN / DISTRIBUCIÓN. STOCK GENERAL ya no se dibuja: las
+//     cantidades por sucursal viven dentro de LA BASE.
 //   · ADELANTE: las 3 sucursales (Nueva Esperanza, La Paloma y
 //     Saltos del Guairá) en fila frente a la Central, con sus líneas
 //
@@ -16,7 +18,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import type { CSSProperties, ReactNode } from "react";
-import { Database, Boxes, Calculator, Network, BarChart3, Lock, MapPin, Building2 } from "lucide-react";
+import { Database, Calculator, Network, BarChart3, Lock, MapPin, Building2 } from "lucide-react";
 import { accesosDeUsuario } from "@/lib/acceso-modulos";
 
 const SUCURSALES_CUADROS = ["NUEVA ESPERANZA", "KATUETE", "LA PALOMA", "SALTOS DEL GUAIRA"] as const;
@@ -24,7 +26,6 @@ const SUCURSALES_CUADROS = ["NUEVA ESPERANZA", "KATUETE", "LA PALOMA", "SALTOS D
 const AZUL = "#155789";
 const AZUL_OSC = "#0d3d5e";
 const DORADO = "#D9B86B";
-const C_STOCK = "#4aa8f0";
 const C_COTIZ = "#34d399";
 const C_CRM = "#f59e0b";
 const C_DISTRI = "#a78bfa";
@@ -46,10 +47,6 @@ interface AppUser {
 interface OrquestadorProps {
   user: AppUser;
   onGoBase?: () => void;
-  // Task 171 (pedido del dueño): STOCK GENERAL no está disponible para
-  // usuarios COMUNES. page.tsx solo pasa esta prop con permiso; sin ella el
-  // cuadro se dibuja BLOQUEADO (no se rompe la vista).
-  onGoStock?: () => void;
   onGoSales: () => void;
   onGoCrm: () => void;
   onGoGestion?: () => void;
@@ -143,18 +140,6 @@ function BaseCard({ onClick }: { onClick?: () => void }) {
     />
   );
 }
-function StockCard({ onClick }: { onClick?: () => void }) {
-  return (
-    <Tarjeta
-      icon={<Boxes className="h-5 w-5" style={{ color: "#000" }} />}
-      titulo="STOCK GENERAL"
-      onClick={onClick}
-      // Task 171: sin permiso (usuario COMÚN) se ve igual, pero bloqueado.
-      bloqueado={!onClick}
-      hint="abrir Stock General"
-    />
-  );
-}
 function CotizadorCard({ onClick }: { onClick: () => void }) {
   return (
     <Tarjeta
@@ -181,7 +166,7 @@ function DistriCard({ onClick }: { onClick?: () => void }) {
       titulo="DEPARTAMENTO DISTRIBUCIÓN/LOGÍSTICA"
       onClick={onClick}
       bloqueado={b}
-      hint="abrir Stock General"
+      hint="abrir La Base"
     />
   );
 }
@@ -318,21 +303,18 @@ type Rect = { x: number; y: number; w: number; h: number };
 const place = (r: Rect): CSSProperties => ({ position: "absolute", left: r.x, top: r.y, width: r.w, height: r.h });
 
 const R = {
-  // Task 184 (pedido del dueño): toda la columna izquierda, de arriba hacia
-  // abajo, uno debajo del otro: MÓDULOS DEL SISTEMA →
-  // AUTOMATIZACIÓN / INTEGRACIÓN → LA BASE · CENTRAL.
+  // Pedido del dueño: LA BASE CENTRAL ocupa el lugar que antes tenía
+  // STOCK GENERAL, arriba de la columna de MÓDULOS DEL SISTEMA.
   panelMod: { x: 16, y: 8, w: 300, h: 282 },
-  stock: { x: 32, y: 44, w: 268, h: 70 },
+  base: { x: 32, y: 44, w: 268, h: 70 },
   cotiz: { x: 32, y: 124, w: 268, h: 70 },
   crm: { x: 32, y: 204, w: 268, h: 70 },
   // Mismo ancho y estilo que el panel de módulos, justo debajo.
   // El panel de automatización ya no aloja el Departamento de Compra
   // (pedido del dueño: se eliminó del Orquestador), así que se achica
-  // a una sola tarjeta y la Base sube con él.
+  // a una sola tarjeta.
   panelAuto: { x: 16, y: 300, w: 300, h: 120 },
   distri: { x: 32, y: 336, w: 268, h: 64 },
-  // La Base cierra la columna, debajo del panel de automatización.
-  base: { x: 32, y: 430, w: 268, h: 70 },
   // Katuete es la CASA CENTRAL. Ya no se dibuja con el edificio isométrico
   // genérico: el centro y arriba va la FACHADA REAL de la sucursal (foto con
   // fondo transparente). Las otras 3 sucursales van adelante, en una fila.
@@ -397,7 +379,7 @@ function CasaCentral({ cx = 780, base = 450 }: { cx?: number; base?: number }) {
   );
 }
 
-export function Orquestador({ user, onGoBase, onGoStock, onGoSales, onGoCrm, onGoGestion, onGoDistribucion }: OrquestadorProps) {
+export function Orquestador({ user, onGoBase, onGoSales, onGoCrm, onGoGestion, onGoDistribucion }: OrquestadorProps) {
   const inicial = (user.name || user.email).charAt(0).toUpperCase();
   const accesos = accesosDeUsuario(user);
   const esSupremo = accesos.esSupremo;
@@ -497,15 +479,6 @@ export function Orquestador({ user, onGoBase, onGoStock, onGoSales, onGoCrm, onG
             <Edificio x={760} y={760} />
             <Edificio x={1140} y={760} />
 
-            {/* Panel automatización → cuadro de La Base (conectores cortos en
-                la columna izquierda) */}
-            <Linea d="M 86 488 L 86 504" t="pedidos" ida={false} />
-            <Linea d="M 152 488 L 152 504" t="pagos" ida={false} />
-            <Linea d="M 218 488 L 218 504" t="sync" ida={false} />
-            <Linea d="M 280 488 L 280 504" t="post" ida={false} />
-            {/* La Base → edificio central */}
-            <Linea d="M 300 539 C 410 566, 520 514, 566 458" t="sync" />
-
             {/* Nueva Esperanza → Central */}
             <Linea d="M 530 612 C 570 600, 592 520, 626 452" t="pedidos" ida={false} />
             <Linea d="M 530 630 C 575 620, 606 545, 640 470" t="fisico" ida={false} />
@@ -519,8 +492,8 @@ export function Orquestador({ user, onGoBase, onGoStock, onGoSales, onGoCrm, onG
             <Linea d="M 990 630 C 945 620, 914 545, 920 470" t="fisico" ida={false} />
             <Linea d="M 990 648 C 938 640, 900 570, 906 481" t="sync" ida={false} />
 
-            {/* Módulos (columna izquierda) → Central: llegan al lateral
-                izquierdo de la fachada real. */}
+            {/* Módulos (columna izquierda) → Central: la primera línea sale
+                de LA BASE CENTRAL, que ocupa el lugar de Stock General. */}
             <Linea d="M 308 79 C 395 130, 470 270, 524 396" t="pedidos" ida={false} />
             <Linea d="M 308 159 C 400 200, 480 300, 527 418" t="pagos" ida={false} />
             <Linea d="M 308 239 C 405 275, 490 330, 530 440" t="post" ida={false} />
@@ -530,13 +503,13 @@ export function Orquestador({ user, onGoBase, onGoStock, onGoSales, onGoCrm, onG
             <CasaCentral />
           </svg>
 
-          {/* Columna izquierda: MÓDULOS DEL SISTEMA → AUTOMATIZACIÓN /
-              INTEGRACIÓN → LA BASE · CENTRAL, uno debajo del otro */}
+          {/* Columna izquierda: LA BASE CENTRAL abre MÓDULOS DEL SISTEMA,
+              seguida de COTIZADOR y CRM; abajo AUTOMATIZACIÓN / INTEGRACIÓN */}
           <div className="rounded-3xl" style={{ ...place(R.panelMod), ...GLASS }} />
           <p style={{ position: "absolute", left: R.panelMod.x, top: 20, width: R.panelMod.w }} className="text-center text-[13px] font-black tracking-[0.18em] text-white">
             MÓDULOS DEL SISTEMA
           </p>
-          <div style={place(R.stock)}><StockCard onClick={onGoStock} /></div>
+          <div style={place(R.base)}><BaseCard onClick={onGoBase} /></div>
           <div style={place(R.cotiz)}><CotizadorCard onClick={onGoSales} /></div>
           <div style={place(R.crm)}><CrmCard onClick={onGoCrm} /></div>
 
@@ -545,9 +518,6 @@ export function Orquestador({ user, onGoBase, onGoStock, onGoSales, onGoCrm, onG
             AUTOMATIZACIÓN / INTEGRACIÓN
           </p>
           <div style={place(R.distri)}><DistriCard onClick={onGoDistribucion} /></div>
-
-          {/* La Base cierra la columna izquierda */}
-          <div style={place(R.base)}><BaseCard onClick={onGoBase} /></div>
 
           {/* Cartel arriba de la Casa Central */}
           <div style={place(R.centralBanner)}><CentralBanner /></div>
@@ -562,13 +532,11 @@ export function Orquestador({ user, onGoBase, onGoStock, onGoSales, onGoCrm, onG
         <div className="lg:hidden w-full max-w-md px-4 sm:px-6">
           <div className="h-[76px]"><BaseCard onClick={onGoBase} /></div>
           <Conector />
-          <div className="h-[76px]"><DistriCard onClick={onGoDistribucion} /></div>
-          <Conector color={C_STOCK} />
-          <div className="h-[76px]"><StockCard onClick={onGoStock} /></div>
-          <Conector color={C_COTIZ} />
           <div className="h-[76px]"><CotizadorCard onClick={onGoSales} /></div>
-          <Conector color={C_CRM} />
+          <Conector color={C_COTIZ} />
           <div className="h-[76px]"><CrmCard onClick={onGoCrm} /></div>
+          <Conector color={C_CRM} />
+          <div className="h-[76px]"><DistriCard onClick={onGoDistribucion} /></div>
           <Conector color={C_DISTRI} />
           <div className="grid grid-cols-1 gap-2.5">
             {SUCURSALES_CUADROS.map((nombre) => (

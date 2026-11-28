@@ -6,7 +6,7 @@
 //   · viza@viza.com.py     — VILMAR CESAR ZAGO PEREIRA (DIRECTORIO)
 //
 // Regla de la casa: el control va por EMAIL en una lista única (mismo
-// patrón que src/lib/acceso-stock-general.ts y src/lib/usuarios-consulta.ts),
+// patrón que src/lib/acceso-distribucion.ts y src/lib/usuarios-consulta.ts),
 // NO por rol. Así SOLO estos dos usuarios (además del supremo) entran; el
 // resto de los admins NO ve el módulo. Para habilitar a otro usuario en el
 // futuro, basta agregar su email (minúsculas) a la lista de abajo.

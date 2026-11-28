@@ -7,15 +7,11 @@ import { SalesPanel } from "@/components/viza/sales-panel";
 import { AdminPanel } from "@/components/viza/admin-panel";
 import { GestionAccesos } from "@/components/viza/gestion-accesos";
 import { Orquestador } from "@/components/viza/orquestador";
-import { StockGeneral } from "@/components/viza/stock-general";
 import { EncargadoCompra } from "@/components/viza/encargado-compra";
 import { CrmPanel } from "@/components/viza/crm-panel";
 import { Loader2 } from "lucide-react";
 import { setCurrentUserId } from "@/lib/user-scoped-storage";
 import { esEmailSoloLectura } from "@/lib/usuarios-consulta";
-// Task 127 (pedido del dueño): SOLO el email viza@viza.com.py (VILMAR CESAR
-// ZAGO PEREIRA) ve el botón IR A STOCK GENERAL en la BASE, como siempre.
-import { puedeIrAStockGeneral } from "@/lib/acceso-stock-general";
 // Pedido del dueño: el DEPARTAMENTO DE COMPRA se habilita además del supremo a
 // baltazar@viza.com.py y viza@viza.com.py (lista única en
 // src/lib/acceso-encargado-compra.ts).
@@ -30,7 +26,6 @@ type Vista =
   | "sales"
   | "base"
   | "gestion"
-  | "stock"
   | "compra"
   | "crm";
 
@@ -83,9 +78,6 @@ export default function Home() {
   const esConsultaBase = esEmailSoloLectura(user.email, role);
   // DEPARTAMENTO DE COMPRA: supremo + emails habilitados.
   const verEncargadoCompra = puedeUsarEncargadoCompra(user.email, role);
-  // Botón IR A STOCK GENERAL dentro de la BASE (solo VILMAR, como siempre).
-  const verStockGeneral = puedeIrAStockGeneral(user.email);
-
   // ─── Vista efectiva con GUARDA de permisos ───
   // Si alguien fuerza una vista a la que no tiene acceso, vuelve al
   // ORQUESTADOR. El Orquestador es la pantalla de inicio de TODOS.
@@ -94,32 +86,28 @@ export default function Home() {
     pedida === "orquestador" ||
     (pedida === "sales" && accesos.puedeVerCotizador) ||
     (pedida === "crm" && accesos.puedeVerCrm) ||
-    (pedida === "stock" && accesos.puedeVerStock) ||
     (pedida === "base" && accesos.puedeVerBase) ||
     (pedida === "compra" && verEncargadoCompra) ||
     (pedida === "gestion" && accesos.puedeVerGestion);
   const view: Vista = permitida ? pedida : "orquestador";
 
   // ═══ ORQUESTADOR: pantalla de inicio de TODOS (Task 169) ═══
-  // - Supremo/Admin/VIP: COTIZADOR + CRM GENERAL + STOCK + LA BASE (+ COMPRA
-  //   según la lista de emails). El GDA sigue siendo SOLO del supremo.
-  // - ESPECIAL: COTIZADOR + CRM de SU SUCURSAL + STOCK. Base y departamentos
+  // - Supremo/Admin/VIP: COTIZADOR + CRM GENERAL + LA BASE (+ COMPRA según
+  //   la lista de emails). El GDA sigue siendo SOLO del supremo.
+  // - ESPECIAL: COTIZADOR + CRM de SU SUCURSAL. Base y departamentos
   //   quedan VISIBLES pero bloqueados.
-  // - COMÚN: COTIZADOR + CRM PERSONAL (solo lo emitido por él). Task 171:
-  //   STOCK GENERAL ya no está disponible para usuarios comunes; el cuadro
-  //   queda visible pero bloqueado.
+  // - COMÚN: COTIZADOR + CRM PERSONAL (solo lo emitido por él).
+  // STOCK GENERAL quedó eliminado: las cantidades por sucursal están en LA BASE.
   if (view === "orquestador") {
     return (
       <Orquestador
         user={user}
-        onGoStock={accesos.puedeVerStock ? () => irA("stock") : undefined}
         onGoSales={() => irA("sales")}
         onGoCrm={() => irA("crm")}
         onGoBase={accesos.puedeVerBase ? () => irA("base") : undefined}
-        // DEPARTAMENTO DISTRIBUCIÓN/LOGÍSTICA: para supremo/admin/VIP mantiene
-        // el comportamiento de siempre (abre STOCK GENERAL). ESPECIAL/COMÚN lo
-        // ven bloqueado.
-        onGoDistribucion={accesos.puedeVerBase ? () => irA("stock") : undefined}
+        // DEPARTAMENTO DISTRIBUCIÓN/LOGÍSTICA: con STOCK GENERAL eliminado,
+        // abre LA BASE, donde están las cantidades por sucursal.
+        onGoDistribucion={accesos.puedeVerBase ? () => irA("base") : undefined}
         onGoCompra={verEncargadoCompra ? () => irA("compra") : undefined}
         onGoGestion={accesos.esSupremo ? () => irA("gestion") : undefined}
       />
@@ -152,20 +140,6 @@ export default function Home() {
     );
   }
 
-  // ═══ STOCK GENERAL (supremo/admin/VIP/ESPECIAL, Task 171) ═══
-  // El usuario COMÚN no entra: la guarda de permisos de arriba ya lo devuelve
-  // al Orquestador y la API re-valida en el servidor.
-  if (view === "stock") {
-    return (
-      <StockGeneral
-        user={user}
-        onGoOrquestador={() => irA("orquestador")}
-        onGoBase={accesos.puedeVerBase ? () => irA("base") : undefined}
-        onGoSales={() => irA("sales")}
-      />
-    );
-  }
-
   // ═══ COTIZADOR (todos los tipos) ═══
   if (view === "sales") {
     return (
@@ -180,7 +154,6 @@ export default function Home() {
         onGoGestion={
           accesos.esSupremo ? () => irA("gestion") : undefined
         }
-        onGoStock={verStockGeneral ? () => irA("stock") : undefined}
       />
     );
   }
@@ -203,7 +176,6 @@ export default function Home() {
       user={user}
       onGoSales={() => irA("sales")}
       onGoOrquestador={() => irA("orquestador")}
-      onGoStock={verStockGeneral ? () => irA("stock") : undefined}
       onGoGestion={accesos.esSupremo ? () => irA("gestion") : undefined}
       isSupremo={accesos.esSupremo}
       modoLectura={esConsultaBase || accesos.baseSoloLectura}

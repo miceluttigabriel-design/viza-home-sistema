@@ -25,7 +25,6 @@ import {
   Pencil,
   KeyRound,
   Coins,
-  Warehouse,
   DatabaseBackup,
   Send,
 } from "lucide-react";
@@ -36,9 +35,8 @@ import { hashtagCeldaRoja, hoyParaguay } from "@/lib/hashtag-formato";
 import { calcularValorMayorista, esProductoAire } from "@/lib/margen-mayorista";
 import type { EtiquetaCreada } from "@/lib/etiquetas";
 import { puedeEditarTasaCambio } from "@/lib/permisos-cambio";
-// Task 126 (pedido del dueño): toda edición guardada en LA BASE replica AL
-// INSTANTE en STOCK GENERAL (columnas de la Base, STOCK/SALDO y el registro
-// de última edición) — misma pestaña y otras pestañas.
+// Toda edición guardada en LA BASE se replica AL INSTANTE en las demás
+// pestañas abiertas de LA BASE (columnas, STOCK/SALDO y última edición).
 import { avisarProductoEditado } from "@/lib/replicacion-productos";
 import { puedeUsarEncargadoCompra } from "@/lib/acceso-encargado-compra";
 // DETERMINAR COMPRAS (pedido del dueño): botón dentro de la Base que abre
@@ -55,7 +53,7 @@ import { StockImportInfoCard } from "./stock-import-info-card";
 import { Switch } from "@/components/ui/switch";
 // STOCK AUTOMATICO (pedido del duenio): interruptor ON/OFF + boton
 // ACTUALIZAR AHORA del robot que exporta el CtrCredito e importa la planilla
-// en STOCK GENERAL. El estado vive en ConfigStockAuto (tabla auto-gestionada)
+// directamente en LA BASE. El estado vive en ConfigStockAuto (tabla auto-gestionada)
 // y lo consulta la PC cada minuto.
 import { StockAutoControl } from "./stock-auto-control";
 
@@ -169,12 +167,6 @@ interface AdminPanelProps {
   // importar nada. La seguridad real ya la da el backend (PUT/DELETE/
   // PATCH exigen admin); este modo es la capa de UX encima.
   modoLectura?: boolean;
-  // Task 127 (pedido del dueño): SOLO llega para viza@viza.com.py (VILMAR
-  // CESAR ZAGO PEREIRA — lista única en src/lib/acceso-stock-general.ts).
-  // Habilita el botón IR A STOCK GENERAL. Si no llega la prop, el botón no
-  // se renderiza (ningún otro usuario lo ve) — misma regla de la casa que
-  // onGoOrquestador/onGoBase.
-  onGoStock?: () => void;
   // DETERMINAR COMPRAS: llega desde page.tsx solo para los usuarios con
   // acceso al Departamento de Compra (supremo + lista de emails). Habilita
   // el botón de la Base y su acceso directo al módulo completo.
@@ -312,8 +304,7 @@ const COLUMNS: ColDef[] = [
   // intactos. MARCA sigue columna FIJA (lo era desde la Task 99, con celdas
   // doradas) — ver FROZEN_COLUMNS, donde quedó en la MISMA posición para
   // que las posiciones sticky sigan espejando este orden. Mismo cambio
-  // espejado en STOCK GENERAL (stock-general.tsx COLS_BASE, regla de la
-  // Task 124: mismo orden que la Base).
+  // STOCK GENERAL ya no existe: este orden vive solo en LA BASE.
   // MARCA es la columna MARCA del Excel (el botón IMPORTAR FABRICANTES que
   // la escribía fue retirado del panel a pedido del dueño, Task 121).
   { key: "marca", label: "MARCA", type: "text", group: "DATOS FINALES" },
@@ -542,7 +533,7 @@ const frozenWidthByKey: Record<string, number> = Object.fromEntries(
   FROZEN_COLUMNS.map((c) => [c.key, c.width])
 );
 
-export function AdminPanel({ user, onGoSales, onGoGestion, isSupremo, onGoOrquestador, modoLectura, onGoStock, onGoCompra }: AdminPanelProps) {
+export function AdminPanel({ user, onGoSales, onGoGestion, isSupremo, onGoOrquestador, modoLectura, onGoCompra }: AdminPanelProps) {
   // Modo SOLO LECTURA (Task 78): el usuario de COMPRAS ve la base completa
   // pero no edita nada. Default false = admins de siempre, sin cambios.
   const esLectura = modoLectura === true;
@@ -1107,9 +1098,9 @@ export function AdminPanel({ user, onGoSales, onGoGestion, isSupremo, onGoOrques
         return newDirty;
       });
       toast.success(`${product.name} guardado`);
-      // Task 126: avisar "se guardó un producto" para que STOCK GENERAL replique
-      // AL INSTANTE (columnas de la Base, STOCK/SALDO y el registro de última
-      // edición del COD) — sin esperar a que el dueño refresque ni cambie filtros.
+      // Avisar "se guardó un producto" para que las otras pestañas de LA BASE
+      // repliquen AL INSTANTE (columnas, STOCK/SALDO y última edición del COD)
+      // sin esperar a que el dueño refresque ni cambie filtros.
       // Funciona en la misma pestaña y en otras pestañas (BroadcastChannel).
       avisarProductoEditado({
         id: product.id,
@@ -1131,8 +1122,8 @@ export function AdminPanel({ user, onGoSales, onGoGestion, isSupremo, onGoOrques
       const res = await fetch(`/api/products/${product.id}`, { method: "DELETE" });
       if (!res.ok) throw new Error("Error");
       toast.success("Producto eliminado");
-      // Task 126: también se avisa la baja, para que STOCK GENERAL saque el
-      // producto de la tabla al instante (mismo canal que el guardado).
+      // También se avisa la baja, para que las otras pestañas de LA BASE
+      // saquen el producto de la tabla al instante (mismo canal que el guardado).
       avisarProductoEditado({
         id: product.id,
         sku: product.sku,
@@ -1255,26 +1246,9 @@ export function AdminPanel({ user, onGoSales, onGoGestion, isSupremo, onGoOrques
               <ShoppingCart className="h-4 w-4" />
             </button>
 
-            {/* 2b. Task 127 (pedido del dueño): IR A STOCK GENERAL — SOLO
-                VILMAR (viza@viza.com.py, VILMAR CESAR ZAGO PEREIRA). La prop
-                onGoStock solo llega desde page.tsx si el email está en la
-                lista de acceso (src/lib/acceso-stock-general.ts), así que
-                ningún otro usuario ve este botón. */}
-            {onGoStock && (
-              <button
-                onClick={onGoStock}
-                className="h-9 w-9 rounded-xl flex items-center justify-center transition-colors shadow-sm hover:brightness-95"
-                style={{ background: "#ffffff", color: "#0d3d5e", boxShadow: "0 2px 6px rgba(217,184,107,0.3), 0 0 0 1px #e7d9a8" }}
-                title="IR A STOCK GENERAL (inventario por sucursal + distribución inteligente)"
-                aria-label="IR A STOCK GENERAL"
-              >
-                <Warehouse className="h-4 w-4" />
-              </button>
-            )}
-
             {/* 2. Task 91 (mudanza visual): ORQUESTADOR — solo supremo (la prop
-                solo llega al supremo desde page.tsx). Vuelve a la pantalla de
-                los 4 cuadros: La Base · Stock General · Cotizador · Distribución. */}
+                solo llega al supremo desde page.tsx). Vuelve al Orquestador:
+                La Base Central · Cotizador · CRM · Distribución. */}
             {onGoOrquestador && (
               <button
                 onClick={onGoOrquestador}
@@ -1576,7 +1550,7 @@ export function AdminPanel({ user, onGoSales, onGoGestion, isSupremo, onGoOrques
 
                 {/* STOCK AUTOMATICO (pedido del duenio): interruptor ON/OFF +
                     boton ACTUALIZAR AHORA. Es el robot que exporta el
-                    inventario del CtrCredito y lo importa en STOCK GENERAL
+                    inventario del CtrCredito y lo importa directamente en LA BASE
                     (lo mismo que IMPORTAR PLANILLA, pero solo). Todo admin
                     lo ve; los usuarios de consulta (solo lectura) no. */}
                 {!esLectura && (
@@ -2287,8 +2261,8 @@ tr.fila-etiquetada-${e.id}:hover td {
                     )}
                     <p className="text-xs text-stone-500 italic mt-2">
                       {(deleteAllResult.conservados ?? 0) > 0
-                        ? "Podés re-importar usando IMPORTAR PLANILLA (en STOCK GENERAL)."
-                        : "La tabla está vacía ahora. Podés re-importar usando IMPORTAR PLANILLA (en STOCK GENERAL)."}
+                        ? "Podés re-importar usando IMPORTAR PLANILLA (en LA BASE)."
+                        : "La tabla está vacía ahora. Podés re-importar usando IMPORTAR PLANILLA (en LA BASE)."}
                     </p>
                   </div>
                 </div>
