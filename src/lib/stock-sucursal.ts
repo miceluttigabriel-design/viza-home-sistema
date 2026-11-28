@@ -26,6 +26,40 @@ export interface SucursalResumen {
   unidades: number; // suma de saldos de esa sucursal
 }
 
+// Nombres CANÓNICOS de las 5 sucursales que se ven en la Base:
+// STOCK CT (CENTRAL) + NE + KT + LP + STD. El ERP a veces escribe abreviado
+// ("NVA ESPERANZA", "SALTOS", "CT"...). Sin normalizar, el robot importaba
+// el saldo con otro nombre y la columna de la Base quedaba en 0.
+const ALIAS_SUCURSAL: Record<string, string> = {
+  CT: "CENTRAL",
+  CENTRAL: "CENTRAL",
+  "DEP CENTRAL": "CENTRAL",
+  "DEPOSITO CENTRAL": "CENTRAL",
+  DEPOSITO: "CENTRAL",
+  NE: "NUEVA ESPERANZA",
+  "NVA ESPERANZA": "NUEVA ESPERANZA",
+  "NUEVA ESP": "NUEVA ESPERANZA",
+  "NUEVA ESPERANZA": "NUEVA ESPERANZA",
+  KT: "KATUETE",
+  KATUETE: "KATUETE",
+  LP: "LA PALOMA",
+  PALOMA: "LA PALOMA",
+  "LA PALOMA": "LA PALOMA",
+  STD: "SALTOS DEL GUAIRA",
+  SALTOS: "SALTOS DEL GUAIRA",
+  "SALTOS GUAIRA": "SALTOS DEL GUAIRA",
+  "SALTOS DEL GUAIRA": "SALTOS DEL GUAIRA",
+};
+
+export function normalizarSucursal(valor: unknown): string {
+  const limpio = String(valor ?? "")
+    .trim()
+    .toUpperCase()
+    .replace(/\s+/g, " ");
+  if (!limpio) return "";
+  return ALIAS_SUCURSAL[limpio] ?? limpio;
+}
+
 // Estado por instancia de serverless (evita repetir el DDL en cada request).
 let estadoTabla: "desconocida" | "lista" | "sinDDL" = "desconocida";
 
@@ -196,19 +230,34 @@ export async function guardarStockPorSucursal(
     }
 
     // 1) Resolver productId de cada sku (solo los que existen en la BD).
-    const filas: Array<{ productId: string; sucursal: string; saldo: number }> = [];
+    // Agrupar por (producto, sucursal canónica): si el ERP trajo dos alias
+    // de la misma sucursal, se SUMAN y se inserta una sola fila (evita
+    // chocar con el índice único productId+sucursal).
+    const porClave = new Map<
+      string,
+      { productId: string; sucursal: string; saldo: number }
+    >();
     const sucursalesSet = new Set<string>();
     for (const [sku, porSuc] of Object.entries(stockPorSucursal || {})) {
       const productId = skusToId.get(sku);
       if (!productId) continue; // sku que no existe: el apply global ya lo reporta aparte
       for (const [sucursal, saldo] of Object.entries(porSuc || {})) {
-        const s = String(sucursal || "").trim().toUpperCase();
+        // Normalizar ANTES de guardar: el robot puede traer "NVA ESPERANZA"
+        // o "CT" y la Base busca "NUEVA ESPERANZA" / "CENTRAL".
+        const s = normalizarSucursal(sucursal);
         if (!s) continue;
         const n = Math.max(0, Math.floor(Number(saldo) || 0));
         sucursalesSet.add(s);
-        filas.push({ productId, sucursal: s, saldo: n });
+        const clave = `${productId}|${s}`;
+        const actual = porClave.get(clave);
+        porClave.set(clave, {
+          productId,
+          sucursal: s,
+          saldo: (actual?.saldo ?? 0) + n,
+        });
       }
     }
+    const filas = Array.from(porClave.values());
     const productIds = Array.from(new Set(filas.map((f) => f.productId)));
     resultado.productosTocados = productIds.length;
     resultado.sucursales = sucursalesSet.size;

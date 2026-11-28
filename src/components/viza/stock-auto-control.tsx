@@ -91,6 +91,9 @@ export function StockAutoControl({ onActualizado }: StockAutoControlProps = {}) 
   // Ref para no re-disparar el efecto (y el toast) si el padre pasa una
   // funcion nueva en cada render.
   const onActualizadoRef = useRef(onActualizado);
+  // Última corrida YA vista: sirve para enterarse de CUALQUIER importación
+  // del robot (programada o manual), no solo del botón ACTUALIZAR de acá.
+  const ultimaCorridaVista = useRef<string | null>(null);
 
   const cargar = useCallback(async () => {
     try {
@@ -98,7 +101,17 @@ export function StockAutoControl({ onActualizado }: StockAutoControlProps = {}) 
       if (!res.ok) return;
       const data = (await res.json()) as EstadoStockAuto;
       if (vivo.current && data && typeof data.habilitado === "boolean") {
+        const anterior = ultimaCorridaVista.current;
+        const actual = data.ultimaCorrida ?? SENTINELA;
+        const primeraLectura = anterior === null;
         setEstado(data);
+        ultimaCorridaVista.current = actual;
+        // Toda corrida nueva que terminó bien refresca la Base: así STOCK
+        // TOTAL y STOCK CT/NE/KT/LP/STD se actualizan solos también cuando
+        // el robot importa solo (sin que nadie apretó el botón).
+        if (!primeraLectura && anterior !== actual && data.ultimaOk !== false) {
+          onActualizadoRef.current?.();
+        }
       }
     } catch {
       // sin estado: el chip queda como estaba, nada se rompe
@@ -144,9 +157,8 @@ export function StockAutoControl({ onActualizado }: StockAutoControlProps = {}) 
           (estado.ultimosEliminados ? ` · ${estado.ultimosEliminados} eliminados` : ""),
         { duration: 10000 }
       );
-      // La tabla de la Base se refresca sola: el duenio ve el stock nuevo
-      // sin tener que recargar la pagina.
-      onActualizadoRef.current?.();
+      // La tabla de la Base se refresca sola desde `cargar()` cuando cambia
+      // ultimaCorrida (also para corridas programadas, sin botón manual).
     }
   }, [estado, esperandoDesde]);
 

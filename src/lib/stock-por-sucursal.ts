@@ -24,6 +24,7 @@
 // rompe la búsqueda del vendedor.
 import { db } from "@/lib/db";
 import { SUCURSALES_VIZA } from "@/lib/sucursal-usuario";
+import { normalizarSucursal } from "@/lib/stock-sucursal";
 
 // Cuadrito que viaja en cada producto de /api/products:
 //   { sucursal: "KATUETE", saldo: 3 } → "3un KATUETE" en el buscador.
@@ -57,7 +58,7 @@ export async function stockPorSucursalDeIdsConCentral(
       select: { productId: true, sucursal: true, saldo: true },
     });
     for (const f of filas) {
-      const sucursal = String(f.sucursal || "").trim().toUpperCase();
+      const sucursal = normalizarSucursal(f.sucursal);
       if (sucursal !== "CENTRAL" && !ES_SUCURSAL_DE_VENTA.has(sucursal)) continue;
       const saldo = Math.round(Number(f.saldo) || 0);
       const lista = mapa.get(f.productId) ?? [];
@@ -81,7 +82,7 @@ export async function stockPorSucursalDeIds(
       select: { productId: true, sucursal: true, saldo: true },
     });
     for (const f of filas) {
-      const sucursal = String(f.sucursal || "").trim().toUpperCase();
+      const sucursal = normalizarSucursal(f.sucursal);
       // Solo las 4 sucursales de venta: el DEPÓSITO general (CENTRAL, en
       // tránsito según el ERP) y cualquier otra etiqueta quedan fuera.
       if (!ES_SUCURSAL_DE_VENTA.has(sucursal)) continue;

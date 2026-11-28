@@ -3,6 +3,7 @@ import { db } from "@/lib/db";
 import { getServerSession } from "next-auth";
 import { authOptions } from "@/lib/auth";
 import { leerProductosProtegidos } from "@/lib/costo-editado";
+import { normalizarSucursal } from "@/lib/stock-sucursal";
 import ExcelJS from "exceljs";
 import {
   computeDbMarginStats,
@@ -306,7 +307,9 @@ export async function POST(req: NextRequest) {
       let sucursalFila = "";
       if (colSucursal) {
         const rawSuc = row.getCell(colSucursal).value;
-        sucursalFila = toString(rawSuc).toUpperCase();
+        // Nombre canónico: el ERP puede traer "NVA ESPERANZA" / "CT" y las
+        // columnas de la Base son NE / KT / LP / STD / CT.
+        sucursalFila = normalizarSucursal(rawSuc);
       }
 
       // Si el Codigo ya está en grouped, sumar el saldo
