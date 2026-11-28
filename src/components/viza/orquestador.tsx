@@ -417,20 +417,22 @@ export function Orquestador({ user, onGoBase, onGoSales, onGoCrm, onGoGestion }:
       className="relative min-h-screen flex flex-col overflow-x-clip"
       style={{
         fontFamily: FONT,
-        background:
-          "radial-gradient(1000px 600px at 50% 45%, rgba(30,90,200,0.35), transparent 65%), radial-gradient(700px 420px at 0% 0%, rgba(21,87,137,0.45), transparent 60%), linear-gradient(180deg, #08162e 0%, #050d1c 100%)",
+        // Pedido del dueño: fondo NEGRO puro. Se van los radiales azules que
+        // teñían la pantalla; el Orquestador queda sobre negro y las tarjetas
+        // doradas/azules siguen contrastando igual.
+        background: "#000000",
       }}
     >
       <div
         className="pointer-events-none absolute inset-0"
         style={{
-          backgroundImage: "radial-gradient(rgba(120,180,255,0.10) 1px, transparent 1px)",
+          backgroundImage: "radial-gradient(rgba(255,255,255,0.09) 1px, transparent 1px)",
           backgroundSize: "26px 26px",
         }}
       />
 
       {/* ─── Barra superior ─── */}
-      <header className="sticky top-0 z-40 border-b border-white/10 bg-[#04101c]/80 backdrop-blur">
+      <header className="sticky top-0 z-40 border-b border-white/10 bg-black/80 backdrop-blur">
         <div className="relative max-w-7xl mx-auto px-4 sm:px-6 py-3 flex flex-wrap items-center justify-center gap-x-5 gap-y-2">
           <div className="text-center sm:text-left">
             <h1 className="text-base sm:text-xl lg:text-2xl font-black tracking-tight text-white leading-none">
