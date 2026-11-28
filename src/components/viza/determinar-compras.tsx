@@ -340,9 +340,6 @@ export function DeterminarCompras({
                             STOCK TOTAL
                           </th>
                           <th className="px-2 py-1.5 text-right font-black tracking-wide">
-                            CENTRAL
-                          </th>
-                          <th className="px-2 py-1.5 text-right font-black tracking-wide">
                             MIN
                           </th>
                           <th className="px-2 py-1.5 text-right font-black tracking-wide">
@@ -367,7 +364,7 @@ export function DeterminarCompras({
                           <Fragment key={g.proveedor}>
                             <tr>
                               <td
-                                colSpan={11}
+                                colSpan={10}
                                 className="px-2 py-1.5 text-[9px] font-black tracking-widest uppercase"
                                 style={{
                                   background: "rgba(217,184,107,0.18)",
@@ -394,9 +391,6 @@ export function DeterminarCompras({
                                 </td>
                                 <td className="px-2 py-1 text-right tabular-nums font-bold text-stone-800">
                                   {fmtNum(f.stockSucursales + f.central)}
-                                </td>
-                                <td className="px-2 py-1 text-right tabular-nums text-stone-500">
-                                  {fmtNum(f.central)}
                                 </td>
                                 <td className="px-2 py-1 text-right tabular-nums font-bold text-amber-700">
                                   {f.stockMin !== null ? fmtNum(f.stockMin) : "—"}
