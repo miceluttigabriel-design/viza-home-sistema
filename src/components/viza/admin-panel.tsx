@@ -361,8 +361,10 @@ const COLUMNS: ColDef[] = [
   // auto-gestionada, así que nada de lo existente se ve afectado.
   { key: "hashtag", label: "#HASHTAG", type: "text", group: "DATOS" },
   // STOCK movida ENTRE COD SHOW y Costo R$ (atras de Costo R$ = antes, en frente de COD SHOW = despues)
-  { key: "stock", label: "STOCK TOTAL", type: "num", group: "DATOS FINALES" },
-  // Cuatro columnas de stock por sucursal, EN FRENTE de STOCK TOTAL (a su
+  // Renombre visual (pedido del usuario): se muestra STOCK; el campo/key "stock"
+  // queda intacto (datos, filtro, import y export sin cambios).
+  { key: "stock", label: "STOCK", type: "num", group: "DATOS FINALES" },
+  // Cuatro columnas de stock por sucursal, EN FRENTE de STOCK (a su
   // derecha). Valores leídos del Stock General, NO editables desde acá.
   // El botón "− / +" del encabezado las oculta/expande juntas.
   ...COLS_STOCK_SUCURSALES.map(
@@ -1208,7 +1210,7 @@ export function AdminPanel({ user, isSupremo, onGoOrquestador, modoLectura, onGo
       form[s.key] = saldo;
       totalSucursales += saldo;
     }
-    // STOCK TOTAL = la suma EXACTA de las 5 columnas de sucursal (CT + NE +
+    // STOCK = la suma EXACTA de las 5 columnas de sucursal (CT + NE +
     // KT + LP + STD). Así el número de arriba siempre cuadra con lo que se
     // ve abajo, incluso si el stock global de Product quedó desfasado.
     form.stock = totalSucursales;
@@ -1995,7 +1997,7 @@ tr.fila-etiquetada-${e.id}:hover td {
                                 // STOCK: sin filtro por valor, solo flechita de ordenamiento
                                 <ColumnSortButton
                                   dir={stockSort}
-                                  label="STOCK TOTAL"
+                                  label="STOCK"
                                   onClick={() => {
                                     setStockSort((prev) =>
                                       prev === null ? "desc" : prev === "desc" ? "asc" : null
@@ -2899,14 +2901,14 @@ const Cell = memo(function Cell({
     );
   }
 
-  // STOCK TOTAL: suma de las 5 sucursales (se calcula en getDisplayValues).
+  // STOCK: suma de las 5 sucursales (se calcula en getDisplayValues).
   // Solo lectura para que nunca se grabe a mano un número distinto de la
   // suma de las columnas de abajo. La flechita del encabezado sigue ordenando.
   if (col.key === "stock") {
     const total = Number(value);
     return (
       <td
-        title="STOCK TOTAL = STOCK CT + STOCK NE + STOCK KT + STOCK LP + STOCK STD (solo lectura)"
+        title="STOCK = STOCK CT + STOCK NE + STOCK KT + STOCK LP + STOCK STD (solo lectura)"
         className="px-2 py-0.5 text-right tabular-nums border-r border-stone-50 whitespace-nowrap font-bold text-stone-800"
         style={{ backgroundColor: "#dceef8" }}
       >
