@@ -413,16 +413,9 @@ export function Orquestador({ user, onGoBase, onGoSales, onGoCrm, onGoGestion }:
   const [cambiarContrasenaOpen, setCambiarContrasenaOpen] = useState(false);
   const accesos = accesosDeUsuario(user);
   const esSupremo = accesos.esSupremo;
-  const etiquetaUsuario =
-    accesos.tipo === "SUPREMO"
-      ? "SUPREMO · ACCESO TOTAL"
-      : accesos.tipo === "ADMIN"
-        ? "ADMINISTRADOR"
-        : accesos.tipo === "VIP"
-          ? "VIP · ACCESO"
-          : accesos.tipo === "ESPECIAL"
-            ? "ESPECIAL · ENCARGADO"
-            : "COMÚN · VENDEDOR";
+  // Pedido del dueño (cambio visual): la descripción del TIPO de usuario NO se
+  // muestra debajo del nombre en el Orquestador. Queda únicamente visible para
+  // el SUPREMO dentro de GESTIÓN DE ACCESOS. Permisos y roles sin cambios.
 
   return (
     <div
@@ -468,9 +461,6 @@ export function Orquestador({ user, onGoBase, onGoSales, onGoCrm, onGoGestion }:
             </div>
             <div className="min-w-0">
               <p className="text-sm font-bold text-white leading-none truncate">{user.name || user.email}</p>
-              <p className="text-[10px] uppercase tracking-widest font-bold mt-1" style={{ color: DORADO }}>
-                {etiquetaUsuario}
-              </p>
             </div>
           </div>
 
