@@ -8,6 +8,11 @@ import {
 import { toast } from "sonner";
 import { useChequeStore, parseSafra, addDays } from "@/store/cheque";
 import { formatPYG } from "@/lib/format";
+import {
+  esGrupoBienes,
+  GRUPO_BIENES_ETIQUETA,
+  GRUPO_BIENES_AVISO,
+} from "@/lib/grupo-bienes";
 import { esProductoRegalo } from "@/lib/producto-regalo";
 import { CostoInterno, extractCosto } from "./costo-interno";
 import { StockSucursalChips } from "./stock-sucursal-chips";
@@ -77,6 +82,12 @@ export function PlanCheque({ sucursalMia }: { sucursalMia?: string | null }) {
   }, []);
 
   const handleAddProduct = (product: ChequeProductApi) => {
+    // Pedido del dueño: los productos del GRUPO BIENES se ven en el buscador
+    // pero NO se pueden cotizar (ni con CHEQUE).
+    if (esGrupoBienes((product as any).categoria)) {
+      toast.error(GRUPO_BIENES_AVISO);
+      return;
+    }
     addProducto({
       id: product.id, sku: product.sku, name: product.name,
       priceContado: product.priceContado ?? 0, safraPct: parseSafra(product.safra), quantity: 1,
@@ -197,12 +208,23 @@ export function PlanCheque({ sucursalMia }: { sucursalMia?: string | null }) {
             <div className="absolute z-40 top-full mt-2 w-full bg-white rounded-xl border border-stone-200 shadow-2xl max-h-96 overflow-y-auto">
               {loadingSearch ? <div className="p-4 text-sm text-stone-500 text-center">Buscando...</div> :
                 searchResults.length === 0 ? <div className="p-4 text-sm text-stone-500 text-center">No se encontraron productos</div> :
-                searchResults.map(p => (
-                  <button key={p.id} onClick={() => handleAddProduct(p)} className="w-full text-left p-3 hover:bg-rose-50 border-b border-stone-100 last:border-0 flex items-center justify-between gap-3">
+                searchResults.map(p => {
+                  // GRUPO BIENES: se muestra igual, pero bloqueado con X.
+                  const bloqueado = esGrupoBienes((p as any).categoria);
+                  return (
+                  <button key={p.id} onClick={() => (bloqueado ? undefined : handleAddProduct(p))} disabled={bloqueado} title={bloqueado ? GRUPO_BIENES_AVISO : undefined} className={`w-full text-left p-3 border-b border-stone-100 last:border-0 flex items-center justify-between gap-3 ${bloqueado ? "bg-stone-100/80 opacity-70 cursor-not-allowed select-none" : "hover:bg-rose-50"}`}>
                     <div><p className="font-semibold text-stone-900 text-sm">{p.name}</p><p className="text-xs text-stone-500">SKU: {p.sku}</p><StockSucursalChips stock={p.stockPorSucursal} sucursalMia={sucursalMia} />{p.hashtag?.valor ? (<p className="text-[11px] font-bold mt-0.5" style={{ color: "#b45309" }}>#{Number(p.hashtag.valor).toLocaleString("es-PY")} GS{p.hashtag.fecha ? ` valido hasta ${p.hashtag.fecha.split("-").reverse().join("/")}` : ""}</p>) : null}</div>
-                    <span className="font-bold text-rose-600 text-sm">{formatPYG(p.priceContado ?? 0)}</span>
+                    {bloqueado ? (
+                      <span className="h-7 px-2 rounded-lg bg-rose-100 text-rose-700 text-[11px] font-bold flex items-center gap-1 whitespace-nowrap">
+                        <X className="h-3.5 w-3.5" />
+                        {GRUPO_BIENES_ETIQUETA}
+                      </span>
+                    ) : (
+                      <span className="font-bold text-rose-600 text-sm">{formatPYG(p.priceContado ?? 0)}</span>
+                    )}
                   </button>
-                ))}
+                  );
+                })}
             </div>
           )}
         </div>

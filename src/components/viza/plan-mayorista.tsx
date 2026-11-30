@@ -14,6 +14,11 @@ import {
 import { toast } from "sonner";
 import { usePlanMayoristaStore } from "@/store/mayorista";
 import { formatPYG } from "@/lib/format";
+import {
+  esGrupoBienes,
+  GRUPO_BIENES_ETIQUETA,
+  GRUPO_BIENES_AVISO,
+} from "@/lib/grupo-bienes";
 import { esProductoRegalo } from "@/lib/producto-regalo";
 import { CostoInterno, extractCostoMayorista } from "./costo-interno";
 import { StockSucursalChips } from "./stock-sucursal-chips";
@@ -115,6 +120,12 @@ export function PlanMayorista({ sucursalMia }: { sucursalMia?: string | null }) 
   }, []);
 
   const handleAddProduct = (product: MayoristaProductApi) => {
+    // Pedido del dueño: los productos del GRUPO BIENES se ven en el buscador
+    // pero NO se pueden cotizar (ni en MAYORISTA).
+    if (esGrupoBienes((product as any).categoria)) {
+      toast.error(GRUPO_BIENES_AVISO);
+      return;
+    }
     // REGLA: solo se pueden agregar productos CON precio técnico cargado.
     const precioTecnico = parseValorTecnico(product.valorTecnico);
     if (precioTecnico <= 0) {
@@ -339,7 +350,30 @@ export function PlanMayorista({ sucursalMia }: { sucursalMia?: string | null }) 
                   {searchResults.map((p) => {
                     const precioTecnico = parseValorTecnico(p.valorTecnico);
                     const sinPrecio = precioTecnico <= 0;
-                    return sinPrecio ? (
+                    // GRUPO BIENES: se muestra igual, pero bloqueado con X.
+                    const bloqueado = esGrupoBienes((p as any).categoria);
+                    return bloqueado ? (
+                      // GRUPO BIENES: no se puede agregar al MAYORISTA
+                      <div
+                        key={p.id}
+                        title={GRUPO_BIENES_AVISO}
+                        className="w-full p-3 border-b border-stone-100 last:border-0 flex items-center justify-between gap-3 bg-stone-100/80 opacity-70 cursor-not-allowed select-none"
+                      >
+                        <div className="flex-1 min-w-0">
+                          <p className="font-semibold text-stone-900 text-sm line-clamp-1">
+                            {p.name}
+                          </p>
+                          <p className="text-xs text-stone-500">SKU: {p.sku}</p>
+                          <StockSucursalChips stock={p.stockPorSucursal} sucursalMia={sucursalMia} />
+                        </div>
+                        <div className="flex items-center gap-1.5 shrink-0">
+                          <span className="h-7 px-2 rounded-lg bg-rose-100 text-rose-700 text-[11px] font-bold flex items-center gap-1 whitespace-nowrap">
+                            <X className="h-3.5 w-3.5" />
+                            {GRUPO_BIENES_ETIQUETA}
+                          </span>
+                        </div>
+                      </div>
+                    ) : sinPrecio ? (
                       // SIN precio técnico: NO se puede agregar (regla MAYORISTA)
                       <div
                         key={p.id}

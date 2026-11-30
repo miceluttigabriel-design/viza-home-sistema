@@ -32,6 +32,11 @@ import {
 import { textoHashtag, textoHashtagValorRealGs } from "@/lib/hashtag-formato";
 import { formatPYG } from "@/lib/format";
 import {
+  esGrupoBienes,
+  GRUPO_BIENES_ETIQUETA,
+  GRUPO_BIENES_AVISO,
+} from "@/lib/grupo-bienes";
+import {
   aplicarEntregaInicial,
   valorBasePlanEstandar,
 } from "@/lib/entrega-inicial";
@@ -604,6 +609,13 @@ export function SalesPanel({ user, onGoAdmin, onGoGestion, isSupremo, onGoBase, 
   };
 
   const handleAddProduct = (product: Product) => {
+    // Pedido del dueño: los productos del GRUPO BIENES se ven en el buscador
+    // pero NO se pueden cotizar. Se corta acá para que ni el buscador ni la
+    // lista por etiqueta puedan agregarlos.
+    if (esGrupoBienes((product as any).categoria)) {
+      toast.error(GRUPO_BIENES_AVISO);
+      return;
+    }
     const item: CotizacionItem = {
       productId: product.id,
       sku: product.sku,
@@ -1663,12 +1675,20 @@ export function SalesPanel({ user, onGoAdmin, onGoGestion, isSupremo, onGoBase, 
                   <div className="rounded-xl border border-stone-200 divide-y divide-stone-100 overflow-hidden">
                     {productosEtiqueta.map((p) => {
                       const et = etiquetaDeId(p.etiquetaColor, etiquetasCreadas);
+                      // GRUPO BIENES: se muestra igual, pero bloqueado con X.
+                      const bloqueado = esGrupoBienes((p as any).categoria);
                       return (
                         <button
                           key={p.id}
-                          onClick={() => handleAddProduct(p)}
-                          className="w-full text-left p-3 flex items-center justify-between gap-3 transition-colors hover:brightness-95"
-                          style={et ? estiloFilaEtiqueta(et) : undefined}
+                          onClick={() => (bloqueado ? undefined : handleAddProduct(p))}
+                          disabled={bloqueado}
+                          title={bloqueado ? GRUPO_BIENES_AVISO : undefined}
+                          className={`w-full text-left p-3 flex items-center justify-between gap-3 transition-colors ${
+                            bloqueado
+                              ? "bg-stone-100/80 opacity-70 cursor-not-allowed select-none"
+                              : "hover:brightness-95"
+                          }`}
+                          style={!bloqueado && et ? estiloFilaEtiqueta(et) : undefined}
                         >
                           <div className="flex-1 min-w-0">
                             <p className="font-semibold text-stone-900 text-sm line-clamp-1">{p.name}</p>
@@ -1682,13 +1702,22 @@ export function SalesPanel({ user, onGoAdmin, onGoGestion, isSupremo, onGoBase, 
                             </p>
                           </div>
                           <div className="flex items-center gap-2 shrink-0">
-                            <span className="font-bold text-rose-600 text-sm whitespace-nowrap">
-                              {p.priceContado ? formatPYG(p.priceContado) : "—"}
-                            </span>
-                            <span className="h-7 px-2 rounded-lg bg-stone-900 text-white text-[11px] font-bold flex items-center gap-1">
-                              <Plus className="h-3 w-3" />
-                              Agregar
-                            </span>
+                            {bloqueado ? (
+                              <span className="h-7 px-2 rounded-lg bg-rose-100 text-rose-700 text-[11px] font-bold flex items-center gap-1 whitespace-nowrap">
+                                <X className="h-3.5 w-3.5" />
+                                {GRUPO_BIENES_ETIQUETA}
+                              </span>
+                            ) : (
+                              <>
+                                <span className="font-bold text-rose-600 text-sm whitespace-nowrap">
+                                  {p.priceContado ? formatPYG(p.priceContado) : "—"}
+                                </span>
+                                <span className="h-7 px-2 rounded-lg bg-stone-900 text-white text-[11px] font-bold flex items-center gap-1">
+                                  <Plus className="h-3 w-3" />
+                                  Agregar
+                                </span>
+                              </>
+                            )}
                           </div>
                         </button>
                       );
@@ -1826,12 +1855,20 @@ export function SalesPanel({ user, onGoAdmin, onGoGestion, isSupremo, onGoBase, 
                     </div>
                     {searchResults.map((p) => {
                       const et = etiquetaDeId(p.etiquetaColor, etiquetasCreadas);
+                      // GRUPO BIENES: se muestra igual, pero bloqueado con X.
+                      const bloqueado = esGrupoBienes((p as any).categoria);
                       return (
                       <button
                         key={p.id}
-                        onClick={() => handleAddProduct(p)}
-                        className="w-full text-left p-3 hover:bg-rose-50 border-b border-stone-100 last:border-0 flex items-center justify-between gap-3 transition-colors"
-                        style={et ? estiloFilaEtiqueta(et) : undefined}
+                        onClick={() => (bloqueado ? undefined : handleAddProduct(p))}
+                        disabled={bloqueado}
+                        title={bloqueado ? GRUPO_BIENES_AVISO : undefined}
+                        className={`w-full text-left p-3 border-b border-stone-100 last:border-0 flex items-center justify-between gap-3 transition-colors ${
+                          bloqueado
+                            ? "bg-stone-100/80 opacity-70 cursor-not-allowed select-none"
+                            : "hover:bg-rose-50"
+                        }`}
+                        style={!bloqueado && et ? estiloFilaEtiqueta(et) : undefined}
                       >
                         <div className="flex-1 min-w-0">
                           <p className="font-semibold text-stone-900 text-sm line-clamp-1">{p.name}</p>
@@ -1867,9 +1904,16 @@ export function SalesPanel({ user, onGoAdmin, onGoGestion, isSupremo, onGoBase, 
                           ) : null}
                         </div>
                         <div className="flex items-center gap-2 shrink-0">
-                          <span className="font-bold text-rose-600 text-sm whitespace-nowrap">
-                            {p.priceContado ? formatPYG(p.priceContado) : "—"}
-                          </span>
+                          {bloqueado ? (
+                            <span className="h-7 px-2 rounded-lg bg-rose-100 text-rose-700 text-[11px] font-bold flex items-center gap-1 whitespace-nowrap">
+                              <X className="h-3.5 w-3.5" />
+                              {GRUPO_BIENES_ETIQUETA}
+                            </span>
+                          ) : (
+                            <span className="font-bold text-rose-600 text-sm whitespace-nowrap">
+                              {p.priceContado ? formatPYG(p.priceContado) : "—"}
+                            </span>
+                          )}
                         </div>
                       </button>
                       );

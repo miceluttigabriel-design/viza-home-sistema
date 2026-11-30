@@ -25,6 +25,11 @@ import {
   mesDeFecha,
 } from "@/store/plan-safra";
 import { formatPYG } from "@/lib/format";
+import {
+  esGrupoBienes,
+  GRUPO_BIENES_ETIQUETA,
+  GRUPO_BIENES_AVISO,
+} from "@/lib/grupo-bienes";
 import { esProductoRegalo } from "@/lib/producto-regalo";
 import { CostoInterno, extractCosto } from "./costo-interno";
 import { StockSucursalChips } from "./stock-sucursal-chips";
@@ -196,6 +201,12 @@ export function PlanSafra({ sucursalMia }: { sucursalMia?: string | null }) {
   }, []);
 
   const handleAddProduct = (product: SafraProductApi) => {
+    // Pedido del dueño: los productos del GRUPO BIENES se ven en el buscador
+    // pero NO se pueden cotizar (ni en SAFRA).
+    if (esGrupoBienes((product as any).categoria)) {
+      toast.error(GRUPO_BIENES_AVISO);
+      return;
+    }
     // REGLA DE ORO: Solo LECTURA del campo SAFRA del Admin.
     // NO se modifica la BD. Solo se lee el % y se usa para el cálculo en memoria.
     const safraPct = parseSafra(product.safra);
@@ -528,11 +539,20 @@ export function PlanSafra({ sucursalMia }: { sucursalMia?: string | null }) {
                     {searchResults.length} resultado
                     {searchResults.length !== 1 ? "s" : ""} · Click para agregar
                   </div>
-                  {searchResults.map((p) => (
+                  {searchResults.map((p) => {
+                    // GRUPO BIENES: se muestra igual, pero bloqueado con X.
+                    const bloqueado = esGrupoBienes((p as any).categoria);
+                    return (
                     <button
                       key={p.id}
-                      onClick={() => handleAddProduct(p)}
-                      className="w-full text-left p-3 hover:bg-amber-50 border-b border-stone-100 last:border-0 flex items-center justify-between gap-3 transition-colors"
+                      onClick={() => (bloqueado ? undefined : handleAddProduct(p))}
+                      disabled={bloqueado}
+                      title={bloqueado ? GRUPO_BIENES_AVISO : undefined}
+                      className={`w-full text-left p-3 border-b border-stone-100 last:border-0 flex items-center justify-between gap-3 transition-colors ${
+                        bloqueado
+                          ? "bg-stone-100/80 opacity-70 cursor-not-allowed select-none"
+                          : "hover:bg-amber-50"
+                      }`}
                     >
                       <div className="flex-1 min-w-0">
                         <p className="font-semibold text-stone-900 text-sm line-clamp-1">
@@ -557,15 +577,23 @@ export function PlanSafra({ sucursalMia }: { sucursalMia?: string | null }) {
                         ) : null}
                       </div>
                       <div className="flex items-center gap-2 shrink-0">
-                        <span
-                          className="font-bold text-sm whitespace-nowrap"
-                          style={{ color: AZUL_OSCURO }}
-                        >
-                          {p.priceContado ? formatPYG(p.priceContado) : "—"}
-                        </span>
+                        {bloqueado ? (
+                          <span className="h-7 px-2 rounded-lg bg-rose-100 text-rose-700 text-[11px] font-bold flex items-center gap-1 whitespace-nowrap">
+                            <X className="h-3.5 w-3.5" />
+                            {GRUPO_BIENES_ETIQUETA}
+                          </span>
+                        ) : (
+                          <span
+                            className="font-bold text-sm whitespace-nowrap"
+                            style={{ color: AZUL_OSCURO }}
+                          >
+                            {p.priceContado ? formatPYG(p.priceContado) : "—"}
+                          </span>
+                        )}
                       </div>
                     </button>
-                  ))}
+                    );
+                  })}
                 </>
               )}
             </div>
