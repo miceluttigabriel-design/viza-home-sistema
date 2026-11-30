@@ -134,6 +134,24 @@ export async function GET(req: NextRequest) {
       where[col] = { in: values };
     }
 
+    // Pedido del dueño: los productos del GRUPO "BIENES" (campo "categoria"
+    // de la BASE) NO deben aparecer en el cotizador de los VENDEDORES.
+    // La BASE sigue mostrándolos igual para admin / supremo / VIP / consulta
+    // (veBaseCompleta). Se aplica con AND para que no vuelvan a entrar por un
+    // filtro de columna GRUPO; los productos SIN grupo siguen visibles.
+    if (!veBaseCompleta) {
+      const sinGrupoBienes = {
+        OR: [
+          { categoria: null },
+          { categoria: { not: { contains: "BIENES", mode: "insensitive" as const } } },
+        ],
+      };
+      const andPrevio = where.AND;
+      where.AND = andPrevio
+        ? [...(Array.isArray(andPrevio) ? andPrevio : [andPrevio]), sinGrupoBienes]
+        : [sinGrupoBienes];
+    }
+
     // CORRECCIÓN v1.0: TODOS los usuarios (incluyendo colaboradores) pueden ver
     // TODOS los productos en la búsqueda del panel de ventas.
     // Antes, los colaboradores solo veían productos con showInCatalog=true,
