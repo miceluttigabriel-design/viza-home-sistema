@@ -102,6 +102,31 @@ export class VizaClient {
     return r.datos;
   }
 
+  // Latido + estado del robot de CLIENTES (pedido manual pendiente).
+  async heartbeatClientes() {
+    const r = await this.conSesion(() =>
+      this.http.json(`${this.base}/api/clientes/auto/agente`, { method: "POST" })
+    );
+    if (!r.res.ok || !r.datos) {
+      throw new Error(`Heartbeat de clientes fallo (HTTP ${r.res.status})`);
+    }
+    return r.datos;
+  }
+
+  async avisarEtapaClientes(etapa, mensaje = "") {
+    try {
+      await this.conSesion(() =>
+        this.http.json(`${this.base}/api/clientes/auto/etapa`, {
+          method: "POST",
+          headers: { "content-type": "application/json" },
+          body: JSON.stringify({ etapa, mensaje }),
+        })
+      );
+    } catch {
+      // La etapa es informativa: si falla, la corrida sigue igual.
+    }
+  }
+
   async pedirTurno() {
     const r = await this.conSesion(() =>
       this.http.json(`${this.base}/api/stock-auto/turno`, {
@@ -173,6 +198,38 @@ export class VizaClient {
     );
     if (!r.res.ok) {
       throw new Error(`No se pudo guardar el resultado (HTTP ${r.res.status})`);
+    }
+  }
+
+  // Importa la planilla de ENTIDAD (clientes) exportada del CtrCredito.
+  // El endpoint hace UPSERT por codigo y devuelve leidos/nuevos/actualizados.
+  async importarClientes(archivo) {
+    const r = await this.conSesion(() =>
+      this.http.subirArchivo(`${this.base}/api/clientes/import`, archivo, "file", {
+        // 100.000+ clientes pueden tardar; el endpoint tiene maxDuration 300.
+        timeoutMs: 300_000,
+      })
+    );
+    if (!r.res.ok || !r.datos) {
+      throw new Error(
+        `Importacion de clientes fallo (HTTP ${r.res.status}): ${
+          r.datos?.error || r.texto?.slice(0, 300) || "sin detalle"
+        }`
+      );
+    }
+    return r.datos;
+  }
+
+  async resultadoClientes(datos) {
+    const r = await this.conSesion(() =>
+      this.http.json(`${this.base}/api/clientes/auto/resultado`, {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify(datos),
+      })
+    );
+    if (!r.res.ok) {
+      throw new Error(`No se pudo guardar el resultado de clientes (HTTP ${r.res.status})`);
     }
   }
 }

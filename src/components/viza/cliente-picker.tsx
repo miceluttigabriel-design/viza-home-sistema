@@ -9,8 +9,11 @@
 //   · al elegir un resultado se completan Nombre, Documento y Teléfono;
 //   · opción NUEVO CLIENTE con todos los campos (código opcional, nombre,
 //     documento, teléfono, email, dirección, observaciones y estado);
-//   · botón manual ACTUALIZAR CLIENTES (solo admin / supremo) que sube el
-//     Excel/CSV exportado del CTR y hace upsert por código.
+//   · botón ACTUALIZAR CLIENTES (solo admin / supremo) de UN SOLO CLIC:
+//     deja un pedido al robot, el robot exporta la planilla de ENTIDAD del
+//     CTR, la importa y actualiza la base. Muestra el progreso en vivo.
+//   · "Subir planilla manual" queda como respaldo si la PC del robot está
+//     apagada (misma importación de siempre).
 //
 // Todo es presentación + llamadas a /api/clientes; no toca cálculos ni PDFs.
 // ═══════════════════════════════════════════════════════════════════════════
@@ -18,7 +21,6 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import {
   Search,
   UserPlus,
-  Upload,
   X,
   Loader2,
   BadgeCheck,
@@ -55,6 +57,23 @@ interface UltimaImportacion {
   actualizados: number;
   omitidos: number;
   fecha: string;
+}
+
+interface EstadoAutoClientes {
+  ultimaCorrida: string | null;
+  ultimaOk: boolean | null;
+  ultimoMensaje: string | null;
+  ultimosLeidos: number;
+  ultimosNuevos: number;
+  ultimosActualizados: number;
+  ultimosOmitidos: number;
+  pedidoManual: string | null;
+  heartbeat: string | null;
+  robotEnLinea: boolean;
+  etapa: string | null;
+  etapaMensaje: string | null;
+  etapaDesde: string | null;
+  puedeActualizar?: boolean;
 }
 
 interface ClientePickerProps {
@@ -103,18 +122,34 @@ export function ClientePicker({ onSelect, onClear }: ClientePickerProps) {
   const [ultima, setUltima] = useState<UltimaImportacion | null>(null);
   const [total, setTotal] = useState(0);
   const [importando, setImportando] = useState(false);
+  const [auto, setAuto] = useState<EstadoAutoClientes | null>(null);
+  const [actualizandoRobot, setActualizandoRobot] = useState(false);
 
   const contenedorRef = useRef<HTMLDivElement>(null);
   const fileRef = useRef<HTMLInputElement>(null);
+  const pollingRef = useRef<ReturnType<typeof setInterval> | null>(null);
+  const inicioPedidoRef = useRef(0);
+  const ultimaCorridaRef = useRef<string | null>(null);
+  const finalizadoRef = useRef(false);
 
   const cargarEstado = useCallback(async () => {
     try {
-      const res = await fetch("/api/clientes/import");
-      if (!res.ok) return;
-      const data = await res.json();
-      setPuedeImportar(!!data.puedeImportar);
-      setUltima(data.ultima ?? null);
-      setTotal(Number(data.total) || 0);
+      const [resImport, resAuto] = await Promise.all([
+        fetch("/api/clientes/import", { cache: "no-store" }),
+        fetch("/api/clientes/auto", { cache: "no-store" }),
+      ]);
+
+      if (resImport.ok) {
+        const data = await resImport.json();
+        setPuedeImportar(!!data.puedeImportar);
+        setUltima(data.ultima ?? null);
+        setTotal(Number(data.total) || 0);
+      }
+      if (resAuto.ok) {
+        const data: EstadoAutoClientes = await resAuto.json();
+        setAuto(data);
+        ultimaCorridaRef.current = data.ultimaCorrida ?? null;
+      }
     } catch {
       // silencioso: el buscador sigue funcionando igual
     }
@@ -238,6 +273,132 @@ export function ClientePicker({ onSelect, onClear }: ClientePickerProps) {
     }
   };
 
+  const pararPolling = useCallback(() => {
+    if (pollingRef.current) {
+      clearInterval(pollingRef.current);
+      pollingRef.current = null;
+    }
+  }, []);
+
+  const consultarAuto = useCallback(async () => {
+    try {
+      const res = await fetch("/api/clientes/auto", { cache: "no-store" });
+      if (!res.ok) return;
+      const data: EstadoAutoClientes = await res.json();
+      setAuto(data);
+
+      const termino =
+        !data.pedidoManual &&
+        !!data.ultimaCorrida &&
+        data.ultimaCorrida !== ultimaCorridaRef.current;
+
+      if (termino && !finalizadoRef.current) {
+        finalizadoRef.current = true;
+        pararPolling();
+        setActualizandoRobot(false);
+        ultimaCorridaRef.current = data.ultimaCorrida;
+        if (data.ultimaOk) {
+          toast.success(
+            `Clientes actualizados: ${data.ultimosNuevos} nuevos · ${data.ultimosActualizados} actualizados`
+          );
+        } else {
+          toast.error(data.ultimoMensaje || "El robot no pudo actualizar los clientes");
+        }
+        cargarEstado();
+        return;
+      }
+
+      if (Date.now() - inicioPedidoRef.current > 15 * 60 * 1000) {
+        finalizadoRef.current = true;
+        pararPolling();
+        setActualizandoRobot(false);
+        toast.error(
+          "El robot no respondió. Revisá que la PC esté encendida y conectada."
+        );
+      }
+    } catch {
+      // red lenta: se reintenta en el próximo latido del polling
+    }
+  }, [cargarEstado, pararPolling]);
+
+  const actualizarConRobot = async () => {
+    if (actualizandoRobot || importando) return;
+
+    // Ya hay un pedido esperando a la PC del robot: no se duplica, solo se
+    // retoma el seguimiento (por si la página se recargó o el robot tardó).
+    if (auto?.pedidoManual) {
+      setActualizandoRobot(true);
+      finalizadoRef.current = false;
+      inicioPedidoRef.current = Date.now();
+      ultimaCorridaRef.current = auto.ultimaCorrida ?? null;
+      pararPolling();
+      pollingRef.current = setInterval(consultarAuto, 4000);
+      void consultarAuto();
+      toast.message("Ya hay un pedido pendiente; el robot lo toma en el próximo minuto.");
+      return;
+    }
+
+    setActualizandoRobot(true);
+    finalizadoRef.current = false;
+    inicioPedidoRef.current = Date.now();
+    ultimaCorridaRef.current = auto?.ultimaCorrida ?? null;
+
+    try {
+      const res = await fetch("/api/clientes/auto", { method: "POST" });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data?.error || "No se pudo pedir la actualización");
+      setAuto(data);
+      ultimaCorridaRef.current = data.ultimaCorrida ?? ultimaCorridaRef.current;
+
+      if (data.robotEnLinea) {
+        toast.success("Pedido enviado. El robot está exportando los clientes del CTR…");
+      } else {
+        toast.message(
+          "Pedido enviado. La PC del robot está sin señal; se ejecutará cuando vuelva."
+        );
+      }
+
+      pararPolling();
+      pollingRef.current = setInterval(consultarAuto, 4000);
+      void consultarAuto();
+    } catch (error) {
+      setActualizandoRobot(false);
+      toast.error(
+        error instanceof Error ? error.message : "No se pudo pedir la actualización"
+      );
+    }
+  };
+
+  // Si la página se recargó con un pedido pendiente, retomar el progreso.
+  useEffect(() => {
+    if (auto?.pedidoManual && !actualizandoRobot && !pollingRef.current) {
+      setActualizandoRobot(true);
+      finalizadoRef.current = false;
+      inicioPedidoRef.current = Date.now();
+      ultimaCorridaRef.current = auto.ultimaCorrida ?? null;
+      pollingRef.current = setInterval(consultarAuto, 4000);
+    }
+  }, [auto?.pedidoManual, auto?.ultimaCorrida, actualizandoRobot, consultarAuto]);
+
+  // Limpiar el polling al desmontar.
+  useEffect(() => {
+    return () => {
+      if (pollingRef.current) clearInterval(pollingRef.current);
+    };
+  }, []);
+
+  const etapaRobot = auto?.etapa;
+  const puedeGestionar = puedeImportar || auto?.puedeActualizar === true;
+  const textoActualizar = actualizandoRobot
+    ? etapaRobot === "exportando"
+      ? "Exportando del CTR…"
+      : etapaRobot === "importando"
+        ? "Importando…"
+        : "Actualizando…"
+    : auto?.pedidoManual
+      ? "Actualización pendiente…"
+      : "Actualizar clientes";
+
   return (
     <div ref={contenedorRef} className="mb-3 space-y-2">
       {/* ── Cliente ya elegido ─────────────────────────────────────────── */}
@@ -334,7 +495,7 @@ export function ClientePicker({ onSelect, onClear }: ClientePickerProps) {
                 />
               </button>
 
-              {puedeImportar ? (
+              {puedeGestionar ? (
                 <>
                   <input
                     ref={fileRef}
@@ -348,25 +509,25 @@ export function ClientePicker({ onSelect, onClear }: ClientePickerProps) {
                   />
                   <button
                     type="button"
-                    onClick={() => fileRef.current?.click()}
-                    disabled={importando}
+                    onClick={actualizarConRobot}
+                    disabled={actualizandoRobot || importando}
                     className="h-10 px-3 rounded-lg text-xs font-bold text-white flex items-center gap-1.5 disabled:opacity-60"
                     style={{ backgroundColor: AZUL }}
-                    title="Subir el Excel/CSV exportado del CTR y actualizar la base de clientes"
+                    title="El robot exporta la planilla de clientes del CTR y actualiza la base"
                   >
-                    {importando ? (
+                    {actualizandoRobot ? (
                       <Loader2 className="h-4 w-4 animate-spin" />
                     ) : (
-                      <Upload className="h-4 w-4" />
+                      <RefreshCw className="h-4 w-4" />
                     )}
-                    {importando ? "Actualizando…" : "Actualizar clientes"}
+                    {textoActualizar}
                   </button>
                 </>
               ) : null}
             </div>
           </div>
 
-          {/* Info de la base: total y última actualización manual */}
+          {/* Info de la base: total, última actualización y estado del robot */}
           <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-[11px] text-stone-500">
             <span className="flex items-center gap-1">
               <RefreshCw className="h-3 w-3" />
@@ -379,6 +540,39 @@ export function ClientePicker({ onSelect, onClear }: ClientePickerProps) {
                 Última actualización: {formatearFecha(ultima.fecha)}
                 {ultima.archivo ? ` · ${ultima.archivo}` : ""}
               </span>
+            ) : null}
+            {auto ? (
+              <span
+                className={`flex items-center gap-1 ${
+                  auto.robotEnLinea ? "text-emerald-600" : "text-amber-600"
+                }`}
+                title={
+                  auto.robotEnLinea
+                    ? "La PC del robot está encendida y conectada"
+                    : "La PC del robot no está dando señal; el pedido se ejecutará cuando vuelva"
+                }
+              >
+                <span
+                  className={`h-1.5 w-1.5 rounded-full ${
+                    auto.robotEnLinea ? "bg-emerald-500" : "bg-amber-500"
+                  }`}
+                />
+                Robot {auto.robotEnLinea ? "en línea" : "sin señal"}
+              </span>
+            ) : null}
+            {actualizandoRobot && auto?.etapaMensaje ? (
+              <span className="text-stone-600">{auto.etapaMensaje}</span>
+            ) : null}
+            {puedeImportar ? (
+              <button
+                type="button"
+                onClick={() => fileRef.current?.click()}
+                disabled={importando || actualizandoRobot}
+                className="underline underline-offset-2 hover:text-stone-700 disabled:opacity-50"
+                title="Subir el Excel/CSV exportado del CTR manualmente (respaldo)"
+              >
+                {importando ? "Subiendo planilla…" : "Subir planilla manual"}
+              </button>
             ) : null}
           </div>
         </>

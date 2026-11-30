@@ -73,7 +73,7 @@ export function crearClienteHttp(jar = new CookieJar()) {
     return { res, datos, texto };
   }
 
-  async function subirArchivo(url, archivo, campo = "file") {
+  async function subirArchivo(url, archivo, campo = "file", opciones = {}) {
     const buffer = fs.readFileSync(archivo);
     const fd = new FormData();
     const nombre = path.basename(archivo);
@@ -81,7 +81,7 @@ export function crearClienteHttp(jar = new CookieJar()) {
       ? "application/vnd.ms-excel"
       : "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet";
     fd.append(campo, new Blob([buffer], { type: tipo }), nombre);
-    return json(url, { method: "POST", body: fd });
+    return json(url, { ...opciones, method: "POST", body: fd });
   }
 
   return { pedir, json, subirArchivo, jar };

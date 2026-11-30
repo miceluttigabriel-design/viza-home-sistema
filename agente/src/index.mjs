@@ -1,25 +1,31 @@
 // ============================================================================
-//  VIZA AGENTE DE STOCK
+//  VIZA AGENTE (STOCK + CLIENTES)
 // ----------------------------------------------------------------------------
 //  Corre en la PC de la empresa. Cada minuto:
 //    1. Deja el heartbeat y lee la configuracion del panel.
-//    2. Pide el turno (si hay otra PC activa, espera).
-//    3. Si corresponde, exporta el CtrCredito e importa la planilla.
+//    2. Si hay un pedido de CLIENTES, exporta ENTIDAD del CtrCredito y la
+//       importa en VIZA (boton ACTUALIZAR CLIENTES del cotizador).
+//    3. Si corresponde, exporta el inventario e importa el STOCK.
 //    4. Informa el resultado al panel.
 //
 //  Uso:
 //    node src/index.mjs              -> bucle normal
 //    node src/index.mjs --una-vez    -> una vuelta y sale (para probar)
-//    node src/index.mjs --forzar     -> corre ya, sin esperar horario/pedido
+//    node src/index.mjs --forzar     -> corre stock ya, sin esperar horario
+//    node src/index.mjs --clientes   -> prueba SOLO clientes (exporta+importa)
 // ============================================================================
 import { config, validarConfig } from "./config.mjs";
 import { log } from "./logger.mjs";
 import { VizaClient } from "./viza.mjs";
 import { obtenerPlanilla, marcarProcesada } from "./erp.mjs";
+import { exportarEntidadesCtrCredito } from "./ctrcredito.mjs";
 
 const UNA_VEZ = process.argv.includes("--una-vez");
 const FORZAR = process.argv.includes("--forzar");
 const DIAGNOSTICO = process.argv.includes("--diagnostico");
+// Prueba manual del flujo de clientes: exporta del CTR, importa en VIZA y
+// avisa el resultado, sin esperar a que alguien aprete el boton del panel.
+const SOLO_CLIENTES = process.argv.includes("--clientes");
 
 const cliente = new VizaClient();
 let corriendo = false;
@@ -52,12 +58,129 @@ function tocaCorrida(cfg, ahora = new Date()) {
   return { si: false, motivo: `proxima corrida en ${faltan} min` };
 }
 
+// El robot de clientes SOLO corre cuando alguien aprieta el boton del panel.
+// El pedido vence a los 30 minutos (igual que el stock) para que no se
+// dispare solo si la PC estaba apagada cuando lo pidieron.
+function tocaClientes(cfg, ahora = new Date()) {
+  if (!cfg?.pedidoManual) return { si: false, motivo: "sin pedido de clientes" };
+  const pedido = new Date(cfg.pedidoManual).getTime();
+  if (!Number.isFinite(pedido)) {
+    return { si: false, motivo: "pedido de clientes invalido" };
+  }
+  if (ahora.getTime() - pedido > 30 * 60 * 1000) {
+    return { si: false, motivo: "pedido de clientes vencido" };
+  }
+  return { si: true, motivo: "pedido manual de clientes" };
+}
+
+// Exporta la planilla de ENTIDAD del CtrCredito y la importa en VIZA.
+// Si algo falla, informa el error al panel (el servidor limpia el pedido al
+// recibir el resultado; si el resultado no llega, el pedido vence a los 30
+// minutos).
+async function correrClientes() {
+  try {
+    const turno = await cliente.pedirTurno();
+    if (!turno || turno.activo !== true) {
+      log.aviso(
+        `Otra PC tiene el turno (${turno?.pcActiva || "desconocida"}). ` +
+          "Esta PC espera para actualizar clientes."
+      );
+      return;
+    }
+
+    await cliente.avisarEtapaClientes("exportando", "Exportando clientes del CTR");
+    const latido = setInterval(() => {
+      cliente
+        .avisarEtapaClientes("exportando", "Exportando clientes del CTR")
+        .catch(() => {});
+      // Mantener viva la senal del stock y el TURNO mientras dura la
+      // exportacion: si tarda mas de 6 minutos, otra PC podria tomarlo.
+      cliente.heartbeat().catch(() => {});
+      cliente.pedirTurno().catch(() => {});
+    }, 120_000);
+
+    let archivo;
+    try {
+      archivo = await exportarEntidadesCtrCredito();
+    } finally {
+      clearInterval(latido);
+    }
+
+    if (!archivo) throw new Error("No se pudo exportar la planilla de clientes del CTR");
+
+    await cliente.avisarEtapaClientes("importando", "Importando clientes en VIZA");
+    log.info("Importando la planilla de clientes en VIZA...");
+    const resultado = await cliente.importarClientes(archivo);
+
+    const leidos = Number(resultado.leidos) || 0;
+    const nuevos = Number(resultado.nuevos) || 0;
+    const actualizados = Number(resultado.actualizados) || 0;
+    const omitidos = Number(resultado.omitidos) || 0;
+    const mensaje =
+      `${leidos} leidos · ${nuevos} nuevos · ${actualizados} actualizados · ` +
+      `${omitidos} omitidos`;
+
+    await cliente.resultadoClientes({
+      ok: resultado.ok !== false,
+      leidos,
+      nuevos,
+      actualizados,
+      omitidos,
+      mensaje,
+    });
+    await cliente.avisarEtapaClientes("listo", mensaje);
+    log.ok(`Clientes actualizados: ${mensaje}`);
+  } catch (error) {
+    const mensaje = error?.message || String(error);
+    log.error(`Clientes: ${mensaje}`);
+    try {
+      await cliente.resultadoClientes({
+        ok: false,
+        leidos: 0,
+        nuevos: 0,
+        actualizados: 0,
+        omitidos: 0,
+        mensaje,
+      });
+      await cliente.avisarEtapaClientes("error", mensaje);
+    } catch (error2) {
+      log.error(`Tampoco se pudo informar el error de clientes: ${error2?.message || error2}`);
+    }
+  }
+}
+
 async function correrCiclo() {
   if (corriendo) return;
   corriendo = true;
   try {
-    // 1. Heartbeat + configuracion
-    const cfg = await cliente.heartbeat();
+    // 1. Heartbeat + configuracion del stock. Si falla, igual revisamos si
+    //    hay un pedido de clientes: un error de stock no debe bloquearlo.
+    let cfg = null;
+    try {
+      cfg = await cliente.heartbeat();
+    } catch (error) {
+      log.aviso(`No se pudo leer el estado del stock: ${error.message}`);
+    }
+
+    // 1b. Pedido de CLIENTES (boton ACTUALIZAR CLIENTES del cotizador).
+    //     Tiene prioridad sobre la corrida de stock para no hacer esperar
+    //     al que apreto el boton. Si no hay pedido, sigue el flujo normal.
+    if (!FORZAR) {
+      try {
+        const cfgClientes = await cliente.heartbeatClientes();
+        const pedidoClientes = tocaClientes(cfgClientes);
+        if (pedidoClientes.si) {
+          log.info(`Clientes: ${pedidoClientes.motivo}. Corriendo ahora.`);
+          await correrClientes();
+          return;
+        }
+      } catch (error) {
+        log.aviso(`No se pudo consultar el pedido de clientes: ${error.message}`);
+      }
+    }
+
+    if (!cfg) return;
+
     const decision = FORZAR
       ? { si: true, motivo: "forzado a mano" }
       : tocaCorrida(cfg);
@@ -198,7 +321,7 @@ async function main() {
   }
 
   log.info("============================================================");
-  log.info(`Viza Agente de Stock · PC: ${config.pcNombre}`);
+  log.info(`Viza Agente (Stock + Clientes) · PC: ${config.pcNombre}`);
   log.info(`Sistema: ${config.vizaUrl}`);
   log.info(`ERP: modo ${config.erpModo}${config.erpCarpeta ? " · " + config.erpCarpeta : ""}`);
   log.info(`Ventana: ${config.ventanaDesde}:00 a ${config.ventanaHasta}:00 · cada ${Math.round(config.corridaCadaMs / 60000)} min`);
@@ -207,6 +330,13 @@ async function main() {
   await cliente.login().catch((error) => {
     log.error(`No se pudo entrar al sistema: ${error.message}`);
   });
+
+  // Prueba manual: exporta clientes del CTR, importa en VIZA y avisa.
+  if (SOLO_CLIENTES) {
+    log.info("Modo prueba: actualizando SOLO clientes...");
+    await correrClientes();
+    process.exit(0);
+  }
 
   if (UNA_VEZ || FORZAR) {
     await correrCiclo();

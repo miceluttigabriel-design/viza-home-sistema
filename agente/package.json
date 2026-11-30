@@ -8,7 +8,9 @@
     "start": "node src/index.mjs",
     "prueba": "node src/index.mjs --una-vez",
     "diagnostico": "node src/index.mjs --una-vez --forzar --diagnostico",
-    "exportar": "node src/exportar.mjs"
+    "exportar": "node src/exportar.mjs",
+    "exportar-clientes": "node src/exportar-clientes.mjs",
+    "clientes": "node src/index.mjs --una-vez --clientes"
   },
   "optionalDependencies": {
     "playwright": "^1.49.0"

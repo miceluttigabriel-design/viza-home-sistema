@@ -784,6 +784,31 @@ model ConfigStockAuto {
   actualizadoPor      String    @default("SISTEMA")
 }
 
+// ============================================================
+// CLIENTES AUTOMATICOS (pedido del duenio): el robot que exporta
+// la planilla de ENTIDAD del CtrCredito y actualiza la base de
+// clientes del cotizador. UNA sola fila, id "ACTIVA".
+// Tabla AUTO-GESTIONADA (ver src/lib/clientes-auto.ts), igual
+// que ConfigStockAuto: se crea sola en el primer uso.
+// ============================================================
+model ConfigClientesAuto {
+  id                  String    @id // "ACTIVA" (fila unica de configuracion)
+  ultimaCorrida       DateTime? // cuando termino la ultima corrida
+  ultimaOk            Boolean? // true = salio bien
+  ultimoMensaje       String? // detalle / error de la ultima corrida
+  ultimosLeidos       Int       @default(0)
+  ultimosNuevos       Int       @default(0)
+  ultimosActualizados Int       @default(0)
+  ultimosOmitidos     Int       @default(0)
+  pedidoManual        DateTime? // boton ACTUALIZAR CLIENTES (vence a los 30 min)
+  heartbeat           DateTime? // ultima senal de la PC del robot
+  etapa               String? // exportando / importando / listo / error
+  etapaMensaje        String? // texto que ve el panel mientras trabaja
+  etapaDesde          DateTime? // cuando empezo la etapa actual
+  updatedAt           DateTime  @updatedAt
+  actualizadoPor      String    @default("SISTEMA")
+}
+
 // ============================================================================
 // LISTA DE BODAS
 // Listado de productos que el vendedor arma dentro del cotizador y guarda

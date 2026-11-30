@@ -59,6 +59,10 @@ ERP_MOSTRAR_NAVEGADOR=false
 ERP_URL_LOGIN=$erpUrl
 ERP_NAVEGADOR_CANAL=msedge
 
+# Menu de ENTIDAD / clientes (el agente lo descubre solo; opcional fijarlo)
+ERP_ENTIDAD_MENU=Entidad
+ERP_ENTIDAD_MENU_ITEM=
+
 AGENTE_DIR=agente/datos
 "@
 

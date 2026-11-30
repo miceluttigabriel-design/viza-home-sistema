@@ -277,7 +277,18 @@ export async function crearCliente(input: NuevoClienteInput): Promise<ClienteDTO
 
 // ─── Lectura del Excel/CSV exportado del CTR ───────────────────────────────
 const CAMPOS_CLIENTE: Record<string, string[]> = {
-  codigo: ["CODIGO", "COD", "CODIGOCLIENTE", "CODCLIENTE", "NROCLIENTE", "NUMEROCLIENTE", "NRO"],
+  codigo: [
+    "CODIGO",
+    "COD",
+    "CODIGOCLIENTE",
+    "CODCLIENTE",
+    "NROCLIENTE",
+    "NUMEROCLIENTE",
+    "NRO",
+    "CODIGOENTIDAD",
+    "CODENTIDAD",
+    "NROENTIDAD",
+  ],
   nombre: [
     "NOMBRE",
     "NOMBRECOMPLETO",
@@ -286,6 +297,9 @@ const CAMPOS_CLIENTE: Record<string, string[]> = {
     "NOMBREYAPELLIDO",
     "NOMBRES",
     "TITULAR",
+    "NOMBREENTIDAD",
+    "DENOMINACION",
+    "APELLIDOYNOMBRE",
   ],
   documento: [
     "DOCUMENTO",
@@ -299,6 +313,10 @@ const CAMPOS_CLIENTE: Record<string, string[]> = {
     "DOCUMENTOIDENTIDAD",
     "CIRUC",
     "RUCCH",
+    "NRODOCUMENTO",
+    "NRODOC",
+    "DOCUMENTONRO",
+    "RUCENTIDAD",
   ],
   telefono: [
     "TELEFONO",
@@ -309,6 +327,8 @@ const CAMPOS_CLIENTE: Record<string, string[]> = {
     "TELEFONOCELULAR",
     "CONTACTO",
     "MOVIL",
+    "TELEFONOENTIDAD",
+    "TELENTIDAD",
   ],
   estado: ["ESTADO", "SITUACION", "STATUS", "CONDICION"],
   email: ["EMAIL", "CORREO", "CORREOELECTRONICO", "MAIL"],
