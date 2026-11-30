@@ -30,6 +30,7 @@ import {
   GRUPO_BIENES_ETIQUETA,
   GRUPO_BIENES_AVISO,
 } from "@/lib/grupo-bienes";
+import { ClientePicker } from "./cliente-picker";
 import { esProductoRegalo } from "@/lib/producto-regalo";
 import { CostoInterno, extractCosto } from "./costo-interno";
 import { StockSucursalChips } from "./stock-sucursal-chips";
@@ -449,6 +450,13 @@ export function PlanSafra({ sucursalMia }: { sucursalMia?: string | null }) {
     <div className="space-y-5">
       {/* === B. CLIENTE — el Nombre es OBLIGATORIO para generar el presupuesto === */}
       <Section title="CLIENTE" icon={<User className="h-4 w-4" />}>
+        <ClientePicker
+          onSelect={(c) => {
+            setClienteField("Nombre", c.nombre);
+            setClienteField("Telefono", c.telefono);
+            setClienteField("Documento", c.documento);
+          }}
+        />
         <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
           <Field
             label="Nombre completo *"

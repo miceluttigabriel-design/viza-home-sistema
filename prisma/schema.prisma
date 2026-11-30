@@ -806,6 +806,45 @@ model WeddingList {
   @@index([userId])
 }
 
+// ═══════════════════════════════════════════════════════════════════════════
+// CLIENTES (pedido del dueño): base de clientes del CTR para buscar por
+// código / CI / nombre desde el cuadro CLIENTE de los presupuestos, más el
+// alta manual y el registro de cada actualización (botón manual).
+//
+// Tabla AUTO-GESTIONADA (ver src/lib/clientes.ts): si el `prisma db push`
+// todavía no corrió, la primera operación la crea sola con SQL idempotente.
+// ═══════════════════════════════════════════════════════════════════════════
+model Cliente {
+  id            String   @id @default(cuid())
+  codigo        String   @unique // código del CTR (columna CODIGO)
+  nombre        String
+  documento     String? // CI / RUC / cédula de identidad
+  telefono      String?
+  email         String?
+  direccion     String?
+  observaciones String?
+  estado        String   @default("ACTIVO") // ACTIVO / BLOQUEADO / ...
+  origen        String   @default("CTR") // CTR (importado) / MANUAL (alta)
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+
+  @@index([nombre])
+  @@index([documento])
+  @@index([telefono])
+}
+
+// Registro de cada actualización de la base de clientes (el "cuadrito" de
+// cuándo se actualizó y cuántos entraron). Tabla auto-gestionada también.
+model ClienteImportLog {
+  id           String   @id @default(cuid())
+  archivo      String?
+  leidos       Int      @default(0)
+  nuevos       Int      @default(0)
+  actualizados Int      @default(0)
+  omitidos     Int      @default(0)
+  createdAt    DateTime @default(now())
+}
+
 model WeddingListItem {
   id            String   @id @default(cuid())
   weddingListId String

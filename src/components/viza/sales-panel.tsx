@@ -36,6 +36,7 @@ import {
   GRUPO_BIENES_ETIQUETA,
   GRUPO_BIENES_AVISO,
 } from "@/lib/grupo-bienes";
+import { ClientePicker } from "./cliente-picker";
 import {
   aplicarEntregaInicial,
   valorBasePlanEstandar,
@@ -1777,6 +1778,15 @@ export function SalesPanel({ user, onGoAdmin, onGoGestion, isSupremo, onGoBase, 
         <>
         {/* 1. CLIENTE — el Nombre es OBLIGATORIO para generar el presupuesto */}
         <Section title="CLIENTE" icon={<User className="h-4 w-4" />}>
+          {/* Buscador en la base de clientes del CTR + alta manual +
+              actualización manual (ver cliente-picker.tsx). */}
+          <ClientePicker
+            onSelect={(c) => {
+              setClienteField("nombre", c.nombre);
+              setClienteField("telefono", c.telefono);
+              setClienteField("documento", c.documento);
+            }}
+          />
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
             <Field label="Nombre completo *" value={cliente.nombre} onChange={(v) => setClienteField("nombre", v)} placeholder="Juan Pérez" />
             <Field label="Teléfono / WhatsApp" value={cliente.telefono} onChange={(v) => setClienteField("telefono", v)} placeholder="+598 99 123 456" />

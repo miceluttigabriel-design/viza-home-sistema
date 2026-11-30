@@ -10,6 +10,7 @@ import {
 } from "@/components/ui/sheet";
 import { useCartStore } from "@/store/cart";
 import { formatPYG } from "@/lib/format";
+import { ClientePicker } from "./cliente-picker";
 import { Trash2, Plus, Minus, FileText, X, Save, ShoppingCart } from "lucide-react";
 import { toast } from "sonner";
 
@@ -238,6 +239,14 @@ export function CartDrawer({ open, onOpenChange }: CartDrawerProps) {
               {/* Datos del cliente */}
               <div className="rounded-xl border border-stone-200 bg-white p-4 space-y-3">
                 <h4 className="font-semibold text-sm text-stone-900">Datos del cliente</h4>
+                <ClientePicker
+                  onSelect={(c) => {
+                    setField("customerName", c.nombre);
+                    setField("customerPhone", c.telefono);
+                    setField("customerEmail", c.email);
+                    setField("customerAddress", c.direccion);
+                  }}
+                />
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
                   <Field label="Nombre y apellido *" value={customerName} onChange={(v) => setField("customerName", v)} placeholder="Juan Pérez" />
                   <Field label="Teléfono" value={customerPhone} onChange={(v) => setField("customerPhone", v)} placeholder="+598 99 123 456" />
