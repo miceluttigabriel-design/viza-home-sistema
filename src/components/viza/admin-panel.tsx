@@ -124,8 +124,8 @@ interface Product {
   stockMin?: number | null;
   stockMax?: number | null;
   // Saldos por sucursal que vienen del Stock General (tabla StockSucursal).
-  // Incluye CENTRAL para la columna STOCK CT, además de las 4 de venta.
-  // Alimenta STOCK CT / NE / KT / LP / STD de la Base (solo lectura).
+  // Incluye CENTRAL para la columna MATRIZ, además de las 4 de venta.
+  // Alimenta MATRIZ / NE / KAT / LAP / SDG de la Base (solo lectura).
   stockPorSucursalBase?: { sucursal: string; saldo: number }[] | null;
   coluna1: string | null;
   coluna2: string | null;
@@ -255,14 +255,17 @@ interface ColDef {
 // buscador del vendedor. El prefijo "stockSuc_" marca la celda como
 // SOLO LECTURA dentro de Cell (no se guarda por PUT).
 const COLS_STOCK_SUCURSALES = [
-  // STOCK CT = CENTRAL (depósito general). En el buscador del vendedor NO se
+  // Renombre visual (pedido del usuario): MATRIZ / NE / KAT / LAP / SDG.
+  // Las keys stockSuc_* y las sucursales reales quedan intactas (datos,
+  // filtros, import y export sin cambios).
+  // MATRIZ = CENTRAL (depósito general). En el buscador del vendedor NO se
   // muestra porque está en tránsito, pero en la Base el dueño lo quiere ver
   // como primera columna de sucursales.
-  { key: "stockSuc_CT", label: "STOCK CT", sucursal: "CENTRAL" },
-  { key: "stockSuc_NE", label: "STOCK NE", sucursal: "NUEVA ESPERANZA" },
-  { key: "stockSuc_KT", label: "STOCK KT", sucursal: "KATUETE" },
-  { key: "stockSuc_LP", label: "STOCK LP", sucursal: "LA PALOMA" },
-  { key: "stockSuc_STD", label: "STOCK STD", sucursal: "SALTOS DEL GUAIRA" },
+  { key: "stockSuc_CT", label: "MATRIZ", sucursal: "CENTRAL" },
+  { key: "stockSuc_NE", label: "NE", sucursal: "NUEVA ESPERANZA" },
+  { key: "stockSuc_KT", label: "KAT", sucursal: "KATUETE" },
+  { key: "stockSuc_LP", label: "LAP", sucursal: "LA PALOMA" },
+  { key: "stockSuc_STD", label: "SDG", sucursal: "SALTOS DEL GUAIRA" },
 ] as const;
 
 const COLUMNS: ColDef[] = [
@@ -1198,7 +1201,7 @@ export function AdminPanel({ user, isSupremo, onGoOrquestador, modoLectura, onGo
       form[col.key] = changes[col.key] !== undefined ? changes[col.key] : (product as any)[col.key] ?? "";
     }
 
-    // STOCK CT / NE / KT / LP / STD: saldos del Stock General. Se calculan
+    // MATRIZ / NE / KAT / LAP / SDG: saldos del Stock General. Se calculan
     // SIEMPRE desde el producto, nunca desde "dirty", porque son solo lectura
     // y el PUT de la Base no los toca.
     const saldosSucursal = new Map(
@@ -1915,7 +1918,7 @@ tr.fila-etiquetada-${e.id}:hover td {
               <table className="admin-table border-collapse text-xs">
                 <thead className="border-b border-stone-200 sticky top-0 z-30" style={{ backgroundColor: "#D9B86B", color: "#1c1917" }}>
                   {/* Fila de control: un único botón para ocultar/expandir de golpe
-                      STOCK NE / KT / LP / STD. "−" cuando están abiertas, "+"
+                      NE / KAT / LAP / SDG. "−" cuando están abiertas, "+"
                       cuando están ocultas. */}
                   <tr style={{ height: "17px" }}>
                     <th colSpan={colAntesBoton} className="p-0" style={{ backgroundColor: "#D9B86B" }} />
@@ -1926,8 +1929,8 @@ tr.fila-etiquetada-${e.id}:hover td {
                         onClick={toggleSucursales}
                         title={
                           sucursalesVisibles
-                            ? "Ocultar STOCK CT, STOCK NE, STOCK KT, STOCK LP y STOCK STD"
-                            : "Mostrar STOCK CT, STOCK NE, STOCK KT, STOCK LP y STOCK STD"
+                            ? "Ocultar MATRIZ, NE, KAT, LAP y SDG"
+                            : "Mostrar MATRIZ, NE, KAT, LAP y SDG"
                         }
                         className="mx-auto flex h-[15px] w-[22px] items-center justify-center rounded border border-stone-700/40 bg-white/60 font-black leading-none text-[13px] text-stone-800 hover:bg-white"
                       >
@@ -2015,7 +2018,7 @@ tr.fila-etiquetada-${e.id}:hover td {
                                 // MIN / MAX: sin filtro por valor (igual que STOCK)
                                 null
                               ) : col.key.startsWith("stockSuc_") ? (
-                                // STOCK NE/KT/LP/STD: saldo leído del Stock General,
+                                // NE/KAT/LAP/SDG: saldo leído del Stock General,
                                 // no es dato filtrable ni editable desde la Base.
                                 null
                               ) : col.key === "name" ? (
@@ -2464,7 +2467,7 @@ const ExcelRow = memo(function ExcelRow({
   product: Product;
   rowIndex: number;
   // Columnas visibles en este momento ( el botón − / + oculta o expande el
-  // bloque de STOCK CT/NE/KT/LP/STD en la fila del encabezado).
+  // bloque de MATRIZ/NE/KAT/LAP/SDG en la fila del encabezado).
   columnas: ColDef[];
   form: any;
   isDirty: boolean;
@@ -2908,7 +2911,7 @@ const Cell = memo(function Cell({
     const total = Number(value);
     return (
       <td
-        title="STOCK = STOCK CT + STOCK NE + STOCK KT + STOCK LP + STOCK STD (solo lectura)"
+        title="STOCK = MATRIZ + NE + KAT + LAP + SDG (solo lectura)"
         className="px-2 py-0.5 text-right tabular-nums border-r border-stone-50 whitespace-nowrap font-bold text-stone-800"
         style={{ backgroundColor: "#dceef8" }}
       >
@@ -2917,7 +2920,7 @@ const Cell = memo(function Cell({
     );
   }
 
-  // STOCK CT / NE / KT / LP / STD: saldos del Stock General. Son SOLO
+  // MATRIZ / NE / KAT / LAP / SDG: saldos del Stock General. Son SOLO
   // LECTURA (se actualizan con la planilla del ERP, no con el Guardar de la
   // Base), por eso no entran en dirty ni se mandan en el PUT. Fondo celeste
   // para que se distingan de las celdas editables.
