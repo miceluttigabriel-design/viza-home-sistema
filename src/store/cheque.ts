@@ -211,12 +211,16 @@ export const useChequeStore = create<ChequeState>()(
       }),
       generarCampos: () => set((s) => {
         // Siempre desde HOY (nunca de una emisión vieja guardada) y con las
-        // fechas recortadas al tope de 180 días: el botón no puede generar
+        // fechas dentro del tope de 180 días: el botón no puede generar
         // vencimientos que después la pantalla rechace.
+        //   · hasta 6 cheques: uno cada 30 días (el 6º cae justo en el día 180)
+        //   · más de 6: se reparten parejo dentro de los 180 días
         const fechaBase = hoyLocalISO();
         const maxISO = addDays(fechaBase, PLAZO_MAX_CHEQUE_DIAS);
-        const nuevas = Array.from({ length: s.cantidadCheques }, (_, i) => {
-          const f = addDays(fechaBase, 30 * (i + 1));
+        const n = Math.max(1, s.cantidadCheques);
+        const paso = n * 30 <= PLAZO_MAX_CHEQUE_DIAS ? 30 : PLAZO_MAX_CHEQUE_DIAS / n;
+        const nuevas = Array.from({ length: n }, (_, i) => {
+          const f = addDays(fechaBase, Math.round(paso * (i + 1)));
           return f > maxISO ? maxISO : f;
         });
         return { fechasCheques: nuevas, resultados: [], totalPagar: 0, fechaEmision: fechaBase };
