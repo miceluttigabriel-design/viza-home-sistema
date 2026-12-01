@@ -6,7 +6,7 @@ import {
   Calculator, Gift, Banknote,
 } from "lucide-react";
 import { toast } from "sonner";
-import { useChequeStore, parseSafra, addDays } from "@/store/cheque";
+import { useChequeStore, parseSafra, addDays, hoyLocalISO, PLAZO_MAX_CHEQUE_DIAS } from "@/store/cheque";
 import { formatPYG } from "@/lib/format";
 import {
   esGrupoBienes,
@@ -53,7 +53,8 @@ export function PlanCheque({ sucursalMia }: { sucursalMia?: string | null }) {
 
   const {
     productos, addProducto, removeProducto, setProductoQuantity,
-    clienteNombre, clienteTelefono, clienteDocumento, clienteObservaciones, fechaEmision, setClienteField,
+    clienteNombre, clienteTelefono, clienteDocumento, clienteObservaciones, setClienteField,
+    sincronizarEmision,
     cantidadCheques, setCantidadCheques, fechasCheques, setFechaCheque, generarCampos,
     resultados, totalPagar, totalContadoBruto, descuentoCasco,
     calcular, clear,
@@ -107,7 +108,20 @@ export function PlanCheque({ sucursalMia }: { sucursalMia?: string | null }) {
   // Chapa (COD 100068) auto-detectada: regalo igual que el casco
   const chapaEnCarrito = productos.find(p => esProductoRegalo(p.sku));
   const chapaValorExacto = chapaEnCarrito ? chapaEnCarrito.priceContado * chapaEnCarrito.quantity : 0;
-  const fechaMaxima = addDays(fechaEmision || new Date().toISOString().slice(0, 10), 180);
+  // HOY en horario local (nunca UTC: de noche corría un día).
+  const hoy = hoyLocalISO();
+  // Tope del plan: 180 días corridos DESDE HOY, que es la fecha de emisión
+  // real del presupuesto (el PDF usa emisionHoy()). Antes se medía desde la
+  // emisión guardada en el navegador, que podía ser de una sesión anterior:
+  // el tope se corría hacia atrás y rechazaba cheques válidos (hasta 180 d).
+  const fechaMaxima = addDays(hoy, PLAZO_MAX_CHEQUE_DIAS);
+
+  // Si el navegador guardó una emisión vieja, se pone en HOY al abrir la
+  // pantalla para que el cálculo de intereses y el tope usen el día real.
+  useEffect(() => {
+    sincronizarEmision();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
   const handleCalcular = () => {
     if (productos.length === 0) { toast.error("Agregá al menos un producto"); return; }
@@ -117,7 +131,7 @@ export function PlanCheque({ sucursalMia }: { sucursalMia?: string | null }) {
     }
     const fueraPlazo = fechasCheques.filter(f => f && f > fechaMaxima);
     if (fueraPlazo.length > 0) {
-      toast.error("⚠️ El plazo máximo para cheques es 180 días desde la emisión.");
+      toast.error(`⚠️ El plazo máximo para cheques es de ${PLAZO_MAX_CHEQUE_DIAS} días desde hoy.`);
       return;
     }
     calcular();
@@ -344,7 +358,7 @@ export function PlanCheque({ sucursalMia }: { sucursalMia?: string | null }) {
                 return (
                   <div key={i} className="flex items-center gap-3">
                     <span className="text-sm font-bold text-stone-700 w-20">Cheque {i + 1}:</span>
-                    <input type="date" value={fecha} min={fechaEmision} max={fechaMaxima} onChange={(e) => setFechaCheque(i, e.target.value)} className={`h-10 px-3 rounded-md border-2 bg-white text-sm font-semibold outline-none ${fueraPlazo ? "border-rose-400" : "border-stone-200 focus:border-amber-400"}`} />
+                    <input type="date" value={fecha} min={hoy} max={fechaMaxima} onChange={(e) => setFechaCheque(i, e.target.value)} className={`h-10 px-3 rounded-md border-2 bg-white text-sm font-semibold outline-none ${fueraPlazo ? "border-rose-400" : "border-stone-200 focus:border-amber-400"}`} />
                     {fueraPlazo && <span className="text-[10px] text-rose-600 font-semibold">⚠ Máx 180 días</span>}
                   </div>
                 );

@@ -12,6 +12,21 @@ function parseSafra(safra: string | null | undefined): number {
   return isNaN(n) ? 0 : n;
 }
 
+// Día de HOY en horario LOCAL, formato "YYYY-MM-DD".
+// Nunca usar new Date().toISOString(): eso devuelve UTC y en Paraguay
+// (UTC-3) a partir de las 21:00 ya devuelve el día siguiente, corriendo
+// un día todos los vencimientos y el tope de 180 días.
+export function hoyLocalISO(): string {
+  const d = new Date();
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(
+    d.getDate()
+  ).padStart(2, "0")}`;
+}
+
+// Tope del plan CHEQUE: 180 días corridos desde HOY (fecha de emisión real
+// del presupuesto). Es la misma regla que muestra plan-cheque.tsx.
+export const PLAZO_MAX_CHEQUE_DIAS = 180;
+
 function addDays(isoDate: string, days: number): string {
   if (!isoDate) return "";
   const [y, m, d] = isoDate.split("-");
@@ -58,6 +73,10 @@ export interface ChequeState {
   clienteObservaciones: string;
   fechaEmision: string;
   setClienteField: (field: string, value: string) => void;
+  setFechaEmision: (fecha: string) => void;
+  // Pone la emisión en HOY si quedó vieja en localStorage. Devuelve true si
+  // la cambió: así la pantalla sabe que tiene que recalcular.
+  sincronizarEmision: () => boolean;
 
   cantidadCheques: number;
   setCantidadCheques: (n: number) => void;
@@ -77,7 +96,7 @@ export interface ChequeState {
 function calcularHelper(state: ChequeState): Partial<ChequeState> {
   const productos = state.productos || [];
   const fechasCheques = state.fechasCheques || [];
-  const fechaEmision = state.fechaEmision || new Date().toISOString().slice(0, 10);
+  const fechaEmision = state.fechaEmision || hoyLocalISO();
 
   const { tipo, tasa } = detectarTipo(productos);
   const totalContadoBruto = productos.reduce((s, p) => s + p.priceContado * p.quantity, 0);
@@ -136,7 +155,7 @@ function calcularHelper(state: ChequeState): Partial<ChequeState> {
 
 const initialCliente = {
   clienteNombre: "", clienteTelefono: "", clienteDocumento: "", clienteObservaciones: "",
-  fechaEmision: new Date().toISOString().slice(0, 10),
+  fechaEmision: hoyLocalISO(),
 };
 
 // Campos que se guardan en localStorage (el resto son funciones/derivados)
@@ -166,6 +185,21 @@ export const useChequeStore = create<ChequeState>()(
 
       ...initialCliente,
       setClienteField: (field, value) => set({ [`cliente${field}`]: value } as Partial<ChequeState>),
+      setFechaEmision: (fecha) => set({ fechaEmision: fecha }),
+
+      // La emisión es SIEMPRE el día real en que se arma el presupuesto (el
+      // PDF usa emisionHoy()). Si el localStorage quedó con la fecha de otra
+      // sesión, el tope de 180 días se corría y rechazaba cheques válidos.
+      sincronizarEmision: () => {
+        const hoy = hoyLocalISO();
+        let cambio = false;
+        set((s) => {
+          if (s.fechaEmision === hoy) return {};
+          cambio = true;
+          return { fechaEmision: hoy };
+        });
+        return cambio;
+      },
 
       cantidadCheques: 3,
       setCantidadCheques: (n) => set({ cantidadCheques: Math.max(1, Math.min(20, n)) }),
@@ -176,9 +210,16 @@ export const useChequeStore = create<ChequeState>()(
         return { fechasCheques: nuevas };
       }),
       generarCampos: () => set((s) => {
-        const fechaBase = s.fechaEmision || new Date().toISOString().slice(0, 10);
-        const nuevas = Array.from({ length: s.cantidadCheques }, (_, i) => addDays(fechaBase, 30 * (i + 1)));
-        return { fechasCheques: nuevas, resultados: [], totalPagar: 0 };
+        // Siempre desde HOY (nunca de una emisión vieja guardada) y con las
+        // fechas recortadas al tope de 180 días: el botón no puede generar
+        // vencimientos que después la pantalla rechace.
+        const fechaBase = hoyLocalISO();
+        const maxISO = addDays(fechaBase, PLAZO_MAX_CHEQUE_DIAS);
+        const nuevas = Array.from({ length: s.cantidadCheques }, (_, i) => {
+          const f = addDays(fechaBase, 30 * (i + 1));
+          return f > maxISO ? maxISO : f;
+        });
+        return { fechasCheques: nuevas, resultados: [], totalPagar: 0, fechaEmision: fechaBase };
       }),
 
       resultados: [],
@@ -188,7 +229,7 @@ export const useChequeStore = create<ChequeState>()(
       baseCalculo: 0,
       calcular: () => set((s) => calcularHelper(s)),
       clear: () => set({
-        productos: [], ...initialCliente, fechaEmision: new Date().toISOString().slice(0, 10),
+        productos: [], ...initialCliente, fechaEmision: hoyLocalISO(),
         cantidadCheques: 3, fechasCheques: [],
         resultados: [], totalPagar: 0, totalContadoBruto: 0, descuentoCasco: 0, baseCalculo: 0,
       }),
