@@ -9,7 +9,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { getServerSession } from "next-auth";
 import { authOptions } from "@/lib/auth";
 import {
-  puedeActualizarClientes,
+  puedeOperarRobotClientes,
   registrarEtapaClientes,
   registrarHeartbeatClientes,
 } from "@/lib/clientes-auto";
@@ -23,7 +23,7 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ error: "No autorizado" }, { status: 401 });
     }
     if (
-      !puedeActualizarClientes(
+      !puedeOperarRobotClientes(
         (session.user as any)?.role,
         (session.user as any)?.email
       )

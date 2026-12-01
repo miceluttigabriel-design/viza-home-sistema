@@ -57,7 +57,7 @@ export async function POST() {
       )
     ) {
       return NextResponse.json(
-        { error: "Solo un usuario ADMIN puede actualizar la base de clientes" },
+        { error: "Solo el usuario supremo puede actualizar la base de clientes" },
         { status: 403 }
       );
     }

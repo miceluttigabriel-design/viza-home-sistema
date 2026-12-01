@@ -333,9 +333,29 @@ export async function registrarResultadoClientes(datos: {
   }
 }
 
-// Quien puede pedir/ver la actualizacion: admins y supremo, NUNCA los usuarios
-// de consulta (regla unica en usuarios-consulta.ts, manda por encima de todo).
+// Quien puede pedir/ver la actualizacion: SOLO el SUPREMO. El duenio pidio
+// explicitamente que el boton "Actualizar clientes" no le figure a nadie mas
+// (ni a los admin normales). Nada de usuarios de consulta solo lectura.
+//
+// OJO: esta funcion es la del BOTON. Para los endpoints que usa la PC del
+// robot (heartbeat / etapa / resultado) va puedeOperarRobotClientes() de
+// abajo; si no, el robot dejaria de dar senal al restringir el boton.
 export function puedeActualizarClientes(
+  role: string | null | undefined,
+  email: string | null | undefined
+): boolean {
+  const r = (role || "").trim().toLowerCase();
+  if (r !== "supremo_admin") return false;
+  const e = (email || "").trim();
+  if (!e) return false;
+  return !esEmailSoloLectura(e, r);
+}
+
+// Quien puede HABLAR CON EL ROBOT (heartbeat, etapa en vivo, resultado).
+// Es la cuenta del .env del agente (viza.cobranza@...), que es admin comun:
+// se le permite admin y supremo, pero nunca a los usuarios de consulta.
+// Esto NO habilita el boton ni la subida manual: eso sigue siendo solo supremo.
+export function puedeOperarRobotClientes(
   role: string | null | undefined,
   email: string | null | undefined
 ): boolean {

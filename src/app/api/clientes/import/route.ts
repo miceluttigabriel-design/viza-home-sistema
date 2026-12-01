@@ -29,10 +29,12 @@ export const runtime = "nodejs";
 export const maxDuration = 300;
 
 function puedeImportar(session: any): boolean {
+  // SOLO el SUPREMO: el boton "Actualizar clientes" y la subida manual no
+  // deben figurar para los demas usuarios (pedido del duenio).
   const rol = session?.user?.role;
   const email = session?.user?.email || "";
   if (esEmailSoloLectura(email)) return false;
-  return rol === "admin" || rol === "supremo_admin";
+  return rol === "supremo_admin";
 }
 
 export async function GET() {
@@ -66,7 +68,7 @@ export async function POST(req: NextRequest) {
     }
     if (!puedeImportar(session)) {
       return NextResponse.json(
-        { error: "Solo admin o supremo_admin puede actualizar la base de clientes" },
+        { error: "Solo el usuario supremo puede actualizar la base de clientes" },
         { status: 403 }
       );
     }

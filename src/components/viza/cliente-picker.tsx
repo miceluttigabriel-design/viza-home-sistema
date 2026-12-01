@@ -527,13 +527,17 @@ export function ClientePicker({ onSelect, onClear }: ClientePickerProps) {
             </div>
           </div>
 
-          {/* Info de la base: total, última actualización y estado del robot */}
+          {/* Info de la base: total, última actualización y estado del robot.
+              Los avisos de gestión (base vacía, estado del robot) SOLO los ve
+              el supremo: al resto no se le muestra nada de eso. */}
           <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-[11px] text-stone-500">
             <span className="flex items-center gap-1">
               <RefreshCw className="h-3 w-3" />
               {total > 0
                 ? `${total.toLocaleString("es-PY")} clientes en la base`
-                : "Base de clientes vacía: usá ACTUALIZAR CLIENTES"}
+                : puedeGestionar
+                  ? "Base de clientes vacía: usá ACTUALIZAR CLIENTES"
+                  : "Sin clientes cargados"}
             </span>
             {ultima ? (
               <span>
@@ -541,7 +545,7 @@ export function ClientePicker({ onSelect, onClear }: ClientePickerProps) {
                 {ultima.archivo ? ` · ${ultima.archivo}` : ""}
               </span>
             ) : null}
-            {auto ? (
+            {puedeGestionar && auto ? (
               <span
                 className={`flex items-center gap-1 ${
                   auto.robotEnLinea ? "text-emerald-600" : "text-amber-600"
@@ -560,7 +564,7 @@ export function ClientePicker({ onSelect, onClear }: ClientePickerProps) {
                 Robot {auto.robotEnLinea ? "en línea" : "sin señal"}
               </span>
             ) : null}
-            {actualizandoRobot && auto?.etapaMensaje ? (
+            {puedeGestionar && actualizandoRobot && auto?.etapaMensaje ? (
               <span className="text-stone-600">{auto.etapaMensaje}</span>
             ) : null}
             {puedeImportar ? (
