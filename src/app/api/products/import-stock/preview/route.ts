@@ -480,6 +480,16 @@ export async function POST(req: NextRequest) {
       }
     }
 
+    // 7.b El apply descarta los códigos < 100.000 con saldo <= 0 que todavía
+    // no existen (regla del dueño). Mandarlos al apply no cambia nada y hace
+    // que el JSON crezca sin sentido: con el inventario COMPLETO son ~22.000
+    // códigos y el request superaba el límite de Vercel (HTTP 413). Se quitan
+    // acá y se informan como `omitidosCount`.
+    const nuevosUtiles = nuevos.filter(
+      (n) => !esCodigoBajoSinSaldo(n.sku, n.stock)
+    );
+    const omitidosCount = nuevos.length - nuevosUtiles.length;
+
     // 8. Task 98: mapa sku → { sucursal → saldo } para el apply (el stock
     // global de siempre sigue viniendo en nuevos/actualizados; esto es el
     // REPARTO por sucursal de la MISMA planilla). Las sucursales van en
@@ -495,7 +505,13 @@ export async function POST(req: NextRequest) {
     const stockPorSucursal: Record<string, Record<string, number>> = {};
     if (colSucursal) {
       for (const codigo of codigosList) {
-        if (codigosConSucursal.has(codigo)) {
+        // Los códigos que el apply va a omitir/eliminar no necesitan mapa,
+        // salvo que YA existan (pueden estar protegidos y hay que limpiarles
+        // las sucursales viejas).
+        const descartado =
+          esCodigoBajoSinSaldo(codigo, grouped[codigo].stockSumado) &&
+          !existentesMap.has(codigo);
+        if (codigosConSucursal.has(codigo) && !descartado) {
           stockPorSucursal[codigo] = grouped[codigo].porSucursal;
         }
       }
@@ -518,10 +534,11 @@ export async function POST(req: NextRequest) {
       ok: true,
       totalFilas,
       codigosUnicos: codigosList.length,
-      nuevosCount: nuevos.length,
+      nuevosCount: nuevosUtiles.length,
       actualizadosCount: actualizados.length,
       eliminadosCount: actualizados.filter((a) => a.seraEliminado).length,
-      nuevos,
+      omitidosCount,
+      nuevos: nuevosUtiles,
       actualizados,
       // Task 98 (nuevo, opcional para clientes viejos):
       stockPorSucursal,

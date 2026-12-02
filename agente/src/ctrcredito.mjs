@@ -5,19 +5,11 @@
 //    1. Login
 //    2. Aceptar el formulario inicial (sub_form_b)
 //    3. Abrir la grilla (Inventario de Stock o Entidad/Clientes)
-//    4. En la grilla, QUITAR el filtro fijo "Saldo: Mayor que '0'" (stock)
-//    5. Apretar "Busqueda" (sc_b_pesq_bot)
-//    6. Apretar "Exportar" (sc_btgp_btn_group_1_top) y luego "Excel" (xls_top)
-//    7. En el modal de config, apretar "Aceptar" (bok)
-//    8. Polling del archivo de progreso hasta que complete:true
-//    9. Descargar el archivo desde el link que devuelve el progreso
-//
-//  IMPORTANTE (pedido del dueño): el informe abre SIEMPRE con el filtro
-//  predeterminado de SALDO > 0. Si se exporta asi, los codigos con saldo 0
-//  nunca llegan al sistema y la base pierde correlatividad (faltan codigos
-//  con sus productos). Antes de exportar hay que quitar ese chip. El
-//  descarte de codigos < 100.000 con saldo <= 0 se hace despues en el
-//  backend (preview/apply de import-stock), NO en el ERP.
+//    4. En la grilla, apretar "Busqueda" (sc_b_pesq_bot)
+//    5. Apretar "Exportar" (sc_btgp_btn_group_1_top) y luego "Excel" (xls_top)
+//    6. En el modal de config, apretar "Aceptar" (bok)
+//    7. Polling del archivo de progreso hasta que complete:true
+//    8. Descargar el archivo desde el link que devuelve el progreso
 //
 //  La misma maquinaria sirve para las dos planillas:
 //    - exportarCtrCredito()          -> inventario de stock (menu_item_88)
@@ -34,9 +26,23 @@ function esperar(ms) {
 
 // ScriptCase genera los mismos botones arriba o abajo segun la grilla
 // (top/bot). Se usa primero el id conocido del stock y despues la variante.
-const SEL_BUSQUEDA = ["#sc_b_pesq_bot", "#sc_b_pesq_top", "[id^='sc_b_pesq']"];
-const SEL_EXCEL = ["#xls_top", "#xls_bot", "[id^='xls']"];
-const SEL_EXPORTAR = ["#sc_btgp_btn_group_1_top", "#sc_btgp_btn_group_1_bot"];
+// Inventario usa sc_b_pesq_*; la grilla de ENTIDAD usa pesq_top/pesq_bot
+// (link "Búsqueda" de ScriptCase). Se cubren las dos variantes.
+const SEL_BUSQUEDA = ["#sc_b_pesq_bot", "#sc_b_pesq_top", "[id^='sc_b_pesq']", "#pesq_bot", "#pesq_top", "[id^='pesq_']"];
+const SEL_EXCEL = [
+  "#xls_top",
+  "#xls_bot",
+  "[id^='xls']",
+  "#id_sc_b_xls_top",
+  "#id_sc_b_xls_bot",
+  "[id^='id_sc_b_xls']",
+  "[id^='sc_b_xls']",
+];
+const SEL_EXPORTAR = [
+  "#sc_btgp_btn_group_1_top",
+  "#sc_btgp_btn_group_1_bot",
+  "[id*='btgp_btn_group']",
+];
 
 async function contar(frame, selectores) {
   for (const selector of selectores) {
@@ -587,9 +593,10 @@ async function quitarFiltroSaldo(pagina, frameGrilla, etiqueta) {
 }
 
 // ----------------------------------------------------------------------------
-//  Exporta la grilla que ya esta abierta: (quitar Saldo) -> Busqueda ->
-//  Exportar -> Excel -> Aceptar -> esperar progreso -> descargar.
-//  Devuelve la ruta del archivo.
+
+// ----------------------------------------------------------------------------
+//  Exporta la grilla que ya esta abierta: Busqueda -> Exportar -> Excel ->
+//  Aceptar -> esperar progreso -> descargar. Devuelve la ruta del archivo.
 // ----------------------------------------------------------------------------
 async function exportarGrilla(pagina, frameInicial, { etiqueta, esEntidad }) {
   const descargas = path.join(config.dirDatos, "descargas");
@@ -607,86 +614,114 @@ async function exportarGrilla(pagina, frameInicial, { etiqueta, esEntidad }) {
     return frame;
   };
 
-  // 3.b Quitar el filtro fijo de SALDO antes de buscar/exportar. Si se
-  //     exporta con "Saldo: Mayor que '0'" puesto, los codigos con saldo 0
-  //     no llegan nunca y la base pierde correlatividad. Solo aplica al
-  //     inventario (la grilla de Entidad no tiene ese filtro).
-  if (!esEntidad) {
-    frame = await reencontrar();
-    await quitarFiltroSaldo(pagina, frame, etiqueta);
-    frame = await reencontrar();
-  }
-
   // 4. Boton Busqueda
-  let btnBusq = await primerLocator(frame, SEL_BUSQUEDA);
-  for (let i = 0; i < 15 && !(await btnBusq.count()); i++) {
-    await esperar(2000);
+  //    Inventario: hay que correr la busqueda (sc_b_pesq_*) antes de exportar.
+  //    ENTIDAD: la grilla ya viene cargada al abrir menu_item_19; su link
+  //    "Busqueda" (pesq_top) abre un panel de filtros que rompe la barra de
+  //    exportacion. Por eso en clientes se salta este paso y se exporta directo.
+  if (!esEntidad) {
+    // Quitar el filtro fijo Saldo > 0 antes de buscar/exportar (ver arriba).
     frame = await reencontrar();
-    btnBusq = await primerLocator(frame, SEL_BUSQUEDA);
-  }
-  if (!(await btnBusq.count())) {
-    throw new Error(`No aparecio el boton Busqueda en la grilla (${etiqueta})`);
-  }
-  await btnBusq.click();
-  await esperar(12000);
-
-  frame = await reencontrar();
-
-  // 4.b La busqueda podria volver a aplicar el filtro predeterminado. Se
-  //     verifica y, si reaparecio, se quita otra vez ANTES de exportar.
-  if (!esEntidad && (await filtroSaldoVisible(pagina, frame))) {
-    log.aviso(
-      "La busqueda volvio a aplicar el filtro de Saldo; se quita otra vez antes de exportar."
-    );
     await quitarFiltroSaldo(pagina, frame, etiqueta);
     frame = await reencontrar();
-    await esperar(5000);
-  }
 
+    let btnBusq = await primerLocator(frame, SEL_BUSQUEDA);
+    for (let i = 0; i < 15 && !(await btnBusq.count()); i++) {
+      await esperar(2000);
+      frame = await reencontrar();
+      btnBusq = await primerLocator(frame, SEL_BUSQUEDA);
+    }
+    if (!(await btnBusq.count())) {
+      throw new Error(`No aparecio el boton Busqueda en la grilla (${etiqueta})`);
+    }
+    await btnBusq.click();
+    await esperar(12000);
+    frame = await reencontrar();
+
+    // La busqueda podria volver a aplicar el filtro predeterminado. Se
+    // verifica y, si reaparecio, se quita otra vez ANTES de exportar.
+    if (await filtroSaldoVisible(pagina, frame)) {
+      log.aviso(
+        "La busqueda volvio a aplicar el filtro de Saldo; se quita otra vez antes de exportar."
+      );
+      await quitarFiltroSaldo(pagina, frame, etiqueta);
+      frame = await reencontrar();
+      await esperar(5000);
+    }
+  } else {
+    // esperar a que la barra de la grilla tenga el boton Excel
+    for (let i = 0; i < 15 && !(await contar(frame, SEL_EXCEL)); i++) {
+      await esperar(2000);
+      frame = await reencontrar();
+    }
+  }
   log.info(`xls count (${etiqueta}): ${await contar(frame, SEL_EXCEL)}`);
 
   // 5. Exportar -> Excel
-  // El link Excel existe en el DOM pero esta oculto hasta que se despliega
-  // el grupo "Exportar". Primero se prueba el boton conocido del stock y, si
-  // esta grilla usa otro id, se busca por el texto visible.
-  let abiertoExportar = false;
-  const btnExportar = await primerLocator(frame, SEL_EXPORTAR);
-  if (await btnExportar.count()) {
-    await btnExportar.click();
-    abiertoExportar = true;
+  // Dos estilos de ScriptCase conviven:
+  //  - directo: boton XLS visible en la toolbar (id_sc_b_xls_top / xls_top). Un
+  //    click abre el modal config_xls. Es el caso de Entidad (grid_cat_entidad).
+  //  - por grupo: el link Excel esta oculto dentro del grupo "Exportar" y hay
+  //    que desplegarlo primero. Es el caso de algunas grillas de inventario.
+  // Probamos directo primero; si no aparece el modal, caemos al flujo por grupo.
+  async function esperarModalXls(intentos = 14, pausaMs = 1500) {
+    for (let i = 0; i < intentos; i++) {
+      const m = pagina.frames().find((f) => f.url().includes("config_xls"));
+      if (m) return m;
+      await esperar(pausaMs);
+    }
+    return null;
   }
-  if (!abiertoExportar) {
-    const porTexto = frame.getByText("Exportar", { exact: false });
-    const cantidad = await porTexto.count();
-    for (let i = 0; i < cantidad; i++) {
-      const el = porTexto.nth(i);
-      if (await el.isVisible().catch(() => false)) {
-        await el.click();
-        abiertoExportar = true;
-        break;
+
+  let frameModal = null;
+
+  // 5a. intento directo: boton XLS visible en la toolbar
+  const linkExcelDirecto = await primerLocator(frame, SEL_EXCEL);
+  if (await linkExcelDirecto.count()) {
+    log.info(`Click directo XLS (${etiqueta})...`);
+    await linkExcelDirecto.click({ force: true }).catch(() => {});
+    frameModal = await esperarModalXls(14, 1500);
+  }
+
+  // 5b. fallback: desplegar grupo "Exportar" y luego clickear Excel
+  if (!frameModal) {
+    frame = await reencontrar();
+    let abiertoExportar = false;
+    const btnExportar = await primerLocator(frame, SEL_EXPORTAR);
+    if (await btnExportar.count()) {
+      log.info(`Abriendo grupo Exportar (${etiqueta})...`);
+      await btnExportar.click().catch(() => {});
+      abiertoExportar = true;
+    }
+    if (!abiertoExportar) {
+      const porTexto = frame.getByText("Exportar", { exact: false });
+      const cantidad = await porTexto.count();
+      for (let i = 0; i < cantidad; i++) {
+        const el = porTexto.nth(i);
+        if (await el.isVisible().catch(() => false)) {
+          await el.click().catch(() => {});
+          abiertoExportar = true;
+          break;
+        }
+      }
+    }
+    if (abiertoExportar) {
+      await esperar(2000);
+      frame = await reencontrar();
+      const linkExcel = await primerLocator(frame, SEL_EXCEL);
+      if (await linkExcel.count()) {
+        log.info(`Click XLS tras Exportar (${etiqueta})...`);
+        await linkExcel.click({ force: true }).catch(() => {});
+        frameModal = await esperarModalXls(14, 1500);
       }
     }
   }
-  if (!abiertoExportar) {
-    throw new Error(`No aparecio el boton Exportar en la grilla (${etiqueta})`);
-  }
-  await esperar(2000);
 
-  const linkExcel = await primerLocator(frame, SEL_EXCEL);
-  if (!(await linkExcel.count())) {
-    throw new Error(`No aparecio el boton Excel en la grilla (${etiqueta})`);
+  if (!frameModal) {
+    throw new Error(`No aparecio el modal de exportacion (${etiqueta})`);
   }
-  await linkExcel.click({ force: true });
-  await esperar(6000);
 
   // 6. Modal de configuracion de la exportacion -> Aceptar
-  let frameModal = null;
-  for (let i = 0; i < 10; i++) {
-    frameModal = pagina.frames().find((f) => f.url().includes("config_xls"));
-    if (frameModal) break;
-    await esperar(1500);
-  }
-  if (!frameModal) throw new Error(`No aparecio el modal de exportacion (${etiqueta})`);
   const botonAceptarModal = frameModal.locator("#bok").first();
   if (!(await botonAceptarModal.count())) {
     throw new Error(`No aparecio el boton Aceptar en el modal (${etiqueta})`);

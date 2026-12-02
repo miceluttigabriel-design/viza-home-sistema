@@ -214,6 +214,7 @@ async function correrCiclo() {
       puestosEnCero: 0,
     };
 
+    // Una sola pasada: la planilla ya trae TODO el inventario (con y sin saldo).
     for (const filtro of ["default"]) {
       const etiqueta = "inventario completo";
       await cliente.avisarEtapa("exportando", `Exportando productos ${etiqueta}`);
@@ -253,6 +254,11 @@ async function correrCiclo() {
       if (preview.eliminadosCount) {
         log.info(
           `Se eliminaran ${preview.eliminadosCount} codigos < 100.000 con saldo <= 0`
+        );
+      }
+      if (preview.omitidosCount) {
+        log.info(
+          `Se omitiran ${preview.omitidosCount} codigos < 100.000 con saldo <= 0 (no se crean)`
         );
       }
       for (const aviso of preview.errores || []) log.aviso(`Preview: ${aviso}`);
