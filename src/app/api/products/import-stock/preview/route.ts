@@ -4,6 +4,7 @@ import { getServerSession } from "next-auth";
 import { authOptions } from "@/lib/auth";
 import { leerProductosProtegidos } from "@/lib/costo-editado";
 import { normalizarSucursal } from "@/lib/stock-sucursal";
+import { esCodigoBajoSinSaldo } from "@/lib/regla-codigo-saldo";
 import ExcelJS from "exceljs";
 import {
   computeDbMarginStats,
@@ -262,6 +263,11 @@ export async function POST(req: NextRequest) {
       string,
       { nombre: string; filas: number; skus: Set<string>; unidades: number }
     > = {};
+    // Códigos que trajeron al menos una fila con SUCURSAL (aunque el saldo
+    // sea 0). Sirve para mandar el mapa vacío solo cuando realmente sabemos
+    // que el producto quedó en 0 en las sucursales; si la planilla no trae
+    // la sucursal de un código, no se toca su stock por sucursal.
+    const codigosConSucursal = new Set<string>();
 
     // AVISO visible en la vista previa: si la columna de costo no se encontró
     // con NINGUNA de las variantes aceptadas, avisarlo CLARO antes de aplicar.
@@ -311,6 +317,7 @@ export async function POST(req: NextRequest) {
         // columnas de la Base son NE / KT / LP / STD / CT.
         sucursalFila = normalizarSucursal(rawSuc);
       }
+      if (sucursalFila) codigosConSucursal.add(codigo);
 
       // Si el Codigo ya está en grouped, sumar el saldo
       if (grouped[codigo]) {
@@ -445,7 +452,9 @@ export async function POST(req: NextRequest) {
           costoActual: existente.costGs ?? null,
           costoNuevo: data.costProd,
           costoProtegido: protegidosIds.has(existente.id),
-          seraEliminado: Number(codigo) < 100000 && data.stockSumado === 0,
+          // Regla del dueño: código < 100.000 con saldo <= 0 se descarta
+          // (se elimina). Los >= 100.000 se conservan aunque el saldo sea 0.
+          seraEliminado: esCodigoBajoSinSaldo(codigo, data.stockSumado),
           proveedorActual: existente.fabricante ?? null,
           marcaActual: existente.marca ?? null,
           proveedor: data.proveedor,
@@ -475,11 +484,21 @@ export async function POST(req: NextRequest) {
     // global de siempre sigue viniendo en nuevos/actualizados; esto es el
     // REPARTO por sucursal de la MISMA planilla). Las sucursales van en
     // orden fijo: CENTRAL (depósito central) primero, resto alfabético.
+    //
+    // IMPORTANTE (export completo sin filtro de Saldo): si la planilla trae
+    // la columna SUCURSAL, se manda una entrada por cada código que trajo
+    // sucursal, aunque su mapa quede vacío. Un producto que bajó a 0 en
+    // todas las sucursales también tiene que limpiarse (el apply hace "set
+    // absoluto"). Si la planilla NO trae la columna (o el código no trae
+    // sucursal), no se manda y no se toca el stock por sucursal
+    // (retrocompatible).
     const stockPorSucursal: Record<string, Record<string, number>> = {};
-    for (const codigo of codigosList) {
-      const por = grouped[codigo].porSucursal;
-      if (!por || Object.keys(por).length === 0) continue;
-      stockPorSucursal[codigo] = por;
+    if (colSucursal) {
+      for (const codigo of codigosList) {
+        if (codigosConSucursal.has(codigo)) {
+          stockPorSucursal[codigo] = grouped[codigo].porSucursal;
+        }
+      }
     }
     const sucursales = Object.values(sucursalesResumen)
       .map((s) => ({

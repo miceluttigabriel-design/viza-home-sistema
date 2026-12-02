@@ -7,6 +7,7 @@ import { naceConMargenDefault } from "@/lib/gasto-adm";
 import { getTasasCambio, TASAS_DEFAULT, TasasCambio } from "@/lib/tasas-cambio";
 import { guardarStockPorSucursal, type GuardarSaldosResultado } from "@/lib/stock-sucursal"; // Task 98
 import { registrarImportacionStock } from "@/lib/stock-import-log"; // Task 105
+import { esCodigoBajoSinSaldo } from "@/lib/regla-codigo-saldo";
 import { Prisma } from "@prisma/client";
 import {
   computeDbMarginStats,
@@ -385,11 +386,11 @@ export async function POST(req: NextRequest) {
         costProd: a.costoNuevo ?? null,
       }));
     const todosLosNuevos = [...trulyNewFromNuevos, ...trulyNewFromActualizados];
-    const omitidos = todosLosNuevos.filter(
-      (n) => Number(n.sku) < 100000 && n.stock === 0
+    const omitidos = todosLosNuevos.filter((n) =>
+      esCodigoBajoSinSaldo(n.sku, n.stock)
     ).length;
     const trulyNew = todosLosNuevos.filter(
-      (n) => !(Number(n.sku) < 100000 && n.stock === 0)
+      (n) => !esCodigoBajoSinSaldo(n.sku, n.stock)
     );
 
     // Items que ya existen → SOLO costo (COSTO GS) + stock (REGLA DE ORO del
@@ -417,12 +418,13 @@ export async function POST(req: NextRequest) {
       }));
     const allUpdates = [...updatesFromNuevos, ...updatesFromActualizados];
 
-    // ─── REGLA DEL DUEÑO: códigos < 100.000 con stock 0 se ELIMINAN ───
+    // ─── REGLA DEL DUEÑO: códigos < 100.000 con saldo <= 0 se ELIMINAN ───
     // (limpieza de códigos viejos/bajos). Solo se borran los que NO tienen
     // presupuestos asociados (integridad histórica). Se limpian también las
-    // tablas satélite (StockSucursal, CostoEditado, etc.).
+    // tablas satélite (StockSucursal, CostoEditado, etc.). Los códigos
+    // >= 100.000 se conservan SIEMPRE, aunque el saldo sea 0.
     const skusAEliminar = allUpdates
-      .filter((u) => Number(u.sku) < 100000 && u.stock === 0)
+      .filter((u) => esCodigoBajoSinSaldo(u.sku, u.stock))
       .map((u) => u.sku);
     let eliminados = 0;
     if (skusAEliminar.length > 0) {
@@ -454,10 +456,11 @@ export async function POST(req: NextRequest) {
     }
 
     // ─── RECONCILIACION: productos en la BD que NO vienen en la planilla ───
-    // El reporte del ERP filtra "Saldo > 0", asi que los productos que
-    // cayeron a 0 (o se dieron de baja) no aparecen. Los reconciliamos:
-    //   - codigo < 100.000  -> se eliminan (limpieza)
-    //   - codigo >= 100.000 -> stock = 0
+    // La planilla ahora se exporta SIN el filtro "Saldo > 0", así que debería
+    // traer todos los códigos (incluso los de saldo 0). Si un código igual no
+    // aparece, se asume que ya no existe en el ERP:
+    //   - codigo < 100.000  -> se elimina (limpieza)
+    //   - codigo >= 100.000 -> stock = 0 (se conserva el producto)
     // Solo si la planilla trae una cantidad razonable de codigos (evita
     // borrar todo por una exportacion parcial/filtrada).
     let puestosEnCero = 0;
@@ -479,7 +482,7 @@ export async function POST(req: NextRequest) {
       const idsEliminarHuerf: string[] = [];
       const skusACero: string[] = [];
       for (const p of huerfanos) {
-        if (Number(p.sku) < 100000) idsEliminarHuerf.push(p.id);
+        if (esCodigoBajoSinSaldo(p.sku, 0)) idsEliminarHuerf.push(p.id);
         else skusACero.push(p.sku);
       }
       // Excluir los que tienen presupuestos.

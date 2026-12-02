@@ -263,7 +263,17 @@ export async function guardarStockPorSucursal(
       }
     }
     const filas = Array.from(porClave.values());
-    const productIds = Array.from(new Set(filas.map((f) => f.productId)));
+    // Productos a tocar: los que tienen filas + los que vinieron con un mapa
+    // VACÍO. Un mapa vacío significa "este código quedó con saldo 0 en todas
+    // las sucursales" y también hay que borrarle las filas viejas (set
+    // absoluto). Antes se ignoraban y el stock por sucursal quedaba viejo
+    // cuando un producto caía a 0.
+    const productIdsSet = new Set(filas.map((f) => f.productId));
+    for (const sku of Object.keys(stockPorSucursal || {})) {
+      const productId = skusToId.get(sku);
+      if (productId) productIdsSet.add(productId);
+    }
+    const productIds = Array.from(productIdsSet);
     resultado.productosTocados = productIds.length;
     resultado.sucursales = sucursalesSet.size;
 

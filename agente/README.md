@@ -60,9 +60,18 @@ El agente ya conoce el flujo de este CtrCredito (ScriptCase) y lo hace solo:
 
 1. Entra con el usuario/clave del ERP.
 2. Abre **Informe de Inventario de Stock**.
-3. Pulsa Búsqueda y luego Exportar → Excel → Aceptar.
-4. Espera a que el servidor termine de generar el archivo (barra de progreso).
-5. Descarga el `.xlsx` y lo importa en STOCK GENERAL.
+3. **Quita el filtro predeterminado `Saldo: Mayor que '0'`** de la barra de
+   filtros (si no se quita, el ERP exporta solo los productos con saldo y
+   faltan códigos en la base).
+4. Pulsa Búsqueda y luego Exportar → Excel → Aceptar.
+5. Espera a que el servidor termine de generar el archivo (barra de progreso).
+6. Descarga el `.xlsx` y lo importa en STOCK GENERAL.
+
+El descarte final lo hace el sistema al importar:
+
+- **código < 100.000** → se conserva solo si el saldo es **mayor a 0**.
+- **código >= 100.000** → se conserva siempre, aunque el saldo sea 0 (así no
+  se pierde la correlatividad de seguimiento de códigos y productos).
 
 No hay que tocar ninguna receta JSON.
 

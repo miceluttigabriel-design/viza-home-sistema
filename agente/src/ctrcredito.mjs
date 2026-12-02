@@ -5,11 +5,19 @@
 //    1. Login
 //    2. Aceptar el formulario inicial (sub_form_b)
 //    3. Abrir la grilla (Inventario de Stock o Entidad/Clientes)
-//    4. En la grilla, apretar "Busqueda" (sc_b_pesq_bot)
-//    5. Apretar "Exportar" (sc_btgp_btn_group_1_top) y luego "Excel" (xls_top)
-//    6. En el modal de config, apretar "Aceptar" (bok)
-//    7. Polling del archivo de progreso hasta que complete:true
-//    8. Descargar el archivo desde el link que devuelve el progreso
+//    4. En la grilla, QUITAR el filtro fijo "Saldo: Mayor que '0'" (stock)
+//    5. Apretar "Busqueda" (sc_b_pesq_bot)
+//    6. Apretar "Exportar" (sc_btgp_btn_group_1_top) y luego "Excel" (xls_top)
+//    7. En el modal de config, apretar "Aceptar" (bok)
+//    8. Polling del archivo de progreso hasta que complete:true
+//    9. Descargar el archivo desde el link que devuelve el progreso
+//
+//  IMPORTANTE (pedido del dueño): el informe abre SIEMPRE con el filtro
+//  predeterminado de SALDO > 0. Si se exporta asi, los codigos con saldo 0
+//  nunca llegan al sistema y la base pierde correlatividad (faltan codigos
+//  con sus productos). Antes de exportar hay que quitar ese chip. El
+//  descarte de codigos < 100.000 con saldo <= 0 se hace despues en el
+//  backend (preview/apply de import-stock), NO en el ERP.
 //
 //  La misma maquinaria sirve para las dos planillas:
 //    - exportarCtrCredito()          -> inventario de stock (menu_item_88)
@@ -309,8 +317,279 @@ async function esperarGrillaEntidad(pagina, timeoutMs = 90_000) {
 }
 
 // ----------------------------------------------------------------------------
-//  Exporta la grilla que ya esta abierta: Busqueda -> Exportar -> Excel ->
-//  Aceptar -> esperar progreso -> descargar. Devuelve la ruta del archivo.
+//  FILTRO PREDETERMINADO "Saldo: Mayor que '0'"
+// ----------------------------------------------------------------------------
+//  El informe de inventario abre con un filtro fijo de saldo. La barra de
+//  filtros muestra un chip asi:  [ Saldo: Mayor que '0'   x ]
+//  Ese chip NO es decorativo: si queda puesto, el ERP exporta solo los
+//  productos con saldo > 0 y los codigos con saldo 0 nunca entran a la base
+//  (por eso faltaban codigos y no habia correlatividad de seguimiento).
+//
+//  Aca se lo busca y se lo quita con varias estrategias, porque ScriptCase
+//  cambia ids/clases entre instalaciones:
+//    1. control de cierre del propio chip (x/×/close/remove/limpiar)
+//    2. iconito clickeable a la derecha dentro del mismo "pill"
+//    3. boton general "Limpiar filtros" (si la grilla lo tiene)
+//  Despues de cada click se verifica que el chip ya no este visible.
+// ----------------------------------------------------------------------------
+const RE_SALDO = /saldo/i;
+const RE_CONDICION_SALDO = /(mayor|maior|menor|igual|entre|distinto|diferente|>|<|=)/i;
+
+// ¿Sigue visible el chip de filtro de Saldo en algun frame?
+async function filtroSaldoVisible(pagina, framePreferido) {
+  const frames = [];
+  for (const f of [framePreferido, ...pagina.frames()]) {
+    if (f && !frames.includes(f)) frames.push(f);
+  }
+  for (const frame of frames) {
+    try {
+      const hay = await frame.evaluate(
+        ({ reSaldo, reCondicion }) => {
+          const reS = new RegExp(reSaldo, "i");
+          const reC = new RegExp(reCondicion, "i");
+          const norm = (s) => String(s || "").replace(/\s+/g, " ").trim();
+          const visible = (el) => {
+            const r = el.getBoundingClientRect();
+            const st = window.getComputedStyle(el);
+            return (
+              r.width > 0 &&
+              r.height > 0 &&
+              st.display !== "none" &&
+              st.visibility !== "hidden" &&
+              st.opacity !== "0"
+            );
+          };
+          return [...document.querySelectorAll("div,span,li,td,a,label,button,p,input")].some(
+            (el) => {
+              const t = norm(el.innerText || el.textContent || el.value || "");
+              return (
+                t.length > 0 &&
+                t.length <= 180 &&
+                visible(el) &&
+                reS.test(t) &&
+                reC.test(t)
+              );
+            }
+          );
+        },
+        { reSaldo: RE_SALDO.source, reCondicion: RE_CONDICION_SALDO.source }
+      );
+      if (hay) return true;
+    } catch {
+      // frame ocupado o ya cerrado: se prueba el siguiente
+    }
+  }
+  return false;
+}
+
+// Intenta quitar el chip en UN frame. Devuelve { ok, via, ... }.
+async function quitarFiltroSaldoEnFrame(frame) {
+  try {
+    return await frame.evaluate(
+      ({ reSaldo, reCondicion }) => {
+        const reS = new RegExp(reSaldo, "i");
+        const reC = new RegExp(reCondicion, "i");
+        const norm = (s) => String(s || "").replace(/\s+/g, " ").trim();
+        const txt = (el) => norm(el.innerText || el.textContent || el.value || "");
+        const visible = (el) => {
+          if (!el || !el.getBoundingClientRect) return false;
+          const r = el.getBoundingClientRect();
+          const st = window.getComputedStyle(el);
+          return (
+            r.width > 0 &&
+            r.height > 0 &&
+            st.display !== "none" &&
+            st.visibility !== "hidden" &&
+            st.opacity !== "0"
+          );
+        };
+        const click = (el) => {
+          el.scrollIntoView({ block: "center", inline: "center" });
+          el.dispatchEvent(new MouseEvent("mouseover", { bubbles: true }));
+          el.dispatchEvent(new MouseEvent("mousemove", { bubbles: true }));
+          el.click();
+        };
+
+        // Chips visibles que contienen "Saldo" + una condicion (Mayor que 0).
+        const chips = [...document.querySelectorAll("div,span,li,td,a,label,button,p")]
+          .filter((el) => {
+            const t = txt(el);
+            return (
+              t.length > 0 &&
+              t.length <= 180 &&
+              visible(el) &&
+              reS.test(t) &&
+              reC.test(t)
+            );
+          })
+          .sort((a, b) => txt(a).length - txt(b).length);
+
+        if (chips.length === 0) return { ok: false, motivo: "sin chip" };
+
+        const chip = chips[0];
+
+        // Se sube por los ancestros buscando el control de cierre del chip.
+        let cont = chip;
+        for (let nivel = 0; nivel < 6 && cont; nivel++, cont = cont.parentElement) {
+          if (!cont || !cont.querySelectorAll) continue;
+          const controles = [...cont.querySelectorAll("a,button,span,i,img,input,div")]
+            .filter((el) => el !== chip && visible(el));
+
+          for (const el of controles) {
+            const t = txt(el);
+            const meta = norm(
+              [
+                el.getAttribute("title"),
+                el.getAttribute("aria-label"),
+                el.getAttribute("alt"),
+                el.getAttribute("id"),
+                el.getAttribute("class"),
+                el.getAttribute("onclick"),
+                el.getAttribute("href"),
+                el.value,
+              ]
+                .filter(Boolean)
+                .join(" ")
+            );
+            const pareceX = /^(x|×|✕|✖|cerrar|close|remove|delete|quitar|remover|eliminar|limpiar|limpar)$/i.test(
+              t
+            );
+            const pareceQuitarFiltro =
+              !/agregar|adicionar|add/i.test(meta) &&
+              /(close|remove|delete|clear|limpiar|limpar|quitar|remover|eliminar|excluir|fechar)/i.test(
+                meta
+              );
+            if (pareceX || pareceQuitarFiltro) {
+              click(el);
+              return {
+                ok: true,
+                via: "control",
+                chip: txt(chip),
+                control: t || meta.slice(0, 120),
+              };
+            }
+          }
+
+          // Respaldo: si el chip es un "pill" chico y hay un iconito
+          // clickeable a la derecha (a veces no tiene texto ni clase util).
+          const r = cont.getBoundingClientRect();
+          if (r.width <= 700 && r.height <= 120) {
+            const iconos = controles.filter((el) => {
+              const b = el.getBoundingClientRect();
+              return (
+                b.width > 0 &&
+                b.width <= 48 &&
+                b.height <= 48 &&
+                b.left >= r.left + r.width * 0.45
+              );
+            });
+            if (iconos.length > 0 && iconos.length <= 3) {
+              const el = iconos[iconos.length - 1];
+              click(el);
+              return {
+                ok: true,
+                via: "icono",
+                chip: txt(chip),
+                control: txt(el) || "icono",
+              };
+            }
+          }
+        }
+
+        // Respaldo general: boton "Limpiar/Limpar filtros".
+        for (const el of document.querySelectorAll("a,button,input,span,div")) {
+          if (!visible(el)) continue;
+          const t = `${txt(el)} ${norm(el.value || "")}`.trim();
+          if (
+            /(limpiar|limpar|quitar|remover|eliminar)\s+(los\s+|todos\s+los\s+)?filtros?/i.test(
+              t
+            ) ||
+            /filtros?\s*(limpiar|limpar|quitar|remover|eliminar|clear)/i.test(t)
+          ) {
+            click(el);
+            return {
+              ok: true,
+              via: "boton-filtros",
+              chip: txt(chip),
+              control: t.slice(0, 120),
+            };
+          }
+        }
+
+        return { ok: false, motivo: "chip sin control de quitar", chip: txt(chip) };
+      },
+      { reSaldo: RE_SALDO.source, reCondicion: RE_CONDICION_SALDO.source }
+    );
+  } catch (error) {
+    return { ok: false, motivo: String(error?.message || error) };
+  }
+}
+
+// Quita el filtro de Saldo y VERIFICA que se haya ido. Devuelve true/false.
+// Nunca aborta la exportacion: si no se puede quitar, avisa en el log y
+// sigue (mejor importar lo que venga que no importar nada).
+async function quitarFiltroSaldo(pagina, frameGrilla, etiqueta) {
+  if (!(await filtroSaldoVisible(pagina, frameGrilla))) {
+    log.info(
+      `Grilla de ${etiqueta}: no se ve el filtro predeterminado "Saldo" (ya viene sin filtro).`
+    );
+    return true;
+  }
+
+  const armarFrames = () => {
+    const lista = [];
+    for (const f of [frameGrilla, ...pagina.frames()]) {
+      if (f && !lista.includes(f)) lista.push(f);
+    }
+    return lista;
+  };
+
+  // Si el CTR pide confirmacion al quitar el filtro, aceptarla. Sin listener
+  // Playwright descarta los dialogos por defecto y el filtro quedaria puesto.
+  const alDialogo = (dialogo) => {
+    dialogo.accept().catch(() => {});
+  };
+  pagina.on("dialog", alDialogo);
+
+  let ultimo = null;
+  try {
+    for (let intento = 1; intento <= 3; intento++) {
+      // Se rearma en cada intento: si el click recargo la grilla, los
+      // frames viejos quedan desconectados y hay que tomar los nuevos.
+      for (const frame of armarFrames()) {
+        ultimo = await quitarFiltroSaldoEnFrame(frame);
+        if (!ultimo.ok) continue;
+
+        await esperar(2500);
+        if (!(await filtroSaldoVisible(pagina, frameGrilla))) {
+          log.ok(
+            `Filtro predeterminado "Saldo" quitado (${ultimo.via}: ${
+              ultimo.control || ultimo.chip || ""
+            }).`
+          );
+          return true;
+        }
+        log.aviso(
+          `Se intento quitar el filtro "Saldo" (${ultimo.via}) pero sigue visible. Reintentando...`
+        );
+      }
+      await esperar(1500);
+    }
+  } finally {
+    pagina.off("dialog", alDialogo);
+  }
+
+  log.aviso(
+    `No se pudo quitar el filtro predeterminado "Saldo" (${ultimo?.motivo || "sin detalle"}). ` +
+      `La planilla puede venir sin los codigos de saldo 0.`
+  );
+  return false;
+}
+
+// ----------------------------------------------------------------------------
+//  Exporta la grilla que ya esta abierta: (quitar Saldo) -> Busqueda ->
+//  Exportar -> Excel -> Aceptar -> esperar progreso -> descargar.
+//  Devuelve la ruta del archivo.
 // ----------------------------------------------------------------------------
 async function exportarGrilla(pagina, frameInicial, { etiqueta, esEntidad }) {
   const descargas = path.join(config.dirDatos, "descargas");
@@ -328,6 +607,16 @@ async function exportarGrilla(pagina, frameInicial, { etiqueta, esEntidad }) {
     return frame;
   };
 
+  // 3.b Quitar el filtro fijo de SALDO antes de buscar/exportar. Si se
+  //     exporta con "Saldo: Mayor que '0'" puesto, los codigos con saldo 0
+  //     no llegan nunca y la base pierde correlatividad. Solo aplica al
+  //     inventario (la grilla de Entidad no tiene ese filtro).
+  if (!esEntidad) {
+    frame = await reencontrar();
+    await quitarFiltroSaldo(pagina, frame, etiqueta);
+    frame = await reencontrar();
+  }
+
   // 4. Boton Busqueda
   let btnBusq = await primerLocator(frame, SEL_BUSQUEDA);
   for (let i = 0; i < 15 && !(await btnBusq.count()); i++) {
@@ -342,6 +631,18 @@ async function exportarGrilla(pagina, frameInicial, { etiqueta, esEntidad }) {
   await esperar(12000);
 
   frame = await reencontrar();
+
+  // 4.b La busqueda podria volver a aplicar el filtro predeterminado. Se
+  //     verifica y, si reaparecio, se quita otra vez ANTES de exportar.
+  if (!esEntidad && (await filtroSaldoVisible(pagina, frame))) {
+    log.aviso(
+      "La busqueda volvio a aplicar el filtro de Saldo; se quita otra vez antes de exportar."
+    );
+    await quitarFiltroSaldo(pagina, frame, etiqueta);
+    frame = await reencontrar();
+    await esperar(5000);
+  }
+
   log.info(`xls count (${etiqueta}): ${await contar(frame, SEL_EXCEL)}`);
 
   // 5. Exportar -> Excel

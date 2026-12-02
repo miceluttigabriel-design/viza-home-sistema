@@ -197,10 +197,13 @@ async function correrCiclo() {
       return;
     }
 
-    // 3. Dos pasadas:
-    //    (a) "default" -> productos con stock > 0 (filtro original del reporte)
-    //    (b) "cero"    -> productos con stock 0 (para actualizarlos a 0 y
-    //                     eliminar los < 100.000)
+    // 3. Una sola pasada con el inventario COMPLETO: el agente quita en el
+    //    CTR el filtro predeterminado "Saldo: Mayor que '0'" antes de
+    //    exportar (ver ctrcredito.mjs). Asi llegan tambien los codigos con
+    //    saldo 0 y la base no pierde correlatividad de seguimiento.
+    //    El descarte final lo hace el backend (import-stock preview/apply):
+    //      - codigo < 100.000  -> solo se conserva si el saldo es > 0
+    //      - codigo >= 100.000 -> se conserva siempre, aunque el saldo sea 0
     const totales = {
       creados: 0,
       actualizados: 0,
@@ -212,7 +215,7 @@ async function correrCiclo() {
     };
 
     for (const filtro of ["default"]) {
-      const etiqueta = filtro === "cero" ? "sin stock" : "con stock";
+      const etiqueta = "inventario completo";
       await cliente.avisarEtapa("exportando", `Exportando productos ${etiqueta}`);
 
       const latido = setInterval(() => {
@@ -248,7 +251,9 @@ async function correrCiclo() {
         `Preview ${etiqueta}: ${preview.codigosUnicos} codigos · ${preview.nuevosCount} nuevos · ${preview.actualizadosCount} actualizados`
       );
       if (preview.eliminadosCount) {
-        log.info(`Se eliminaran ${preview.eliminadosCount} codigos < 100.000 con stock 0`);
+        log.info(
+          `Se eliminaran ${preview.eliminadosCount} codigos < 100.000 con saldo <= 0`
+        );
       }
       for (const aviso of preview.errores || []) log.aviso(`Preview: ${aviso}`);
 
