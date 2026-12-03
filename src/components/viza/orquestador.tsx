@@ -18,7 +18,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import type { CSSProperties, ReactNode } from "react";
-import { Database, Calculator, Network, BarChart3, Lock, KeyRound, LogOut } from "lucide-react";
+import { Database, Calculator, Network, BarChart3, Lock, KeyRound, LogOut, Settings } from "lucide-react";
 import { signOut } from "next-auth/react";
 import { accesosDeUsuario } from "@/lib/acceso-modulos";
 import { CambiarContrasena } from "@/components/viza/cambiar-contrasena";
@@ -48,6 +48,7 @@ interface AppUser {
 
 interface OrquestadorProps {
   user: AppUser;
+  isSupremo?: boolean;
   onGoBase?: () => void;
   onGoSales: () => void;
   onGoCrm: () => void;
@@ -406,13 +407,14 @@ function CasaCentral({ cx = 780, base = 450 }: { cx?: number; base?: number }) {
   );
 }
 
-export function Orquestador({ user, onGoBase, onGoSales, onGoCrm, onGoGestion }: OrquestadorProps) {
+export function Orquestador({ user, isSupremo: isSupremoProp, onGoBase, onGoSales, onGoCrm, onGoGestion }: OrquestadorProps) {
   const inicial = (user.name || user.email).charAt(0).toUpperCase();
   // Pedido del dueño: CAMBIAR CONTRASEÑA y CERRAR SESIÓN viven SOLAMENTE al
   // lado del usuario en este header del Orquestador, para TODOS los roles.
   const [cambiarContrasenaOpen, setCambiarContrasenaOpen] = useState(false);
   const accesos = accesosDeUsuario(user);
-  const esSupremo = accesos.esSupremo;
+  const esSupremo = isSupremoProp ?? accesos.esSupremo;
+  const logout = () => { void signOut({ callbackUrl: "/" }); };
   // Pedido del dueño (cambio visual): la descripción del TIPO de usuario NO se
   // muestra debajo del nombre en el Orquestador. Queda únicamente visible para
   // el SUPREMO dentro de GESTIÓN DE ACCESOS. Permisos y roles sin cambios.
@@ -437,7 +439,7 @@ export function Orquestador({ user, onGoBase, onGoSales, onGoCrm, onGoGestion }:
       />
 
       {/* ─── Barra superior ─── */}
-      {/* ━━━ Barra superior ━━━ */}
+      {/* Barra superior */}
       <header className="sticky top-0 z-40 border-b border-white/10 bg-black/80 backdrop-blur">
         <div className="relative max-w-[1400px] mx-auto flex flex-wrap items-center gap-3 px-4 md:px-6 py-3">
           <div className="flex items-center gap-3 min-w-0">
@@ -449,46 +451,31 @@ export function Orquestador({ user, onGoBase, onGoSales, onGoCrm, onGoGestion }:
               <p className="text-sm font-bold text-[#D9B86B] truncate">{user.name}</p>
             </div>
           </div>
-          <div className="flex-1 text-center min-w-[200px]">
-            <h1 className="text-sm md:text-lg font-black tracking-[0.08em] text-white">
-              SISTEMA ORQUESTADOR DE{" "}
-              <span
-                style={{
-                  background: "linear-gradient(135deg, #b89853 0%, #f1d89b 50%, #D9B86B 100%)",
-                  WebkitBackgroundClip: "text",
-                  backgroundClip: "text",
-                  color: "transparent",
-                }}
-              >
-                VIZA HOME
-              </span>
-            </h1>
-            <p className="text-[9px] md:text-[10px] tracking-[0.28em] font-bold mt-0.5" style={{ color: "#D9B86B" }}>
-              ECOSISTEMA ISOMÉTRICO DE SUCURSALES
+
+          <div className="pointer-events-none absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 hidden md:flex flex-col items-center">
+            <p className="text-[22px] font-black tracking-[0.22em] leading-none" style={{ background: "linear-gradient(180deg, #f3dfa8 0%, #d9b86b 50%, #D9B86B 100%)", WebkitBackgroundClip: "text", backgroundClip: "text", color: "transparent" }}>
+              VIZA HOME
             </p>
+            <p className="text-[8px] font-bold tracking-[0.35em] text-white/40 mt-1">SISTEMA ORQUESTADOR</p>
           </div>
-          <div className="flex items-center gap-2 md:ml-auto">
-            <button
-              onClick={() => setCambiarContrasenaOpen(true)}
-              className="h-9 w-9 rounded-xl border border-white/15 bg-white/5 hover:bg-white/10 flex items-center justify-center text-white/70 hover:text-white transition-colors"
-              title="Cambiar contraseña"
-            >
-              <KeyRound className="h-4 w-4" />
+
+          <div className="ml-auto flex flex-wrap items-center justify-end gap-2">
+            <button type="button" onClick={() => setCambiarContrasenaOpen(true)} className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg border border-white/15 text-white/70 hover:text-white hover:bg-white/10 transition-colors text-[10px] font-bold tracking-wide" title="Cambiar contraseña">
+              <KeyRound size={13} />
+              <span className="hidden sm:inline">CONTRASEÑA</span>
             </button>
-            <button
-              onClick={logout}
-              className="h-9 w-9 rounded-xl border border-white/15 bg-white/5 hover:bg-red-500/20 flex items-center justify-center text-white/70 hover:text-red-200 transition-colors"
-              title="Cerrar sesión"
-            >
-              <LogOut className="h-4 w-4" />
+            <button type="button" onClick={logout} className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg border border-red-400/40 text-red-200 hover:text-white hover:bg-red-500/20 transition-colors text-[10px] font-bold tracking-wide" title="Cerrar sesión">
+              <LogOut size={13} />
+              <span className="hidden sm:inline">CERRAR SESIÓN</span>
             </button>
           </div>
 
           {/* Gestión Operativa: visible para todos, usable solo por supremo */}
-          <div className="shrink-0 md:ml-auto flex items-center gap-2">
+          <div className="w-full md:w-auto md:ml-auto flex items-center gap-2">
             <div className="flex items-center gap-1.5 rounded-xl border border-white/15 bg-white/5 p-1.5">
               <span className="px-2 text-[10px] font-bold tracking-[0.14em] text-[#d4af37] uppercase whitespace-nowrap">Gestión Operativa</span>
               <button
+                type="button"
                 onClick={esSupremo && onGoGestion ? onGoGestion : undefined}
                 disabled={!esSupremo || !onGoGestion}
                 className="flex items-center gap-1.5 rounded-lg px-3 py-2 text-[11px] font-bold transition-colors disabled:cursor-not-allowed disabled:opacity-45"
