@@ -18,7 +18,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import type { CSSProperties, ReactNode } from "react";
-import { Database, Calculator, Network, BarChart3, Lock, KeyRound, LogOut, Settings } from "lucide-react";
+import { Database, Calculator, Network, BarChart3, Lock, KeyRound, LogOut } from "lucide-react";
 import { signOut } from "next-auth/react";
 import { accesosDeUsuario } from "@/lib/acceso-modulos";
 import { CambiarContrasena } from "@/components/viza/cambiar-contrasena";
@@ -26,7 +26,6 @@ import { CambiarContrasena } from "@/components/viza/cambiar-contrasena";
 const SUCURSALES_CUADROS = ["NUEVA ESPERANZA", "KATUETE", "LA PALOMA", "SALTOS DEL GUAIRA"] as const;
 
 const AZUL = "#155789";
-const AZUL_OSC = "#0b2a4a";
 const DORADO = "#D9B86B";
 const C_COTIZ = "#34d399";
 const C_CRM = "#f59e0b";
@@ -153,6 +152,41 @@ function Tarjeta({
     <div title={title} className={`${base} select-none ${desarrollo ? "opacity-100" : bloqueado ? "opacity-55 grayscale" : "opacity-90"}`} style={{ ...estilo, borderStyle: "dashed" }}>
       {cuerpo}
     </div>
+  );
+}
+
+function GestionOperativaCard({ onClick, disabled }: { onClick?: () => void; disabled?: boolean }) {
+  return (
+    <button
+      type="button"
+      onClick={disabled ? undefined : onClick}
+      disabled={disabled}
+      className={"group relative w-full h-full rounded-[14px] text-white flex items-center justify-center transition-all " + (disabled ? "cursor-not-allowed opacity-55 saturate-50" : "cursor-pointer hover:-translate-y-[2px]")}
+      style={{
+        background: "linear-gradient(145deg, #1a2f4a 0%, #0e2238 55%, #091828 100%)",
+        border: "1px solid " + (disabled ? "rgba(255,255,255,0.16)" : "rgba(217,184,107,0.7)"),
+        boxShadow: disabled
+          ? "0 8px 18px rgba(0,0,0,0.22)"
+          : "0 10px 28px rgba(0,0,0,0.35), 0 0 0 1px rgba(217,184,107,0.18), 0 0 22px rgba(217,184,107,0.12)",
+      }}
+      title={disabled ? "Acceso exclusivo del administrador supremo" : "Abrir Gesti?n Operativa"}
+    >
+      <span
+        className="absolute -top-2.5 px-3 py-0.5 rounded-full text-[9px] font-black tracking-[0.22em] text-[#1a1400]"
+        style={{
+          background: "linear-gradient(135deg, #b89853 0%, #f1d89b 50%, #D9B86B 100%)",
+          boxShadow: "0 4px 12px rgba(217,184,107,0.45)",
+        }}
+      >
+        ACCESO
+      </span>
+      <span className="text-[19px] font-black tracking-[0.08em]" style={{ color: disabled ? "rgba(255,255,255,0.72)" : "#f5e6b8", textShadow: disabled ? "none" : "0 2px 10px rgba(217,184,107,0.25)" }}>
+        GESTI?N OPERATIVA
+      </span>
+      {disabled ? (
+        <span className="absolute bottom-1.5 right-2 text-[8px] font-bold tracking-[0.14em] text-white/45 uppercase">Solo supremo</span>
+      ) : null}
+    </button>
   );
 }
 
@@ -470,23 +504,6 @@ export function Orquestador({ user, isSupremo: isSupremoProp, onGoBase, onGoSale
             </button>
           </div>
 
-          {/* Gestión Operativa: visible para todos, usable solo por supremo */}
-          <div className="w-full md:w-auto md:ml-auto flex items-center gap-2">
-            <div className="flex items-center gap-1.5 rounded-xl border border-white/15 bg-white/5 p-1.5">
-              <span className="px-2 text-[10px] font-bold tracking-[0.14em] text-[#d4af37] uppercase whitespace-nowrap">Gestión Operativa</span>
-              <button
-                type="button"
-                onClick={esSupremo && onGoGestion ? onGoGestion : undefined}
-                disabled={!esSupremo || !onGoGestion}
-                className="flex items-center gap-1.5 rounded-lg px-3 py-2 text-[11px] font-bold transition-colors disabled:cursor-not-allowed disabled:opacity-45"
-                style={{ background: "linear-gradient(135deg, #b89853 0%, #D9B86B 100%)", color: AZUL_OSC }}
-                title={esSupremo ? "Abrir Gestión de Accesos" : "No disponible para tu usuario"}
-              >
-                <Settings className="h-3.5 w-3.5" />
-                GESTIÓN DE ACCESOS
-              </button>
-            </div>
-          </div>
         </div>
       </header>
 
@@ -552,6 +569,7 @@ export function Orquestador({ user, isSupremo: isSupremoProp, onGoBase, onGoSale
             MÓDULOS DEL SISTEMA
           </p>
           <div style={place(R.base)}><BaseCard onClick={onGoBase} /></div>
+          <div style={place(R.gestionOp)}><GestionOperativaCard onClick={esSupremo ? onGoGestion : undefined} disabled={!esSupremo || !onGoGestion} /></div>
           <div style={place(R.cotiz)}><CotizadorCard onClick={onGoSales} /></div>
           <div style={place(R.crm)}><CrmCard onClick={onGoCrm} /></div>
 
@@ -573,6 +591,7 @@ export function Orquestador({ user, isSupremo: isSupremoProp, onGoBase, onGoSale
         {/* ═══ CELULAR / TABLET ═══ */}
         <div className="lg:hidden w-full max-w-md px-4 sm:px-6">
           <div className="h-[76px]"><BaseCard onClick={onGoBase} /></div>
+          <div className="mt-2.5 h-[76px]"><GestionOperativaCard onClick={esSupremo ? onGoGestion : undefined} disabled={!esSupremo || !onGoGestion} /></div>
           <Conector />
           <div className="h-[76px]"><CotizadorCard onClick={onGoSales} /></div>
           <Conector color={C_COTIZ} />
