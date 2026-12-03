@@ -26,7 +26,7 @@ import { CambiarContrasena } from "@/components/viza/cambiar-contrasena";
 const SUCURSALES_CUADROS = ["NUEVA ESPERANZA", "KATUETE", "LA PALOMA", "SALTOS DEL GUAIRA"] as const;
 
 const AZUL = "#155789";
-import { LogOut, KeyRound, Settings } from "lucide-react";
+const AZUL_OSC = "#0b2a4a";
 const DORADO = "#D9B86B";
 const C_COTIZ = "#34d399";
 const C_CRM = "#f59e0b";
@@ -437,10 +437,20 @@ export function Orquestador({ user, onGoBase, onGoSales, onGoCrm, onGoGestion }:
       />
 
       {/* ─── Barra superior ─── */}
+      {/* ━━━ Barra superior ━━━ */}
       <header className="sticky top-0 z-40 border-b border-white/10 bg-black/80 backdrop-blur">
-        <div className="relative max-w-7xl mx-auto px-4 sm:px-6 py-3 flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
-          <div className="text-center sm:text-left">
-            <h1 className="text-base sm:text-xl lg:text-2xl font-black tracking-tight text-white leading-none">
+        <div className="relative max-w-[1400px] mx-auto flex flex-wrap items-center gap-3 px-4 md:px-6 py-3">
+          <div className="flex items-center gap-3 min-w-0">
+            <div className="h-9 w-9 rounded-xl flex items-center justify-center text-sm font-black shadow-lg shrink-0" style={{ background: "linear-gradient(135deg, #b89853 0%, #D9B86B 100%)", color: AZUL_OSC }}>
+              {inicial}
+            </div>
+            <div className="min-w-0">
+              <p className="text-[11px] text-white/50 font-medium">Bienvenido</p>
+              <p className="text-sm font-bold text-[#D9B86B] truncate">{user.name}</p>
+            </div>
+          </div>
+          <div className="flex-1 text-center min-w-[200px]">
+            <h1 className="text-sm md:text-lg font-black tracking-[0.08em] text-white">
               SISTEMA ORQUESTADOR DE{" "}
               <span
                 style={{
@@ -453,45 +463,22 @@ export function Orquestador({ user, onGoBase, onGoSales, onGoCrm, onGoGestion }:
                 VIZA HOME
               </span>
             </h1>
+            <p className="text-[9px] md:text-[10px] tracking-[0.28em] font-bold mt-0.5" style={{ color: "#D9B86B" }}>
+              ECOSISTEMA ISOMÉTRICO DE SUCURSALES
+            </p>
           </div>
-          <span className="hidden md:block h-7 w-px bg-white/15" aria-hidden="true" />
-          <div className="flex items-center gap-3">
-            <div className="h-9 w-9 rounded-xl flex items-center justify-center text-sm font-black shadow-lg shrink-0" style={{ background: "linear-gradient(135deg, #b89853 0%, #D9B86B 100%)", color: AZUL_OSC }}>
-              {inicial}
-            </div>
-            <div className="min-w-0">
-              <p className="text-sm font-bold text-white leading-none truncate">{user.name || user.email}</p>
-            </div>
-          </div>
-
-          {/* CAMBIAR CONTRASEÑA + CERRAR SESIÓN — al lado del usuario,
-              para todos los roles. Fuera de estos botones no se muestran. */}
-          <div className="flex items-center gap-2 shrink-0">
+          <div className="flex items-center gap-2 md:ml-auto">
             <button
-              type="button"
               onClick={() => setCambiarContrasenaOpen(true)}
-              className="h-9 w-9 rounded-xl flex items-center justify-center shadow-md hover:brightness-110 transition-all shrink-0"
-              style={{
-                background: "linear-gradient(135deg, #b89853 0%, #D9B86B 55%, #efd89d 100%)",
-                color: AZUL_OSC,
-                border: "1px solid #D9B86B",
-              }}
-              title="Cambiar mi contraseña"
-              aria-label="Cambiar mi contraseña"
+              className="h-9 w-9 rounded-xl border border-white/15 bg-white/5 hover:bg-white/10 flex items-center justify-center text-white/70 hover:text-white transition-colors"
+              title="Cambiar contraseña"
             >
               <KeyRound className="h-4 w-4" />
             </button>
             <button
-              type="button"
-              onClick={() => signOut({ callbackUrl: "/" })}
-              className="h-9 w-9 rounded-xl flex items-center justify-center shadow-md hover:brightness-110 transition-all shrink-0"
-              style={{
-                background: "linear-gradient(135deg, #b89853 0%, #D9B86B 55%, #efd89d 100%)",
-                color: AZUL_OSC,
-                border: "1px solid #D9B86B",
-              }}
+              onClick={logout}
+              className="h-9 w-9 rounded-xl border border-white/15 bg-white/5 hover:bg-red-500/20 flex items-center justify-center text-white/70 hover:text-red-200 transition-colors"
               title="Cerrar sesión"
-              aria-label="Cerrar sesión"
             >
               <LogOut className="h-4 w-4" />
             </button>
@@ -500,22 +487,22 @@ export function Orquestador({ user, onGoBase, onGoSales, onGoCrm, onGoGestion }:
           {/* Gestión Operativa: visible para todos, usable solo por supremo */}
           <div className="shrink-0 md:ml-auto flex items-center gap-2">
             <div className="flex items-center gap-1.5 rounded-xl border border-white/15 bg-white/5 p-1.5">
-              <span className="px-2 text-[10px] font-black tracking-wider text-[#d4af37] uppercase whitespace-nowrap">Gestión Operativa</span>
+              <span className="px-2 text-[10px] font-bold tracking-[0.14em] text-[#d4af37] uppercase whitespace-nowrap">Gestión Operativa</span>
               <button
                 onClick={esSupremo && onGoGestion ? onGoGestion : undefined}
                 disabled={!esSupremo || !onGoGestion}
-                className={`h-9 px-4 rounded-xl font-bold text-xs flex items-center gap-2 transition-all shadow-sm ${esSupremo && onGoGestion ? "hover:brightness-110 cursor-pointer" : "opacity-45 cursor-not-allowed grayscale"}`}
+                className="flex items-center gap-1.5 rounded-lg px-3 py-2 text-[11px] font-bold transition-colors disabled:cursor-not-allowed disabled:opacity-45"
                 style={{ background: "linear-gradient(135deg, #b89853 0%, #D9B86B 100%)", color: AZUL_OSC }}
-                title={esSupremo ? "Gestión de Accesos y Contraseñas" : "Disponible solo para Supremo Admin"}
-                aria-label="Gesti?n de Accesos"
+                title={esSupremo ? "Abrir Gestión de Accesos" : "No disponible para tu usuario"}
               >
                 <Settings className="h-3.5 w-3.5" />
                 GESTIÓN DE ACCESOS
               </button>
             </div>
           </div>
-      {/* Modal fuera del header: el backdrop-blur del header crea un
-          containing block y recortaría un position:fixed puesto adentro. */}
+        </div>
+      </header>
+
       <CambiarContrasena
         email={user.email}
         open={cambiarContrasenaOpen}
