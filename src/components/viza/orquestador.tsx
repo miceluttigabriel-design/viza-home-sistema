@@ -26,7 +26,7 @@ import { CambiarContrasena } from "@/components/viza/cambiar-contrasena";
 const SUCURSALES_CUADROS = ["NUEVA ESPERANZA", "KATUETE", "LA PALOMA", "SALTOS DEL GUAIRA"] as const;
 
 const AZUL = "#155789";
-const AZUL_OSC = "#0d3d5e";
+import { LogOut, KeyRound, Settings } from "lucide-react";
 const DORADO = "#D9B86B";
 const C_COTIZ = "#34d399";
 const C_CRM = "#f59e0b";
@@ -497,19 +497,23 @@ export function Orquestador({ user, onGoBase, onGoSales, onGoCrm, onGoGestion }:
             </button>
           </div>
 
-          {esSupremo && onGoGestion && (
-            <button
-              onClick={onGoGestion}
-              className="h-9 px-4 rounded-xl font-bold text-xs flex items-center gap-2 transition-all shadow-sm hover:brightness-110 shrink-0 md:ml-auto"
-              style={{ background: "linear-gradient(135deg, #b89853 0%, #D9B86B 100%)", color: AZUL_OSC }}
-              title="Gestión de Accesos y Contraseñas"
-            >
-              GESTIÓN DE ACCESOS
-            </button>
-          )}
-        </div>
-      </header>
-
+          {/* Gestión Operativa: visible para todos, usable solo por supremo */}
+          <div className="shrink-0 md:ml-auto flex items-center gap-2">
+            <div className="flex items-center gap-1.5 rounded-xl border border-white/15 bg-white/5 p-1.5">
+              <span className="px-2 text-[10px] font-black tracking-wider text-[#d4af37] uppercase whitespace-nowrap">Gestión Operativa</span>
+              <button
+                onClick={esSupremo && onGoGestion ? onGoGestion : undefined}
+                disabled={!esSupremo || !onGoGestion}
+                className={`h-9 px-4 rounded-xl font-bold text-xs flex items-center gap-2 transition-all shadow-sm ${esSupremo && onGoGestion ? "hover:brightness-110 cursor-pointer" : "opacity-45 cursor-not-allowed grayscale"}`}
+                style={{ background: "linear-gradient(135deg, #b89853 0%, #D9B86B 100%)", color: AZUL_OSC }}
+                title={esSupremo ? "Gestión de Accesos y Contraseñas" : "Disponible solo para Supremo Admin"}
+                aria-label="Gesti?n de Accesos"
+              >
+                <Settings className="h-3.5 w-3.5" />
+                GESTIÓN DE ACCESOS
+              </button>
+            </div>
+          </div>
       {/* Modal fuera del header: el backdrop-blur del header crea un
           containing block y recortaría un position:fixed puesto adentro. */}
       <CambiarContrasena

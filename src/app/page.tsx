@@ -107,7 +107,7 @@ export default function Home() {
         onGoBase={accesos.puedeVerBase ? () => irA("base") : undefined}
         // DEPARTAMENTO DISTRIBUCIÓN/LOGÍSTICA: EN DESARROLLO, sin acceso para nadie.
         onGoCompra={verEncargadoCompra ? () => irA("compra") : undefined}
-        onGoGestion={accesos.esSupremo ? () => irA("gestion") : undefined}
+        onGoGestion={() => irA("gestion")}
       />
     );
   }
@@ -156,8 +156,23 @@ export default function Home() {
     );
   }
 
-  // ═══ GESTIÓN DE ACCESOS (SOLO supremo) ═══
+    // ═══════════════════════════════════════════════════════════════
+  // ═══════════════════════════════════════════════════════════════
+  // GESTIÓN OPERATIVA / GESTIÓN DE ACCESOS (solo supremo puede operar)
+  // Visible para todos en el orquestador, pero acceso funcional restringido.
+  // ═══════════════════════════════════════════════════════════════
   if (view === "gestion") {
+    if (!accesos.esSupremo) {
+      return (
+        <Orquestador
+          user={user}
+          onGoBase={accesos.esVip ? () => irA("base") : undefined}
+          onGoSales={() => irA("sales")}
+          onGoCrm={() => irA("crm")}
+          onGoGestion={() => irA("gestion")}
+        />
+      );
+    }
     return (
       <GestionAccesos
         user={user}
