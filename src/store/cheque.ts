@@ -22,13 +22,22 @@ function redondeoComercial(valor: number): number {
   return Math.ceil(valor / 50000) * 50000;
 }
 
-/** Fecha local YYYY-MM-DD (sin hora) — se usa para guardar cuándo se calculó. */
-function fechaHoyYmd(): string {
+// Día de HOY en horario LOCAL, formato "YYYY-MM-DD".
+// Nunca usar new Date().toISOString(): eso devuelve UTC y en Paraguay
+// (UTC-3) a partir de las 21:00 ya devuelve el día siguiente.
+export function hoyLocalISO(): string {
   const d = new Date();
   const y = d.getFullYear();
   const m = String(d.getMonth() + 1).padStart(2, "0");
   const day = String(d.getDate()).padStart(2, "0");
   return `${y}-${m}-${day}`;
+}
+
+export const PLAZO_MAX_CHEQUE_DIAS = 180;
+
+/** Fecha local YYYY-MM-DD (sin hora) — se usa para guardar cuándo se calculó. */
+function fechaHoyYmd(): string {
+  return hoyLocalISO();
 }
 
 function normalizarTexto(s: string): string {
