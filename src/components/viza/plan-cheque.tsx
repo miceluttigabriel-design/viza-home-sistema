@@ -97,6 +97,7 @@ export function PlanCheque({ sucursalMia }: { sucursalMia?: string | null }) {
       // Nunca viaja en el payload del PDF (ese payload solo lleva sku/name/
       // quantity/priceContado/subtotalContado/safraPct).
       cost: extractCosto(product),
+      categoria: (product as any).categoria ?? (product as any).category ?? null,
     });
     setSearch(""); setSearchResults([]); setShowResults(false);
     toast.success(`${product.name} agregado`);
