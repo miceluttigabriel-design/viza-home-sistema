@@ -367,9 +367,21 @@ const COLUMNS: ColDef[] = [
   // Renombre visual (pedido del usuario): se muestra STOCK; el campo/key "stock"
   // queda intacto (datos, filtro, import y export sin cambios).
   { key: "stock", label: "STOCK", type: "num", group: "DATOS FINALES" },
-  // Cuatro columnas de stock por sucursal, EN FRENTE de STOCK (a su
-  // derecha). Valores leídos del Stock General, NO editables desde acá.
-  // El botón "− / +" del encabezado las oculta/expande juntas.
+  // MIN y MAX (pedido del dueño): dos columnas nuevas a la DERECHA de STOCK.
+  // Cambio visual (pedido del dueño): MIN y MAX quedan ENTRE STOCK y MATRIZ
+  // (en frente de las columnas de sucursal). Solo cambia la POSICION visual;
+  // keys/datos/edit/import/export intactos. El admin anota el stock mínimo
+  // (punto de reposición) y el máximo (techo de compra) de cada producto.
+  // Viven en la tabla APARTE ProductMinMax (ver src/lib/producto-minmax.ts)
+  // y llegan fusionadas desde GET /api/products, igual que capacidad y
+  // cores. Editables como cualquier número; sin filtro por valor (igual
+  // que STOCK).
+  { key: "stockMin", label: "MIN", type: "num", group: "DATOS FINALES" },
+  { key: "stockMax", label: "MAX", type: "num", group: "DATOS FINALES" },
+  // Cinco columnas de stock por sucursal (MATRIZ / NE / KAT / LAP / SDG),
+  // ahora DETRÁS de MIN y MAX (pedido visual del dueño). Valores leídos del
+  // Stock General, NO editables desde acá. El botón "− / +" del encabezado
+  // las oculta/expande juntas.
   ...COLS_STOCK_SUCURSALES.map(
     (s): ColDef => ({
       key: s.key,
@@ -378,14 +390,6 @@ const COLUMNS: ColDef[] = [
       group: "DATOS FINALES",
     })
   ),
-  // MIN y MAX (pedido del dueño): dos columnas nuevas a la DERECHA de STOCK.
-  // El admin anota el stock mínimo (punto de reposición) y el máximo (techo
-  // de compra) de cada producto. Viven en la tabla APARTE ProductMinMax
-  // (ver src/lib/producto-minmax.ts) y llegan fusionadas desde
-  // GET /api/products, igual que capacidad y cores. Editables como cualquier
-  // número; sin filtro por valor (igual que STOCK).
-  { key: "stockMin", label: "MIN", type: "num", group: "DATOS FINALES" },
-  { key: "stockMax", label: "MAX", type: "num", group: "DATOS FINALES" },
   // Costos
   { key: "costBR", label: "Costo R$", type: "num", group: "COSTOS" },
   { key: "rsToGs", label: "R$ A GS", type: "calc", group: "COSTOS" },
