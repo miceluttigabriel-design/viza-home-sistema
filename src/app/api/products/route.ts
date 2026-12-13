@@ -1,4 +1,4 @@
-import { NextRequest, NextResponse } from "next/server";
+import { NextRequest, NextResponse, after } from "next/server";
 import { db } from "@/lib/db";
 import { getServerSession } from "next-auth";
 import { authOptions } from "@/lib/auth";
@@ -77,16 +77,18 @@ export async function GET(req: NextRequest) {
     // al abrir LA BASE se registran solas todas las celdas sin valor.
     // Solo con vista completa (admin/supremo/consulta/VIP), con freno
     // interno de 10 min; jamás pisa una mayorista ya cargada.
-    if (veBaseCompleta) {
-      await rellenarMargenMayoristaVacios();
-    }
-
-    // REGLA DEL DUEÑO: QUEMA STOCK / DESCONTINUADO con saldo cero se
-    // elimina de la Base (cualquier código, abajo o arriba de 100.000).
-    // Se limpia al abrir LA BASE, solo con sesión admin/supremo y con
-    // freno interno de 10 min. Ver src/lib/regla-quema-descontinuado.ts.
-    if (rolSesion === "admin" || rolSesion === "supremo_admin") {
-      await eliminarQuemaDescontinuadoSinStock();
+    // Reglas automáticas de la Base (MARGEN MAYORISTA = mitad del contado
+    // y QUEMA/DESCONTINUADO sin stock se elimina): corren DESPUÉS de
+    // responder, con after(), para que la carga inicial y la búsqueda no
+    // las esperen. Tienen freno interno de 10 min y se reflejan en la
+    // siguiente carga; la pantalla ya muestra la mayorista calculada.
+    if (veBaseCompleta || rolSesion === "admin" || rolSesion === "supremo_admin") {
+      after(async () => {
+        if (veBaseCompleta) await rellenarMargenMayoristaVacios();
+        if (rolSesion === "admin" || rolSesion === "supremo_admin") {
+          await eliminarQuemaDescontinuadoSinStock();
+        }
+      });
     }
 
     const where: Record<string, unknown> = {};
@@ -122,7 +124,10 @@ export async function GET(req: NextRequest) {
       // patrón que #HASHTAG), así que su búsqueda se resuelve por ids y se
       // suma al OR. Si la tabla aún no existe, idsPorCapacidad devuelve []
       // y la búsqueda sigue funcionando igual por los demás campos.
-      const idsCap = await idsPorCapacidad(search.trim(), null);
+      const [idsCap, idsCores] = await Promise.all([
+        idsPorCapacidad(search.trim(), null),
+        idsPorCores(search.trim(), null),
+      ]);
       if (idsCap.length > 0) {
         orList.push({ id: { in: idsCap } });
       }
@@ -130,7 +135,6 @@ export async function GET(req: NextRequest) {
       // patrón que CAPACIDAD), así que su búsqueda también se resuelve
       // por ids y se suma al OR. Si la tabla aún no existe, idsPorCores
       // devuelve [] y la búsqueda sigue funcionando igual.
-      const idsCores = await idsPorCores(search.trim(), null);
       if (idsCores.length > 0) {
         orList.push({ id: { in: idsCores } });
       }
@@ -239,64 +243,30 @@ export async function GET(req: NextRequest) {
       });
     }
 
-    // ─── COSTOS EDITADOS POR EL ADMIN (guardados) ───
-    // Tabla aparte AUTO-GESTIONADA (ver src/lib/costo-editado.ts): si aún no
-    // existe se crea sola y NUNCA rompe esta ruta (devuelve sin marcas y la
-    // lista de productos carga igual, con saldos y costos intactos).
-    const editadosMap = await leerCostosEditados(products.map((p) => p.id));
-
-    // ─── #HASHTAG por producto (promo del admin) ───
-    // Tabla aparte AUTO-GESTIONADA (ver src/lib/producto-hashtag.ts): si aún
-    // no existe se crea sola y NUNCA rompe esta ruta (devuelve mapa vacío y
-    // los productos salen sin hashtag, igual que antes de esta función).
-    // Cada producto sale con hashtag: {valor, fecha} | null — lo usan la
-    // tabla del Panel ADM y las búsquedas de los paneles del vendedor.
-    const hashtagsMap = await leerHashtags(products.map((p) => p.id));
-
-    // ─── CAPACIDAD por producto (Task 97, columna nueva de la Base) ───
-    // Tabla aparte AUTO-GESTIONADA (ver src/lib/producto-capacidad.ts):
-    // si aún no existe se crea sola y NUNCA rompe esta ruta (devuelve mapa
-    // vacío y los productos salgan sin capacidad, igual que antes). Sale
-    // fusionada como campo "capacidad" de cada producto, igual que el
-    // hashtag — la tabla del Panel ADM la muestra entre MODELO y
-    // REF.FABRICA, en el orden que pidió el dueño.
-    const capacidadesMap = await leerCapacidades(products.map((p) => p.id));
-
-    // ─── CORES por producto (Task 98, columna nueva de la Base) ───
-    // Tabla aparte AUTO-GESTIONADA (ver src/lib/producto-cores.ts):
-    // si aún no existe se crea sola y NUNCA rompe esta ruta (devuelve mapa
-    // vacío y los productos salen sin cores, igual que antes). Sale
-    // fusionada como campo "cores" de cada producto, igual que capacidad
-    // — la tabla del Panel ADM la muestra detrás de REF.FABRICA (Task 105:
-    // "la coluna CORES hay que estar atras de la coluna REF.FABRICA"), en
-    // el orden que pidió el dueño.
-    const coresMap = await leerCores(products.map((p) => p.id));
-
-    // ─── MIN / MAX por producto (pedido del dueño) ───
-    // Dos columnas nuevas a la DERECHA de STOCK. Tabla aparte
-    // AUTO-GESTIONADA (ver src/lib/producto-minmax.ts): si aún no existe se
-    // crea sola y NUNCA rompe esta ruta (devuelve mapa vacío y los productos
-    // salen con MIN/MAX en 0, igual que antes). Salen fusionadas como
-    // "stockMin"/"stockMax" de cada producto, igual que capacidad y cores.
-    const minMaxMap = await leerMinMax(products.map((p) => p.id));
-
-    // ─── STOCK POR SUCURSAL (Task 104, pedido del dueño) ───
-    // Cuadritos del buscador del vendedor: el stock de CADA sucursal de
-    // venta (KATUETE / LA PALOMA / NUEVA ESPERANZA / SALTOS DEL GUAIRA)
-    // según la MISMA tabla aparte del Stock General (StockSucursal, Task 98,
-    // planilla del ERP). El DEPÓSITO general (sucursal CENTRAL, stock en
-    // tránsito) NO se muestra — pedido explícito del dueño. Sale como campo
-    // "stockPorSucursal" de cada producto ([] si no hay stock en sucursales).
-    // Si la tabla aún no existe, sale [] y NADA se rompe (best-effort).
-    const stockSucMap = await stockPorSucursalDeIds(products.map((p) => p.id));
-
-    // ─── STOCK CT (CENTRAL) para LA BASE ───
-    // Misma tabla StockSucursal, SIN filtrar CENTRAL. El buscador sigue
-    // recibiendo solo las 4 sucursales de venta (stockPorSucursal); la Base
-    // recibe además CENTRAL en "stockPorSucursalBase" para la columna CT.
-    const stockSucBaseMap = await stockPorSucursalDeIdsConCentral(
-      products.map((p) => p.id)
-    );
+    // ─── Datos satélite de la página, TODOS EN PARALELO ───
+    // Costos editados, #HASHTAG, CAPACIDAD, CORES, MIN/MAX y stock por
+    // sucursal (con y sin CENTRAL). Antes eran 7 consultas en fila, cada
+    // una esperando a la anterior; ahora salen juntas y la respuesta
+    // espera solo a la más lenta. Todas son best-effort: si una tabla
+    // auto-gestionada aún no existe, su mapa sale vacío y nada se rompe.
+    const idsPagina = products.map((p) => p.id);
+    const [
+      editadosMap,
+      hashtagsMap,
+      capacidadesMap,
+      coresMap,
+      minMaxMap,
+      stockSucMap,
+      stockSucBaseMap,
+    ] = await Promise.all([
+      leerCostosEditados(idsPagina),
+      leerHashtags(idsPagina),
+      leerCapacidades(idsPagina),
+      leerCores(idsPagina),
+      leerMinMax(idsPagina),
+      stockPorSucursalDeIds(idsPagina),
+      stockPorSucursalDeIdsConCentral(idsPagina),
+    ]);
 
     // ─── VENCIDOS FUERA DE LA VISTA DEL VENDEDOR (Task 95, pedido del dueño) ───
     // El valor del # se paga como PREMIO al vendedor y tiene fecha de validez.

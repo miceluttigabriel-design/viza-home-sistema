@@ -605,6 +605,19 @@ export function AdminPanel({ user, isSupremo, onGoOrquestador, modoLectura, onGo
   const [page, setPage] = useState(1);
   const [totalPages, setTotalPages] = useState(1);
   const [search, setSearch] = useState("");
+  // Búsqueda con debounce: lo que se tipea (search) se separa de lo que se
+  // consulta (searchDebounced, 300ms después de la última tecla). Antes
+  // cada tecla disparaba DOS consultas (efecto inmediato + efecto con
+  // demora) y las respuestas viejas pisaban a las nuevas: la barra se
+  // trababa y los resultados "se perdían".
+  const [searchDebounced, setSearchDebounced] = useState("");
+  useEffect(() => {
+    const t = setTimeout(() => {
+      setSearchDebounced(search.trim());
+      setPage(1);
+    }, 300);
+    return () => clearTimeout(t);
+  }, [search]);
   const [loadingProducts, setLoadingProducts] = useState(true);
   const [dirty, setDirty] = useState<Record<string, any>>({}); // id -> form de cambios
   // Etiquetas de colores por producto: { [productId]: "verde" | "azul" | "dorado" | "rojo" }
@@ -801,65 +814,113 @@ export function AdminPanel({ user, isSupremo, onGoOrquestador, modoLectura, onGo
     };
   }, []);
 
-  const fetchProducts = useCallback(async () => {
-    setLoadingProducts(true);
-    try {
-      const params = new URLSearchParams();
-      if (search.trim()) params.set("search", search.trim());
-      if (labelFilters.length > 0) params.set("etiquetaColor", labelFilters.join(","));
-      params.set("page", String(page));
-      params.set("pageSize", String(PAGE_SIZE));
-      // Enviar filtros de columna como JSON
-      const activeFilters = Object.fromEntries(
-        Object.entries(columnFilters).filter(([, v]) => Array.isArray(v) && v.length > 0)
-      );
-      if (Object.keys(activeFilters).length > 0) {
-        params.set("filters", JSON.stringify(activeFilters));
+  // Caché de páginas ya cargadas (60s): volver a una página o repetir una
+  // búsqueda sale AL INSTANTE, sin esperar al servidor. Se limpia entera
+  // cuando algo se guarda/borra (ver handleSave/handleDelete/etiquetas).
+  const cachePaginasRef = useRef(new Map<string, { data: any; at: number }>());
+  const abortFetchRef = useRef<AbortController | null>(null);
+  const seqFetchRef = useRef(0);
+
+  const fetchProducts = useCallback(
+    async (force = false) => {
+      const armarParams = (pagina: number) => {
+        const params = new URLSearchParams();
+        if (searchDebounced) params.set("search", searchDebounced);
+        if (labelFilters.length > 0) params.set("etiquetaColor", labelFilters.join(","));
+        params.set("page", String(pagina));
+        params.set("pageSize", String(PAGE_SIZE));
+        const activeFilters = Object.fromEntries(
+          Object.entries(columnFilters).filter(([, v]) => Array.isArray(v) && v.length > 0)
+        );
+        if (Object.keys(activeFilters).length > 0) {
+          params.set("filters", JSON.stringify(activeFilters));
+        }
+        if (codSort) {
+          params.set("sort", "sku");
+          params.set("dir", codSort);
+        } else if (nameSort) {
+          params.set("sort", "name");
+          params.set("dir", nameSort);
+        } else if (stockSort) {
+          params.set("sort", "stock");
+          params.set("dir", stockSort);
+        }
+        return params;
+      };
+
+      const aplicarDatos = (data: any) => {
+        setProducts(data.products || []);
+        setTotal(data.total || 0);
+        setTotalPages(data.totalPages || 1);
+        setDirty({});
+        const labelsFromDb: Record<string, string> = {};
+        for (const prod of data.products || []) {
+          if (prod.etiquetaColor) labelsFromDb[prod.id] = prod.etiquetaColor;
+        }
+        setProductLabels(labelsFromDb);
+      };
+
+      const params = armarParams(page);
+      const clave = params.toString();
+
+      // Página en caché fresca → instantáneo, sin loading ni red.
+      if (!force) {
+        const enCache = cachePaginasRef.current.get(clave);
+        if (enCache && Date.now() - enCache.at < 60_000) {
+          seqFetchRef.current += 1;
+          abortFetchRef.current?.abort();
+          aplicarDatos(enCache.data);
+          setLoadingProducts(false);
+          return;
+        }
       }
-      // Ordenamiento: solo UNO activo a la vez (COD numérico / DESCRIPCION
-      // alfabético / STOCK). El click de cada flechita limpia las otras dos.
-      if (codSort) {
-        params.set("sort", "sku");
-        params.set("dir", codSort);
-      } else if (nameSort) {
-        params.set("sort", "name");
-        params.set("dir", nameSort);
-      } else if (stockSort) {
-        params.set("sort", "stock");
-        params.set("dir", stockSort);
+
+      // Cancelar la consulta anterior: solo vale la ÚLTIMA. Una respuesta
+      // vieja jamás pisa a la nueva ni apaga el loading de la nueva.
+      abortFetchRef.current?.abort();
+      const controller = new AbortController();
+      abortFetchRef.current = controller;
+      const seq = ++seqFetchRef.current;
+      setLoadingProducts(true);
+      try {
+        const res = await fetch(`/api/products?${clave}`, {
+          signal: controller.signal,
+        });
+        const data = await res.json();
+        if (seq !== seqFetchRef.current) return; // respuesta vieja: se ignora
+        cachePaginasRef.current.set(clave, { data, at: Date.now() });
+        aplicarDatos(data);
+
+        // Pre-cargar la página siguiente en silencio: al apretar SIGUIENTE
+        // ya está en caché y aparece al instante.
+        const totalPgs = data.totalPages || 1;
+        if (page < totalPgs) {
+          const paramsSig = armarParams(page + 1);
+          const claveSig = paramsSig.toString();
+          if (!cachePaginasRef.current.has(claveSig)) {
+            fetch(`/api/products?${claveSig}`)
+              .then((r) => (r.ok ? r.json() : null))
+              .then((d) => {
+                if (d) cachePaginasRef.current.set(claveSig, { data: d, at: Date.now() });
+              })
+              .catch(() => {
+                // pre-carga best-effort: si falla, se carga al pedirla
+              });
+          }
+        }
+      } catch (error) {
+        if ((error as Error)?.name === "AbortError") return;
+        if (seq === seqFetchRef.current) toast.error("Error al cargar productos");
+      } finally {
+        if (seq === seqFetchRef.current) setLoadingProducts(false);
       }
-      const res = await fetch(`/api/products?${params.toString()}`);
-      const data = await res.json();
-      setProducts(data.products || []);
-      setTotal(data.total || 0);
-      setTotalPages(data.totalPages || 1);
-      setDirty({});
-      // Cargar etiquetas persistidas desde la BD
-      // Cada producto trae su propio etiquetaColor desde la API GET /api/products
-      const labelsFromDb: Record<string, string> = {};
-      for (const p of data.products || []) {
-        if (p.etiquetaColor) labelsFromDb[p.id] = p.etiquetaColor;
-      }
-      setProductLabels(labelsFromDb);
-    } catch {
-      toast.error("Error al cargar productos");
-    } finally {
-      setLoadingProducts(false);
-    }
-  }, [search, page, columnFilters, labelFilters, stockSort, codSort, nameSort]);
+    },
+    [searchDebounced, page, columnFilters, labelFilters, stockSort, codSort, nameSort]
+  );
 
   useEffect(() => {
     fetchProducts();
   }, [fetchProducts]);
-
-  useEffect(() => {
-    const t = setTimeout(() => fetchProducts(), search ? 400 : 0);
-    return () => clearTimeout(t);
-  }, [fetchProducts, search]);
-
-  useEffect(() => {
-    setPage(1);
-  }, [search]);
 
   // ─── EXPORTAR LISTA DE PRECIOS (Task 167, pedido del dueño) ───
   // Arma EXACTAMENTE los mismos parámetros que usa la tabla (fetchProducts):
@@ -1161,6 +1222,7 @@ export function AdminPanel({ user, isSupremo, onGoOrquestador, modoLectura, onGo
       });
       if (!res.ok) throw new Error("Error");
       const data = await res.json();
+      cachePaginasRef.current.clear();
       // REGLA DEL DUEÑO: QUEMA STOCK / DESCONTINUADO con saldo cero se
       // elimina de la Base — la fila sale de la pantalla al instante.
       if (data.eliminado) {
@@ -1219,7 +1281,8 @@ export function AdminPanel({ user, isSupremo, onGoOrquestador, modoLectura, onGo
         columnas: [],
         accion: "eliminado",
       });
-      fetchProducts();
+      cachePaginasRef.current.clear();
+      fetchProducts(true);
     } catch {
       toast.error("No se pudo eliminar");
     }
@@ -1460,7 +1523,8 @@ export function AdminPanel({ user, isSupremo, onGoOrquestador, modoLectura, onGo
                   puedeEditar={puedeEditarTasaCambio(user.role, user.email) && !esLectura}
                   onAplicadas={(nuevas) => {
                     setTasasCambio(nuevas);
-                    fetchProducts();
+                    cachePaginasRef.current.clear();
+                    fetchProducts(true);
                   }}
                 />
 
@@ -2045,8 +2109,13 @@ tr.fila-etiquetada-${e.id}:hover td {
                     })}
                   </tr>
                 </thead>
-                <tbody>
-                  {loadingProducts ? (
+                <tbody
+                  style={{
+                    opacity: loadingProducts && products.length > 0 ? 0.55 : 1,
+                    transition: "opacity 0.15s ease",
+                  }}
+                >
+                  {loadingProducts && products.length === 0 ? (
                     <tr>
                       <td colSpan={columnasVisibles.length + (esLectura ? 1 : 2)} className="text-center py-12 text-stone-400">
                         Cargando productos...
@@ -2155,7 +2224,7 @@ tr.fila-etiquetada-${e.id}:hover td {
           {/* Paginación (pedido del dueño): botones DORADOS de la casa, la
               página actual en AZUL, salto de 10 páginas para cada lado y
               botones para ir directo a la PRIMERA y a la ÚLTIMA. */}
-          {totalPages > 1 && !loadingProducts && (
+          {totalPages > 1 && (
             <div className="shrink-0 flex items-center justify-center gap-2 flex-wrap">
               <button
                 onClick={() => setPage(1)}
