@@ -26,6 +26,7 @@ import { CambiarContrasena } from "@/components/viza/cambiar-contrasena";
 const SUCURSALES_CUADROS = ["NUEVA ESPERANZA", "KATUETE", "LA PALOMA", "SALTOS DEL GUAIRA"] as const;
 
 const AZUL = "#155789";
+const AZUL_OSC = "#0b2a4a";
 const DORADO = "#D9B86B";
 const C_COTIZ = "#34d399";
 const C_CRM = "#f59e0b";
@@ -369,6 +370,8 @@ const R = {
   // STOCK GENERAL, arriba de la columna de MÓDULOS DEL SISTEMA.
   panelMod: { x: 16, y: 8, w: 300, h: 282 },
   base: { x: 32, y: 44, w: 268, h: 70 },
+  // Gestión Operativa: al lado DERECHO de BASE / NUCLEO (pedido del dueño).
+  gestionOp: { x: 332, y: 44, w: 268, h: 70 },
   cotiz: { x: 32, y: 124, w: 268, h: 70 },
   crm: { x: 32, y: 204, w: 268, h: 70 },
   // Mismo ancho y estilo que el panel de módulos, justo debajo.
