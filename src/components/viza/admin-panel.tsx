@@ -13,6 +13,10 @@ import {
   Trash2,
   ChevronLeft,
   ChevronRight,
+  ChevronsLeft,
+  ChevronsRight,
+  SkipBack,
+  SkipForward,
   Save,
   Filter,
   ChevronDown,
@@ -1578,17 +1582,9 @@ export function AdminPanel({ user, isSupremo, onGoOrquestador, modoLectura, onGo
 
               </div>
               <div className="text-xs text-stone-500 flex items-center gap-2 flex-wrap">
-                <span className="inline-flex items-center gap-1">
-                  <span className="h-2 w-2 rounded bg-emerald-200 ring-1 ring-emerald-400"></span>
-                  Calculado automático
-                </span>
-                <span className="inline-flex items-center gap-1">
-                  <span className="h-2 w-2 rounded bg-white ring-1 ring-stone-300"></span>
-                  Editable
-                </span>
-                {/* Separador */}
-                <span className="text-stone-300 mx-1">|</span>
-                {/* Filtros por etiqueta - clickeables */}
+                {/* Filtros por etiqueta - clickeables (la leyenda de bolitas
+                    Calculado automático / Editable se eliminó a pedido del
+                    dueño: era solo visual) */}
                 <button
                   type="button"
                   className={`leyenda-item ${labelFilters.length === 0 ? "filtro-activo" : ""}`}
@@ -2120,13 +2116,36 @@ tr.fila-etiquetada-${e.id}:hover td {
             </div>
           </div>
 
-          {/* Paginación */}
+          {/* Paginación (pedido del dueño): botones DORADOS de la casa, la
+              página actual en AZUL, salto de 10 páginas para cada lado y
+              botones para ir directo a la PRIMERA y a la ÚLTIMA. */}
           {totalPages > 1 && !loadingProducts && (
             <div className="shrink-0 flex items-center justify-center gap-2 flex-wrap">
               <button
+                onClick={() => setPage(1)}
+                disabled={page === 1}
+                title="Ir a la primera página"
+                className="h-10 px-3 rounded-xl disabled:opacity-40 disabled:cursor-not-allowed flex items-center gap-1 font-bold text-sm hover:brightness-110 transition-all shadow-sm"
+                style={{ background: "linear-gradient(135deg, #b89853 0%, #D9B86B 100%)", color: "#0d3d5e" }}
+              >
+                <SkipBack className="h-4 w-4" />
+                PRIMERA
+              </button>
+              <button
+                onClick={() => setPage(Math.max(1, page - 10))}
+                disabled={page === 1}
+                title="Retroceder 10 páginas"
+                className="h-10 px-3 rounded-xl disabled:opacity-40 disabled:cursor-not-allowed flex items-center gap-1 font-bold text-sm hover:brightness-110 transition-all shadow-sm"
+                style={{ background: "linear-gradient(135deg, #b89853 0%, #D9B86B 100%)", color: "#0d3d5e" }}
+              >
+                <ChevronsLeft className="h-4 w-4" />
+                −10
+              </button>
+              <button
                 onClick={() => setPage(Math.max(1, page - 1))}
                 disabled={page === 1}
-                className="h-10 px-4 rounded-xl bg-white border border-stone-200 hover:bg-stone-50 disabled:opacity-40 disabled:cursor-not-allowed flex items-center gap-1 font-medium text-sm"
+                className="h-10 px-4 rounded-xl disabled:opacity-40 disabled:cursor-not-allowed flex items-center gap-1 font-bold text-sm hover:brightness-110 transition-all shadow-sm"
+                style={{ background: "linear-gradient(135deg, #b89853 0%, #D9B86B 100%)", color: "#0d3d5e" }}
               >
                 <ChevronLeft className="h-4 w-4" />
                 ANTERIOR
@@ -2138,15 +2157,18 @@ tr.fila-etiquetada-${e.id}:hover td {
                   else if (page <= 5) p = i + 1;
                   else if (page >= totalPages - 4) p = totalPages - 8 + i;
                   else p = page - 4 + i;
+                  const esActual = p === page;
                   return (
                     <button
                       key={p}
                       onClick={() => setPage(p)}
-                      className={`h-10 min-w-10 px-2 rounded-xl font-semibold text-sm transition-colors ${
-                        p === page
-                          ? "bg-stone-900 text-white"
-                          : "bg-white border border-stone-200 hover:bg-stone-50 text-stone-700"
-                      }`}
+                      title={esActual ? `Página actual (${p} de ${totalPages})` : `Ir a la página ${p}`}
+                      className="h-10 min-w-10 px-2 rounded-xl font-bold text-sm transition-all shadow-sm hover:brightness-110"
+                      style={
+                        esActual
+                          ? { background: "linear-gradient(135deg, #155789 0%, #1e6ba8 100%)", color: "#ffffff" }
+                          : { background: "linear-gradient(135deg, #b89853 0%, #D9B86B 100%)", color: "#0d3d5e" }
+                      }
                     >
                       {p}
                     </button>
@@ -2156,10 +2178,31 @@ tr.fila-etiquetada-${e.id}:hover td {
               <button
                 onClick={() => setPage(Math.min(totalPages, page + 1))}
                 disabled={page === totalPages}
-                className="h-10 px-4 rounded-xl bg-white border border-stone-200 hover:bg-stone-50 disabled:opacity-40 disabled:cursor-not-allowed flex items-center gap-1 font-medium text-sm"
+                className="h-10 px-4 rounded-xl disabled:opacity-40 disabled:cursor-not-allowed flex items-center gap-1 font-bold text-sm hover:brightness-110 transition-all shadow-sm"
+                style={{ background: "linear-gradient(135deg, #b89853 0%, #D9B86B 100%)", color: "#0d3d5e" }}
               >
                 SIGUIENTE
                 <ChevronRight className="h-4 w-4" />
+              </button>
+              <button
+                onClick={() => setPage(Math.min(totalPages, page + 10))}
+                disabled={page === totalPages}
+                title="Avanzar 10 páginas"
+                className="h-10 px-3 rounded-xl disabled:opacity-40 disabled:cursor-not-allowed flex items-center gap-1 font-bold text-sm hover:brightness-110 transition-all shadow-sm"
+                style={{ background: "linear-gradient(135deg, #b89853 0%, #D9B86B 100%)", color: "#0d3d5e" }}
+              >
+                +10
+                <ChevronsRight className="h-4 w-4" />
+              </button>
+              <button
+                onClick={() => setPage(totalPages)}
+                disabled={page === totalPages}
+                title={`Ir directo a la última página (${totalPages})`}
+                className="h-10 px-3 rounded-xl disabled:opacity-40 disabled:cursor-not-allowed flex items-center gap-1 font-bold text-sm hover:brightness-110 transition-all shadow-sm"
+                style={{ background: "linear-gradient(135deg, #b89853 0%, #D9B86B 100%)", color: "#0d3d5e" }}
+              >
+                ÚLTIMA
+                <SkipForward className="h-4 w-4" />
               </button>
             </div>
           )}
