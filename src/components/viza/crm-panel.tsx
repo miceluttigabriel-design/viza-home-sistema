@@ -38,6 +38,7 @@ import {
   Trophy,
 } from "lucide-react";
 import { toast } from "sonner";
+import { FONDO_DARK, SelectorTema, useTemaOscuro } from "./selector-tema";
 
 const AZUL = "#0d3d5e";
 const DORADO = "#D9B86B";
@@ -309,8 +310,16 @@ export function CrmPanel({
       ? "TODO EL HISTÓRICO"
       : `${fmtFechaInput(desde)} al ${fmtFechaInput(hasta)}`;
 
+  // Tema ORIGINAL / DARK (pedido del dueño): el mismo botón de LA BASE,
+  // con la misma preferencia guardada. Dark = solo el fondo; las
+  // tarjetas y la tabla del ranking quedan con los colores originales.
+  const { temaOscuro, cambiarTema } = useTemaOscuro();
+
   return (
-    <div className="min-h-screen bg-stone-100">
+    <div
+      className="min-h-screen transition-colors"
+      style={{ background: temaOscuro ? FONDO_DARK : "#f5f5f4" }}
+    >
       {/* ─── Header ─── */}
       <header className="sticky top-0 z-30 backdrop-blur shadow-md" style={{ backgroundColor: AZUL }}>
         <div
@@ -349,6 +358,7 @@ export function CrmPanel({
           </div>
 
           <div className="flex items-center gap-2">
+            <SelectorTema temaOscuro={temaOscuro} onCambiar={cambiarTema} />
             <span className="px-3 py-1 rounded-full bg-white/15 text-white text-xs font-bold whitespace-nowrap">
               TOTAL EMITIDOS: {totalHeader}
               {plan !== "TODOS" ? ` · ${labelPlan(plan)}` : ""}

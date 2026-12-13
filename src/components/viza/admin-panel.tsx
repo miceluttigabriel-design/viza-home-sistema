@@ -27,8 +27,6 @@ import {
   Tag,
   Pencil,
   Coins,
-  Sun,
-  Moon,
 } from "lucide-react";
 import { toast } from "sonner";
 import { formatPYG } from "@/lib/format";
@@ -51,6 +49,7 @@ import { DeterminarCompras } from "./determinar-compras";
 // Task 107 (pedido del dueño): el mini cuadrito de última actualización de stock
 // (el mismo del panel de ventas, Task 105) también DENTRO DE LA BASE.
 import { PanelBaseInfo } from "./stock-import-info-card";
+import { SelectorTema, useTemaOscuro } from "./selector-tema";
 // COPIAS DE SEGURIDAD, STOCK AUTOMATICO, CREAR ETIQUETA y ELIMINAR TODO
 // se mudaron a GESTION OPERATIVA (pedido del dueño: solo el Supremo entra
 // ahí y la Base gana espacio). Ver copias-seguridad-control.tsx,
@@ -692,24 +691,7 @@ export function AdminPanel({ user, isSupremo, onGoOrquestador, modoLectura, onGo
   // SOLO el fondo (página y header); la tabla y sus celdas quedan con los
   // colores originales de siempre. Los textos de las etiquetas se aclaran
   // en dark para leerse sobre el fondo oscuro. Preferencia en localStorage.
-  const [temaOscuro, setTemaOscuro] = useState(false);
-  useEffect(() => {
-    try {
-      if (window.localStorage.getItem("viza-base-tema") === "dark") {
-        setTemaOscuro(true);
-      }
-    } catch {
-      // Sin localStorage: arranca en el modo original.
-    }
-  }, []);
-  const cambiarTema = (oscuro: boolean) => {
-    setTemaOscuro(oscuro);
-    try {
-      window.localStorage.setItem("viza-base-tema", oscuro ? "dark" : "original");
-    } catch {
-      // Preferencia no persistida: el cambio sigue en esta sesión.
-    }
-  };
+  const { temaOscuro, cambiarTema } = useTemaOscuro();
   // Color del texto de las etiquetas sin activar, según el fondo.
   const colorEtiqueta = temaOscuro ? "#e7e5e4" : "#525252";
   const columnasVisibles = COLUMNS.filter(
@@ -1644,43 +1626,9 @@ export function AdminPanel({ user, isSupremo, onGoOrquestador, modoLectura, onGo
               <div className="text-xs text-stone-500 flex items-center gap-2 flex-wrap">
                 {/* Selector de tema ORIGINAL / DARK (pedido del dueño),
                     compacto, entre los botones de arriba y la opción TODOS.
-                    El dark es SOLO el fondo; la tabla queda original. */}
-                <span
-                  className="inline-flex items-center h-7 p-0.5 rounded-full shrink-0"
-                  style={{
-                    background: "linear-gradient(135deg, #0d3d5e 0%, #155789 100%)",
-                    border: "1px solid #b89853",
-                    boxShadow: "0 2px 8px rgba(13,61,94,0.30)",
-                  }}
-                  title="Tema de la Base: ORIGINAL o DARK (solo cambia el fondo)"
-                >
-                  <button
-                    type="button"
-                    onClick={() => cambiarTema(false)}
-                    className="inline-flex items-center gap-1 h-6 px-2 rounded-full text-[10px] font-black tracking-wide transition-all"
-                    style={
-                      !temaOscuro
-                        ? { background: "linear-gradient(135deg, #b89853 0%, #D9B86B 100%)", color: "#0d3d5e" }
-                        : { background: "transparent", color: "rgba(255,255,255,0.65)" }
-                    }
-                  >
-                    <Sun className="h-3 w-3" />
-                    ORIGINAL
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => cambiarTema(true)}
-                    className="inline-flex items-center gap-1 h-6 px-2 rounded-full text-[10px] font-black tracking-wide transition-all"
-                    style={
-                      temaOscuro
-                        ? { background: "linear-gradient(135deg, #b89853 0%, #D9B86B 100%)", color: "#0d3d5e" }
-                        : { background: "transparent", color: "rgba(255,255,255,0.65)" }
-                    }
-                  >
-                    <Moon className="h-3 w-3" />
-                    DARK
-                  </button>
-                </span>
+                    El dark es SOLO el fondo; la tabla queda original. Es el
+                    mismo componente del CRM, con la misma preferencia. */}
+                <SelectorTema temaOscuro={temaOscuro} onCambiar={cambiarTema} />
                 {/* Filtros por etiqueta - clickeables (la leyenda de bolitas
                     Calculado automático / Editable se eliminó a pedido del
                     dueño: era solo visual) */}

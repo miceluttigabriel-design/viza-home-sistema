@@ -13,7 +13,11 @@ const check = (nombre, ok) => {
 };
 
 check("selector ORIGINAL / DARK", base.includes("ORIGINAL") && base.includes("DARK") && base.includes("cambiarTema"));
-check("preferencia guardada", base.includes("viza-base-tema"));
+const selector = readFileSync(
+  new URL("../src/components/viza/selector-tema.tsx", import.meta.url),
+  "utf8"
+);
+check("preferencia guardada", selector.includes("viza-base-tema"));
 check("dark solo de fondo", base.includes("#0b1220") && base.includes("temaOscuro"));
 check("textos de etiquetas claros en dark", base.includes('colorEtiqueta = temaOscuro ? "#e7e5e4"'));
 check("hashtag legible en dark", base.includes('temaOscuro ? "#D9B86B" : "#0d3d5e"'));
