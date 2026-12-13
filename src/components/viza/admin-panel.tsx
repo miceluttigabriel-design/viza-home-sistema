@@ -27,6 +27,8 @@ import {
   Tag,
   Pencil,
   Coins,
+  Sun,
+  Moon,
 } from "lucide-react";
 import { toast } from "sonner";
 import { formatPYG } from "@/lib/format";
@@ -673,6 +675,30 @@ export function AdminPanel({ user, isSupremo, onGoOrquestador, modoLectura, onGo
       return siguiente;
     });
   };
+  // Tema DARK / ORIGINAL de LA BASE (pedido del dueño): el dark cambia
+  // SOLO el fondo (página y header); la tabla y sus celdas quedan con los
+  // colores originales de siempre. Los textos de las etiquetas se aclaran
+  // en dark para leerse sobre el fondo oscuro. Preferencia en localStorage.
+  const [temaOscuro, setTemaOscuro] = useState(false);
+  useEffect(() => {
+    try {
+      if (window.localStorage.getItem("viza-base-tema") === "dark") {
+        setTemaOscuro(true);
+      }
+    } catch {
+      // Sin localStorage: arranca en el modo original.
+    }
+  }, []);
+  const cambiarTema = (oscuro: boolean) => {
+    setTemaOscuro(oscuro);
+    try {
+      window.localStorage.setItem("viza-base-tema", oscuro ? "dark" : "original");
+    } catch {
+      // Preferencia no persistida: el cambio sigue en esta sesión.
+    }
+  };
+  // Color del texto de las etiquetas sin activar, según el fondo.
+  const colorEtiqueta = temaOscuro ? "#e7e5e4" : "#525252";
   const columnasVisibles = COLUMNS.filter(
     (c) =>
       (sucursalesVisibles || !c.key.startsWith("stockSuc_")) &&
@@ -1308,8 +1334,21 @@ export function AdminPanel({ user, isSupremo, onGoOrquestador, modoLectura, onGo
   );
 
   return (
-    <div className="h-screen flex flex-col bg-stone-100 overflow-hidden">
-      <header className="sticky top-0 z-30 border-b bg-white" style={{ borderColor: "#e7e5e4" }}>
+    <div
+      className="h-screen flex flex-col overflow-hidden transition-colors"
+      style={{
+        background: temaOscuro
+          ? "linear-gradient(180deg, #0b1220 0%, #0d1526 45%, #101a30 100%)"
+          : "#f5f5f4",
+      }}
+    >
+      <header
+        className="sticky top-0 z-30 border-b transition-colors"
+        style={{
+          backgroundColor: temaOscuro ? "#0d1526" : "#ffffff",
+          borderColor: temaOscuro ? "rgba(184,152,83,0.45)" : "#e7e5e4",
+        }}
+      >
         <div className="flex items-center gap-3 py-3 pr-4 sm:pr-6 lg:pr-8">
           {/* Cajita HORIZONTAL de botones, pegada al borde izquierdo, al lado del buscador */}
           <div
@@ -1539,6 +1578,45 @@ export function AdminPanel({ user, isSupremo, onGoOrquestador, modoLectura, onGo
 
               </div>
               <div className="text-xs text-stone-500 flex items-center gap-2 flex-wrap">
+                {/* Selector de tema ORIGINAL / DARK (pedido del dueño),
+                    compacto, entre los botones de arriba y la opción TODOS.
+                    El dark es SOLO el fondo; la tabla queda original. */}
+                <span
+                  className="inline-flex items-center h-7 p-0.5 rounded-full shrink-0"
+                  style={{
+                    background: "linear-gradient(135deg, #0d3d5e 0%, #155789 100%)",
+                    border: "1px solid #b89853",
+                    boxShadow: "0 2px 8px rgba(13,61,94,0.30)",
+                  }}
+                  title="Tema de la Base: ORIGINAL o DARK (solo cambia el fondo)"
+                >
+                  <button
+                    type="button"
+                    onClick={() => cambiarTema(false)}
+                    className="inline-flex items-center gap-1 h-6 px-2 rounded-full text-[10px] font-black tracking-wide transition-all"
+                    style={
+                      !temaOscuro
+                        ? { background: "linear-gradient(135deg, #b89853 0%, #D9B86B 100%)", color: "#0d3d5e" }
+                        : { background: "transparent", color: "rgba(255,255,255,0.65)" }
+                    }
+                  >
+                    <Sun className="h-3 w-3" />
+                    ORIGINAL
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => cambiarTema(true)}
+                    className="inline-flex items-center gap-1 h-6 px-2 rounded-full text-[10px] font-black tracking-wide transition-all"
+                    style={
+                      temaOscuro
+                        ? { background: "linear-gradient(135deg, #b89853 0%, #D9B86B 100%)", color: "#0d3d5e" }
+                        : { background: "transparent", color: "rgba(255,255,255,0.65)" }
+                    }
+                  >
+                    <Moon className="h-3 w-3" />
+                    DARK
+                  </button>
+                </span>
                 {/* Filtros por etiqueta - clickeables (la leyenda de bolitas
                     Calculado automático / Editable se eliminó a pedido del
                     dueño: era solo visual) */}
@@ -1560,7 +1638,7 @@ export function AdminPanel({ user, isSupremo, onGoOrquestador, modoLectura, onGo
                     borderRadius: "5px",
                     border: "2px solid transparent",
                     background: "transparent",
-                    color: "#525252",
+                    color: colorEtiqueta,
                     fontWeight: labelFilters.length === 0 ? 700 : 400,
                     transition: "all 0.2s ease",
                   }}
@@ -1583,7 +1661,7 @@ export function AdminPanel({ user, isSupremo, onGoOrquestador, modoLectura, onGo
                     borderRadius: "5px",
                     border: tieneFiltroEtiqueta("editados") ? "2px solid #856404" : "2px solid transparent",
                     background: tieneFiltroEtiqueta("editados") ? "#FFF3CD" : "transparent",
-                    color: tieneFiltroEtiqueta("editados") ? "#856404" : "#525252",
+                    color: tieneFiltroEtiqueta("editados") ? "#856404" : colorEtiqueta,
                     fontWeight: tieneFiltroEtiqueta("editados") ? 700 : 400,
                     transition: "all 0.3s ease",
                     fontSize: "13px",
@@ -1607,7 +1685,7 @@ export function AdminPanel({ user, isSupremo, onGoOrquestador, modoLectura, onGo
                     borderRadius: "5px",
                     border: tieneFiltroEtiqueta("verde") ? "2px solid #28A745" : "2px solid transparent",
                     background: tieneFiltroEtiqueta("verde") ? "rgba(40, 167, 69, 0.15)" : "transparent",
-                    color: tieneFiltroEtiqueta("verde") ? "#1B5E20" : "#525252",
+                    color: tieneFiltroEtiqueta("verde") ? (temaOscuro ? "#4ade80" : "#1B5E20") : colorEtiqueta,
                     fontWeight: tieneFiltroEtiqueta("verde") ? 700 : 400,
                     transition: "all 0.2s ease",
                   }}
@@ -1630,7 +1708,7 @@ export function AdminPanel({ user, isSupremo, onGoOrquestador, modoLectura, onGo
                     borderRadius: "5px",
                     border: tieneFiltroEtiqueta("azul") ? "2px solid #007BFF" : "2px solid transparent",
                     background: tieneFiltroEtiqueta("azul") ? "rgba(0, 123, 255, 0.15)" : "transparent",
-                    color: tieneFiltroEtiqueta("azul") ? "#0D47A1" : "#525252",
+                    color: tieneFiltroEtiqueta("azul") ? (temaOscuro ? "#60a5fa" : "#0D47A1") : colorEtiqueta,
                     fontWeight: tieneFiltroEtiqueta("azul") ? 700 : 400,
                     transition: "all 0.2s ease",
                   }}
@@ -1653,7 +1731,7 @@ export function AdminPanel({ user, isSupremo, onGoOrquestador, modoLectura, onGo
                     borderRadius: "5px",
                     border: tieneFiltroEtiqueta("dorado") ? "2px solid #FFC107" : "2px solid transparent",
                     background: tieneFiltroEtiqueta("dorado") ? "rgba(255, 193, 7, 0.15)" : "transparent",
-                    color: tieneFiltroEtiqueta("dorado") ? "#5D4037" : "#525252",
+                    color: tieneFiltroEtiqueta("dorado") ? (temaOscuro ? "#fbbf24" : "#5D4037") : colorEtiqueta,
                     fontWeight: tieneFiltroEtiqueta("dorado") ? 700 : 400,
                     transition: "all 0.2s ease",
                   }}
@@ -1676,7 +1754,7 @@ export function AdminPanel({ user, isSupremo, onGoOrquestador, modoLectura, onGo
                     borderRadius: "5px",
                     border: tieneFiltroEtiqueta("rojo") ? "2px solid #DC3545" : "2px solid transparent",
                     background: tieneFiltroEtiqueta("rojo") ? "rgba(220, 53, 69, 0.15)" : "transparent",
-                    color: tieneFiltroEtiqueta("rojo") ? "#B71C1C" : "#525252",
+                    color: tieneFiltroEtiqueta("rojo") ? (temaOscuro ? "#f87171" : "#B71C1C") : colorEtiqueta,
                     fontWeight: tieneFiltroEtiqueta("rojo") ? 700 : 400,
                     transition: "all 0.2s ease",
                   }}
@@ -1703,7 +1781,7 @@ export function AdminPanel({ user, isSupremo, onGoOrquestador, modoLectura, onGo
                       borderRadius: "5px",
                       border: tieneFiltroEtiqueta(e.id) ? `2px solid ${e.color}` : "2px solid transparent",
                       background: tieneFiltroEtiqueta(e.id) ? `${e.color}26` : "transparent",
-                      color: tieneFiltroEtiqueta(e.id) ? "#1c1917" : "#525252",
+                      color: tieneFiltroEtiqueta(e.id) ? (temaOscuro ? "#ffffff" : "#1c1917") : colorEtiqueta,
                       fontWeight: tieneFiltroEtiqueta(e.id) ? 700 : 400,
                       transition: "all 0.2s ease",
                     }}
@@ -1735,7 +1813,7 @@ export function AdminPanel({ user, isSupremo, onGoOrquestador, modoLectura, onGo
                     borderRadius: "5px",
                     border: tieneFiltroEtiqueta("hashtag") ? "2px solid #0d3d5e" : "2px solid transparent",
                     background: tieneFiltroEtiqueta("hashtag") ? "rgba(21, 87, 137, 0.15)" : "transparent",
-                    color: tieneFiltroEtiqueta("hashtag") ? "#0d3d5e" : "#525252",
+                    color: tieneFiltroEtiqueta("hashtag") ? (temaOscuro ? "#D9B86B" : "#0d3d5e") : colorEtiqueta,
                     fontWeight: tieneFiltroEtiqueta("hashtag") ? 700 : 400,
                     transition: "all 0.2s ease",
                   }}
@@ -1746,14 +1824,15 @@ export function AdminPanel({ user, isSupremo, onGoOrquestador, modoLectura, onGo
                 {/* Task 167b: ahora se pueden marcar VARIOS filtros. El aviso
                     deja claro que se combinan (la tabla y el export muestran
                     la unión de todos los elegidos). */}
-                <span
-                  className="text-[10px] text-stone-500 ml-0.5"
-                  title="Hacé click en más de un filtro para ver y exportar la unión de todos"
-                >
-                  {labelFilters.length > 1
-                    ? `${labelFilters.length} filtros combinados`
-                    : "+ podés combinar varios"}
-                </span>
+                {labelFilters.length > 1 && (
+                  <span
+                    className="text-[10px] ml-0.5 font-semibold"
+                    style={{ color: temaOscuro ? "#D9B86B" : "#78716c" }}
+                    title="La tabla y el export muestran la unión de los filtros elegidos"
+                  >
+                    {labelFilters.length} filtros combinados
+                  </span>
+                )}
               </div>
             </div>
           </div>
