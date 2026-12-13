@@ -266,6 +266,12 @@ const COLS_STOCK_SUCURSALES = [
   { key: "stockSuc_STD", label: "SDG", sucursal: "SALTOS DEL GUAIRA" },
 ] as const;
 
+// Las 4 columnas de costo en moneda extranjera (pedido del dueño): se
+// ocultan/expanden JUNTAS con un botoncito "− / +" del encabezado, igual
+// que las columnas de stock por sucursal. Solo se ocultan en pantalla:
+// datos, cálculos, filtros, import y export quedan intactos.
+const COLS_COSTO_MONEDA = ["costBR", "rsToGs", "costUS", "usToGs"] as const;
+
 const COLUMNS: ColDef[] = [
   // Orden de columnas a pedido del usuario (Task 97, despues del COD fijo):
   //   COD > PROVEDOR > GRUPO > SUBGRUPO > MARCA > TIPO PRODUCTO > MODELO >
@@ -636,9 +642,39 @@ export function AdminPanel({ user, isSupremo, onGoOrquestador, modoLectura, onGo
       return siguiente;
     });
   };
-  const columnasVisibles = sucursalesVisibles
-    ? COLUMNS
-    : COLUMNS.filter((c) => !c.key.startsWith("stockSuc_"));
+  // Las 4 columnas de costo en moneda (COSTO R$ / R$ A GS / COSTO US$ /
+  // US$ A GS) se ocultan/expanden JUNTAS con su propio botoncito del
+  // encabezado, igual que las de sucursal. Preferencia en localStorage;
+  // sin nada guardado arrancan abiertas.
+  const [costosMonedaVisibles, setCostosMonedaVisibles] = useState(true);
+  useEffect(() => {
+    try {
+      const guardado = window.localStorage.getItem("viza-base-costos-moneda");
+      if (guardado === "0") setCostosMonedaVisibles(false);
+    } catch {
+      // Sin localStorage (modo privado): arrancan abiertas, igual que siempre.
+    }
+  }, []);
+  const toggleCostosMoneda = () => {
+    setCostosMonedaVisibles((visible) => {
+      const siguiente = !visible;
+      try {
+        window.localStorage.setItem(
+          "viza-base-costos-moneda",
+          siguiente ? "1" : "0"
+        );
+      } catch {
+        // Preferencia no persistida: el cambio sigue activo en esta sesión.
+      }
+      return siguiente;
+    });
+  };
+  const columnasVisibles = COLUMNS.filter(
+    (c) =>
+      (sucursalesVisibles || !c.key.startsWith("stockSuc_")) &&
+      (costosMonedaVisibles ||
+        !(COLS_COSTO_MONEDA as readonly string[]).includes(c.key))
+  );
   // Ordenamiento de la columna COD (número: mayor a menor / menor a mayor)
   const [codSort, setCodSort] = useState<"asc" | "desc" | null>(null);
   // Ordenamiento de la columna DESCRIPCION (alfabético: Z-A = desc / A-Z = asc)
@@ -1217,20 +1253,39 @@ export function AdminPanel({ user, isSupremo, onGoOrquestador, modoLectura, onGo
     return form;
   };
 
-  // Fila extra del encabezado: UN solo botón "− / +" sobre el bloque de las
-  // 4 columnas de sucursal. Abiertas abarca las 4; cerradas queda sobre el
-  // hueco que dejaron (entonces muestra "+"). El cálculo de colSpans incluye
-  // ACCIONES y COD, que son celdas fijas fuera de COLUMNS.
-  const indiceBoton =
+  // Fila extra del encabezado: DOS botones "− / +", uno sobre el bloque de
+  // stock por sucursal y otro sobre el bloque de costo en moneda (COSTO R$
+  // / R$ A GS / COSTO US$ / US$ A GS). Abierto, cada botón abarca su
+  // bloque; cerrado, queda sobre la columna vecina (MAX para sucursales,
+  // COSTO GS para moneda) mostrando "+". Los bloques son contiguos, así
+  // que los colSpans salen en cadena. ACCIONES y COD son celdas fijas
+  // fuera de COLUMNS (en solo lectura no existe ACCIONES).
+  const offsetFijas = esLectura ? 1 : 2;
+  const posBotonSucursales =
+    offsetFijas +
     (sucursalesVisibles
       ? columnasVisibles.findIndex((c) => c.key === "stockSuc_CT")
-      : columnasVisibles.findIndex((c) => c.key === "stock") + 1) + 2 +
-    (esLectura ? -1 : 0);
-  const anchoBoton = sucursalesVisibles ? COLS_STOCK_SUCURSALES.length : 1;
-  const colAntesBoton = Math.max(0, indiceBoton);
-  const colDespuesBoton = Math.max(
+      : columnasVisibles.findIndex((c) => c.key === "stockMax"));
+  const anchoBotonSucursales = sucursalesVisibles
+    ? COLS_STOCK_SUCURSALES.length
+    : 1;
+  const posBotonCostos =
+    offsetFijas +
+    (costosMonedaVisibles
+      ? columnasVisibles.findIndex((c) => c.key === "costBR")
+      : columnasVisibles.findIndex((c) => c.key === "costGs"));
+  const anchoBotonCostos = costosMonedaVisibles ? COLS_COSTO_MONEDA.length : 1;
+  const colAntesBotones = Math.max(0, posBotonSucursales);
+  const colEntreBotones = Math.max(
     0,
-    columnasVisibles.length + (esLectura ? 1 : 2) - colAntesBoton - anchoBoton
+    posBotonCostos - posBotonSucursales - anchoBotonSucursales
+  );
+  const colDespuesBotones = Math.max(
+    0,
+    columnasVisibles.length +
+      offsetFijas -
+      posBotonCostos -
+      anchoBotonCostos
   );
 
   return (
@@ -1759,12 +1814,13 @@ tr.fila-etiquetada-${e.id}:hover td {
             <div className="overflow-auto h-full">
               <table className="admin-table border-collapse text-xs">
                 <thead className="border-b border-stone-200 sticky top-0 z-30" style={{ backgroundColor: "#D9B86B", color: "#1c1917" }}>
-                  {/* Fila de control: un único botón para ocultar/expandir de golpe
-                      NE / KAT / LAP / SDG. "−" cuando están abiertas, "+"
-                      cuando están ocultas. */}
+                  {/* Fila de control: un botón para ocultar/expandir de golpe
+                      MATRIZ / NE / KAT / LAP / SDG y otro igual para COSTO R$ /
+                      R$ A GS / COSTO US$ / US$ A GS. "−" cuando están
+                      abiertas, "+" cuando están ocultas. */}
                   <tr style={{ height: "17px" }}>
-                    <th colSpan={colAntesBoton} className="p-0" style={{ backgroundColor: "#D9B86B" }} />
-                    <th colSpan={anchoBoton} className="p-0 text-center align-middle" style={{ backgroundColor: "#D9B86B" }}>
+                    <th colSpan={colAntesBotones} className="p-0" style={{ backgroundColor: "#D9B86B" }} />
+                    <th colSpan={anchoBotonSucursales} className="p-0 text-center align-middle" style={{ backgroundColor: "#D9B86B" }}>
                       <button
                         id="btn-toggle-stock-sucursales"
                         type="button"
@@ -1779,7 +1835,25 @@ tr.fila-etiquetada-${e.id}:hover td {
                         {sucursalesVisibles ? "−" : "+"}
                       </button>
                     </th>
-                    <th colSpan={colDespuesBoton} className="p-0" style={{ backgroundColor: "#D9B86B" }} />
+                    {colEntreBotones > 0 && (
+                      <th colSpan={colEntreBotones} className="p-0" style={{ backgroundColor: "#D9B86B" }} />
+                    )}
+                    <th colSpan={anchoBotonCostos} className="p-0 text-center align-middle" style={{ backgroundColor: "#D9B86B" }}>
+                      <button
+                        id="btn-toggle-costos-moneda"
+                        type="button"
+                        onClick={toggleCostosMoneda}
+                        title={
+                          costosMonedaVisibles
+                            ? "Ocultar COSTO R$, R$ A GS, COSTO US$ y US$ A GS"
+                            : "Mostrar COSTO R$, R$ A GS, COSTO US$ y US$ A GS"
+                        }
+                        className="mx-auto flex h-[15px] w-[22px] items-center justify-center rounded border border-stone-700/40 bg-white/60 font-black leading-none text-[13px] text-stone-800 hover:bg-white"
+                      >
+                        {costosMonedaVisibles ? "−" : "+"}
+                      </button>
+                    </th>
+                    <th colSpan={colDespuesBotones} className="p-0" style={{ backgroundColor: "#D9B86B" }} />
                   </tr>
                   <tr>
                     {/* Columna acciones — NO existe en MODO SOLO LECTURA (Task 78):
