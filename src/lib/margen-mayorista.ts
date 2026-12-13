@@ -46,6 +46,37 @@
 // (cálculo en vivo mientras el admin escribe el %) y los endpoints
 // (PUT /api/products/[id] y POST /api/products, como espejo de seguridad).
 
+// ─── MARGEN MAYORISTA = MITAD DEL % CONTADO (pedido del dueño) ───
+// "toda celda da coluna margen mayorista debe registrar sozinha metade do
+//  valor % do contado: si o % do contado é 10% entao o mayorista vai ser
+//  5% ... pra todas as celdas que estejam sem valor, para os novos
+//  productos de importação, e cada vez que atualizar a % do contado ele
+//  recalcula exatamente pela metade".
+// Reglas de aplicación:
+//   · Celda vacía (null/0) con % CONTADO cargado → nace con la mitad.
+//   · Producto nuevo (manual o de cualquier importación) → nace con la
+//     mitad, salvo que traiga una MARGEN MAYORISTA explícita propia.
+//   · Al actualizar el % CONTADO → la MARGEN MAYORISTA se recalcula a la
+//     mitad exacta y el VALOR MAYORISTA se recalcula con ella.
+//   · Si el admin escribe la MARGEN MAYORISTA a mano, se respeta hasta
+//     que vuelva a tocar el % CONTADO (ahí manda la mitad otra vez).
+// Ambos % se guardan como fracción (10% = 0.10, mitad = 0.05).
+export function margenMayoristaDesdeContado(
+  marginContado: number | string | null | undefined
+): number | null {
+  const m = Number(marginContado);
+  if (!Number.isFinite(m) || m <= 0) return null;
+  return Number((m / 2).toPrecision(12));
+}
+
+// ¿La MARGEN MAYORISTA está vacía? (null, 0 o no numérica)
+export function margenMayoristaVacia(
+  margen: number | string | null | undefined
+): boolean {
+  const m = Number(margen);
+  return !Number.isFinite(m) || m <= 0;
+}
+
 // Normaliza texto para comparar: sin acentos, mayúsculas, solo A-Z0-9 y
 // espacios (mismo espíritu del limpiar() de src/lib/gasto-adm.ts).
 function limpiar(s: unknown): string {

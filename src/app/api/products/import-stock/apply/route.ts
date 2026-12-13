@@ -4,6 +4,10 @@ import { getServerSession } from "next-auth";
 import { authOptions } from "@/lib/auth";
 import { leerProductosProtegidos } from "@/lib/costo-editado";
 import { naceConMargenDefault } from "@/lib/gasto-adm";
+import {
+  calcularValorMayorista,
+  margenMayoristaDesdeContado,
+} from "@/lib/margen-mayorista";
 import { getTasasCambio, TASAS_DEFAULT, TasasCambio } from "@/lib/tasas-cambio";
 import { guardarStockPorSucursal, type GuardarSaldosResultado } from "@/lib/stock-sucursal"; // Task 98
 import { registrarImportacionStock } from "@/lib/stock-import-log"; // Task 105
@@ -322,6 +326,11 @@ function buildNuevoProduct(
   naceConMargenDefault(p);
   // Disparar la cadena de cálculo completa (costGs → costProd → márgenes → precios)
   recalculateFull(p, tasas ?? TASAS_DEFAULT);
+  // MARGEN MAYORISTA = mitad del % CONTADO al nacer (pedido del dueño),
+  // con su VALOR MAYORISTA calculado igual que en la Base.
+  p.margenTecnico = margenMayoristaDesdeContado(p.marginContado);
+  const valorMayoristaNuevo = calcularValorMayorista(p, p.margenTecnico);
+  if (valorMayoristaNuevo !== null) p.valorTecnico = valorMayoristaNuevo;
   return p;
 }
 

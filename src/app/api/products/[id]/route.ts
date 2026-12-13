@@ -9,7 +9,10 @@ import {
 } from "@/lib/costo-editado";
 import { esEmailSoloLectura } from "@/lib/usuarios-consulta";
 import { getTasasCambio, TASAS_DEFAULT, TasasCambio } from "@/lib/tasas-cambio";
-import { calcularValorMayorista } from "@/lib/margen-mayorista";
+import {
+  calcularValorMayorista,
+  margenMayoristaDesdeContado,
+} from "@/lib/margen-mayorista";
 import { guardarCapacidad } from "@/lib/producto-capacidad";
 import { guardarCores } from "@/lib/producto-cores";
 import { guardarMinMax, leerMinMax } from "@/lib/producto-minmax";
@@ -206,6 +209,13 @@ export async function PUT(
     // Si el body trae valorTecnico explícito, se RESPETA tal cual (valor a
     // mano del admin, regla de la casa). Sin margen cargada (o margen 0)
     // el VALOR no se toca: queda el que ya tenía.
+    // MARGEN MAYORISTA = MITAD DEL % CONTADO (pedido del dueño): cada vez
+    // que se actualiza el % CONTADO, la mayorista se recalcula sola a la
+    // mitad exacta (10% → 5%), salvo que la misma edición traiga una
+    // mayorista explícita. % CONTADO borrado o en 0 → mayorista vacía.
+    if (body.marginContado !== undefined && body.margenTecnico === undefined) {
+      data.margenTecnico = margenMayoristaDesdeContado(data.marginContado);
+    }
     const tocaMargenMayorista = body.margenTecnico !== undefined;
     if (body.valorTecnico === undefined && (tocaMargenMayorista || shouldRecalc)) {
       const cur = current ?? (await db.product.findUnique({ where: { id } }));

@@ -29,7 +29,11 @@ import {
 import { toast } from "sonner";
 import { formatPYG } from "@/lib/format";
 import { hashtagCeldaRoja, hoyParaguay } from "@/lib/hashtag-formato";
-import { calcularValorMayorista, esProductoAire } from "@/lib/margen-mayorista";
+import {
+  calcularValorMayorista,
+  esProductoAire,
+  margenMayoristaDesdeContado,
+} from "@/lib/margen-mayorista";
 import type { EtiquetaCreada } from "@/lib/etiquetas";
 import { puedeEditarTasaCambio } from "@/lib/permisos-cambio";
 // Toda edición guardada en LA BASE se replica AL INSTANTE en las demás
@@ -1093,14 +1097,30 @@ export function AdminPanel({ user, isSupremo, onGoOrquestador, modoLectura, onGo
     // en el dirty, así que se GUARDA junto con todo lo demás; el PUT del
     // servidor lo recalcula igual como espejo de seguridad.
     const TRIGGERS_MAYORISTA = [
-      "margenTecnico", "costBR", "costUS", "costGs",
+      "margenTecnico", "marginContado", "costBR", "costUS", "costGs",
       "discountPct", "addPct", "admPct", "valorDesc", "valorAdd",
     ];
     if (!TRIGGERS_MAYORISTA.includes(key)) return;
     const productoFila = products.find((p) => p.id === productId);
     if (!productoFila) return;
     const cambiosFila: any = { ...(dirty[productId] || {}), [key]: value };
-    // margen efectivo: el recién escrito (si es el caso) o el que ya tenía
+    // MARGEN MAYORISTA = MITAD DEL % CONTADO (pedido del dueño): al tocar
+    // el % CONTADO, la MARGEN MAYORISTA de la fila se recalcula sola a la
+    // mitad exacta (10% → 5%) y queda en el dirty para guardarse junto.
+    // Si el % CONTADO se borra o queda en 0, la mayorista queda vacía.
+    if (key === "marginContado") {
+      const mitad = margenMayoristaDesdeContado(value);
+      cambiosFila.margenTecnico = mitad === null ? "" : String(mitad);
+      setDirty((d) => {
+        const existing = d[productId] || {};
+        return {
+          ...d,
+          [productId]: { ...existing, [key]: value, margenTecnico: cambiosFila.margenTecnico },
+        };
+      });
+    }
+    // margen efectivo: la mitad recién calculada, el % recién escrito o
+    // el que ya tenía
     const margenEfectivo =
       cambiosFila.margenTecnico !== undefined
         ? cambiosFila.margenTecnico
@@ -1140,7 +1160,14 @@ export function AdminPanel({ user, isSupremo, onGoOrquestador, modoLectura, onGo
       if (existing.valorTecnico === nuevoValor) return d;
       return {
         ...d,
-        [productId]: { ...existing, [key]: value, valorTecnico: nuevoValor },
+        [productId]: {
+          ...existing,
+          [key]: value,
+          ...(key === "marginContado"
+            ? { margenTecnico: cambiosFila.margenTecnico }
+            : {}),
+          valorTecnico: nuevoValor,
+        },
       };
     });
   };
@@ -1253,6 +1280,17 @@ export function AdminPanel({ user, isSupremo, onGoOrquestador, modoLectura, onGo
     // Empezar con los valores actuales del producto
     for (const col of COLUMNS) {
       form[col.key] = changes[col.key] !== undefined ? changes[col.key] : (product as any)[col.key] ?? "";
+    }
+
+    // MARGEN MAYORISTA vacía: se muestra la mitad del % CONTADO (la misma
+    // regla que el servidor registra al abrir la Base). Solo display: si
+    // el admin guarda la fila, el PUT también la registra.
+    if (
+      changes.margenTecnico === undefined &&
+      !(Number(form.margenTecnico) > 0)
+    ) {
+      const mitad = margenMayoristaDesdeContado(form.marginContado);
+      if (mitad !== null) form.margenTecnico = mitad;
     }
 
     // MATRIZ / NE / KAT / LAP / SDG: saldos del Stock General. Se calculan

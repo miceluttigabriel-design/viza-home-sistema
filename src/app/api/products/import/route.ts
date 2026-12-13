@@ -4,6 +4,11 @@ import { getServerSession } from "next-auth";
 import { authOptions } from "@/lib/auth";
 import { esEmailSoloLectura } from "@/lib/usuarios-consulta";
 import { naceConMargenDefault } from "@/lib/gasto-adm";
+import {
+  calcularValorMayorista,
+  margenMayoristaDesdeContado,
+  margenMayoristaVacia,
+} from "@/lib/margen-mayorista";
 import { guardarCapacidad } from "@/lib/producto-capacidad";
 import { guardarCores } from "@/lib/producto-cores";
 import ExcelJS from "exceljs";
@@ -171,6 +176,16 @@ export async function POST(req: NextRequest) {
             referencia: referenciaExcel,
             codShow: codShowExcel,
             name: nameExcel,
+            // MARGEN MAYORISTA vacía se completa sola con la mitad del
+            // % CONTADO que ya tenía (pedido del dueño); una mayorista
+            // ya cargada jamás se pisa en la importación.
+            ...(margenMayoristaVacia(existing.margenTecnico)
+              ? {
+                  margenTecnico: margenMayoristaDesdeContado(
+                    existing.marginContado
+                  ),
+                }
+              : {}),
             // ─────────────────────────────────────────────────────
             // CAMPOS PROTEGIDOS - INTENCIONALMENTE NO INCLUIDOS:
             // (Prisma.update solo modifica los campos que están en `data`)
@@ -233,6 +248,18 @@ export async function POST(req: NextRequest) {
         // KENTON nacen como siempre (sin el 1%).
         naceConMargenDefault(productData);
         recalculate(productData, tasasImport);
+        // MARGEN MAYORISTA = mitad del % CONTADO al nacer (pedido del
+        // dueño) + su VALOR MAYORISTA con la fórmula de siempre.
+        productData.margenTecnico = margenMayoristaDesdeContado(
+          productData.marginContado
+        );
+        const valorMayoristaNuevo = calcularValorMayorista(
+          productData,
+          productData.margenTecnico
+        );
+        if (valorMayoristaNuevo !== null) {
+          productData.valorTecnico = valorMayoristaNuevo;
+        }
         const creado = await db.product.create({ data: productData });
 
         // Task 97: CAPACIDAD (columna nueva de la Base, tabla aparte

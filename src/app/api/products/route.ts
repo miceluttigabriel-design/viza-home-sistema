@@ -7,7 +7,12 @@ import { leerHashtags } from "@/lib/producto-hashtag";
 import { hashtagVisibleParaVendedor, hoyParaguay } from "@/lib/hashtag-formato";
 import { aplicarCondicionesEtiqueta, condicionesEtiqueta } from "@/lib/filtro-etiqueta";
 import { naceConMargenDefault } from "@/lib/gasto-adm";
-import { calcularValorMayorista } from "@/lib/margen-mayorista";
+import {
+  calcularValorMayorista,
+  margenMayoristaDesdeContado,
+  margenMayoristaVacia,
+} from "@/lib/margen-mayorista";
+import { rellenarMargenMayoristaVacios } from "@/lib/margen-mayorista-server";
 import { guardarCapacidad, idsPorCapacidad, leerCapacidades } from "@/lib/producto-capacidad";
 import { guardarCores, idsPorCores, leerCores } from "@/lib/producto-cores";
 import { guardarMinMax, leerMinMax } from "@/lib/producto-minmax";
@@ -66,6 +71,14 @@ export async function GET(req: NextRequest) {
       // en modo SOLO LECTURA, igual que los usuarios de consulta.
       rolSesion === "vip" ||
       esEmailSoloLectura(emailSesion, rolSesion);
+
+    // MARGEN MAYORISTA vacía = mitad del % CONTADO (pedido del dueño):
+    // al abrir LA BASE se registran solas todas las celdas sin valor.
+    // Solo con vista completa (admin/supremo/consulta/VIP), con freno
+    // interno de 10 min; jamás pisa una mayorista ya cargada.
+    if (veBaseCompleta) {
+      await rellenarMargenMayoristaVacios();
+    }
 
     const where: Record<string, unknown> = {};
     if (category && category !== "Todas") {
@@ -457,6 +470,12 @@ export async function POST(req: NextRequest) {
     }
     data.price = data.priceContado ?? 0;
     data.cost = data.costProd ?? 0;
+
+    // MARGEN MAYORISTA = mitad del % CONTADO al nacer (pedido del dueño):
+    // producto nuevo sin mayorista propia nace con la mitad exacta.
+    if (margenMayoristaVacia(data.margenTecnico)) {
+      data.margenTecnico = margenMayoristaDesdeContado(data.marginContado);
+    }
 
     // Task 97: % MAYORISTA automático al CREAR el producto. Si el admin
     // carga MARGEN MAYORISTA (margenTecnico) sin escribir VALOR MAYORISTA,

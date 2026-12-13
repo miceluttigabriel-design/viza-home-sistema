@@ -5,6 +5,10 @@ import { NextResponse } from "next/server";
 import { getServerSession } from "next-auth";
 import { authOptions } from "@/lib/auth";
 import { esEmailSoloLectura } from "@/lib/usuarios-consulta";
+import {
+  calcularValorMayorista,
+  margenMayoristaDesdeContado,
+} from "@/lib/margen-mayorista";
 
 export interface MarginRow {
   cod: string;
@@ -127,6 +131,9 @@ export async function fetchMatchedProducts(rows: MarginRow[]) {
       priceContado: true,
       valorTecnico: true,
       margenTecnico: true,
+      costGs: true,
+      categoria: true,
+      tipo: true,
     },
   });
   // Mapa normalizado: código → producto
@@ -149,7 +156,13 @@ export async function fetchMatchedProducts(rows: MarginRow[]) {
 // intocados en esos campos. El VALOR TÉCNICO se guarda tal cual la planilla
 // (la planilla ya lo calcula: Costo Gs * (1 + Margen P/Técnico)).
 export function buildMarginUpdate(
-  product: { costProd: number | null },
+  product: {
+    costProd: number | null;
+    costGs?: number | null;
+    categoria?: string | null;
+    tipo?: string | null;
+    name?: string | null;
+  },
   row: MarginRow
 ): Record<string, number> {
   const m = row.m ?? 0;
@@ -184,8 +197,22 @@ export function buildMarginUpdate(
     data.price = data.priceContado;
   }
 
-  // Datos técnicos: solo si la fila del Excel los trae (CV > 0)
-  if (row.vt !== null && row.vt > 0) {
+  // MARGEN MAYORISTA = MITAD DEL % CONTADO (pedido del dueño): esta
+  // importación actualiza el % CONTADO, así que la mayorista se recalcula
+  // sola a la mitad exacta y el VALOR MAYORISTA con ella (AIRES sobre
+  // COSTO GS, demás sobre COSTO PROD.). Sin base de costo todavía, el
+  // VALOR de la planilla (CV) queda como respaldo si lo trae.
+  const mitad = margenMayoristaDesdeContado(m);
+  if (mitad !== null) {
+    data.margenTecnico = mitad;
+    const valorAuto = calcularValorMayorista(product, mitad);
+    if (valorAuto !== null) {
+      data.valorTecnico = valorAuto;
+    } else if (row.vt !== null && row.vt > 0) {
+      data.valorTecnico = row.vt;
+    }
+  } else if (row.vt !== null && row.vt > 0) {
+    // Sin % CONTADO en la fila: comportamiento de siempre con datos técnicos.
     data.valorTecnico = row.vt;
     if (row.mt !== null) data.margenTecnico = row.mt;
   }
