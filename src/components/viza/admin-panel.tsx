@@ -492,18 +492,68 @@ const COLUMNS: ColDef[] = [
 // de acá TIENE
 // que ser el MISMO de COLUMNS (las posiciones left fijas se acumulan en ese
 // orden — frozenLeftsDesde).
+// Compactación de columnas (pedido del dueño): cada ancho sigue el título
+// de la columna (los títulos largos envuelven en dos líneas en el
+// encabezado) sin cortar el contenido: los valores en Gs conservan el
+// ancho que necesitan. Bloque fijo: 1270px -> 944px con ACCIONES y COD.
+const ACCIONES_WIDTH = 96;
+const COD_WIDTH = 84;
 const FROZEN_COLUMNS: { key: string; width: number }[] = [
-  { key: "fabricante", width: 130 }, // PROVEDOR (FIJA, pedido del dueño Task 99)
-  { key: "marca", width: 100 },      // MARCA (FIJA Task 99; al LADO DERECHO de PROVEDOR, Task 136)
-  { key: "categoria", width: 100 },  // GRUPO (FIJA, pedido del dueño Task 99)
-  { key: "subGrupo", width: 120 },   // SUB-GRUPO (FIJA, pedido del dueño Task 99)
-  { key: "tipo", width: 120 },       // TIPO PRODUCTO (FIJA, pedido del dueño Task 98/99)
-  { key: "modelo", width: 130 },     // MODELO (FIJA, pedido del dueño Task 99)
-  { key: "capacidad", width: 100 },  // CAPACIDAD (FIJA, pedido del dueño Task 98/99)
-  { key: "cores", width: 110 },      // CORES (FIJA Task 99; a la IZQUIERDA de REF.FABRICA, corrección Task 105)
-  { key: "referencia", width: 130 }, // REF.FABRICA (FIJA, pedido del dueño Task 99)
+  { key: "fabricante", width: 96 },  // PROVEDOR
+  { key: "marca", width: 76 },       // MARCA
+  { key: "categoria", width: 76 },   // GRUPO
+  { key: "subGrupo", width: 88 },    // SUB-GRUPO
+  { key: "tipo", width: 88 },        // TIPO PRODUCTO (título en dos líneas)
+  { key: "modelo", width: 88 },      // MODELO
+  { key: "capacidad", width: 84 },   // CAPACIDAD
+  { key: "cores", width: 72 },       // CORES
+  { key: "referencia", width: 96 },  // REF.FABRICA
 ];
-const FROZEN_START_LEFT = 230; // modo normal: ACCIONES (120px) + COD (110px)
+const FROZEN_START_LEFT = ACCIONES_WIDTH + COD_WIDTH; // 180px
+
+// Anchos de las columnas NO fijas, según título y contenido.
+const COLUMN_WIDTHS: Record<string, number> = {
+  name: 300,            // DESCRIPCION (antes 400)
+  hashtag: 180,         // #HASHTAG: valor Gs + calendario
+  stock: 60,            // STOCK
+  stockMin: 48,         // MIN
+  stockMax: 48,         // MAX
+  stockSuc_CT: 60,      // MATRIZ
+  stockSuc_NE: 48,      // NE
+  stockSuc_KT: 48,      // KAT
+  stockSuc_LP: 48,      // LAP
+  stockSuc_STD: 48,     // SDG
+  costBR: 80,           // Costo R$
+  rsToGs: 96,           // R$ A GS (valor en Gs)
+  costUS: 80,           // Costo US$
+  usToGs: 96,           // US$ A GS (valor en Gs)
+  costGs: 96,           // Costo Gs
+  usNoGs: 96,           // US$ NO GS (valor en Gs)
+  subCost: 96,          // Sub-Costo (valor en Gs)
+  discountPct: 64,      // % DESC
+  minusDisc: 80,        // MENOS DESC. %
+  addPct: 64,           // % ADD
+  plusAdd: 80,          // MAIS % ADD
+  admPct: 80,           // GASTOS ADM
+  plusAdd2: 88,         // MAIS % ADD 2
+  valorDesc: 88,        // VALOR DESC.
+  minusDescV: 88,       // MENOS DESC. V
+  valorAdd: 88,         // VALOR ADD
+  costProd: 96,         // COSTO PROD. (valor en Gs)
+  pct1A6: 56,           // 1 A 6
+  pct7A13: 56,          // 7 A 13
+  pct14A30: 64,         // 14 A 30
+  margenTecnico: 88,    // MARGEN MAYORISTA (título en dos líneas)
+  marginContado: 80,    // % CONTADO
+  safra: 72,            // SAFRA
+  valorTecnico: 96,     // VALOR MAYORISTA (valor en Gs)
+  priceContado: 104,    // CONTADO (valor en Gs)
+};
+function larguraColuna(key: string): number {
+  if (key.startsWith("marginC")) return 56; // % C1..% C30
+  if (key.startsWith("price")) return 96;   // CUOTA 1..30 (valor en Gs)
+  return COLUMN_WIDTHS[key] ?? 80;
+}
 const FROZEN_BG = "#D9B86B";   // mismo dorado del encabezado / ACCIONES / COD
 // DORADO SUPER VIVO VIBRANTE para las celdas de COSTO que el admin editó a
 // mano y guardó (se ve al instante y se distingue del dorado del padrón).
@@ -530,8 +580,8 @@ function frozenLeftsDesde(start: number): Record<string, number> {
   }
   return m;
 }
-const frozenLeftByKey = frozenLeftsDesde(FROZEN_START_LEFT); // modo normal: ACCIONES (120px) + COD (110px)
-const frozenLeftByKeyLectura = frozenLeftsDesde(110);        // modo SOLO LECTURA: solo COD (110px)
+const frozenLeftByKey = frozenLeftsDesde(FROZEN_START_LEFT); // modo normal: ACCIONES + COD
+const frozenLeftByKeyLectura = frozenLeftsDesde(COD_WIDTH);  // modo SOLO LECTURA: solo COD
 const frozenWidthByKey: Record<string, number> = Object.fromEntries(
   FROZEN_COLUMNS.map((c) => [c.key, c.width])
 );
@@ -1947,12 +1997,12 @@ tr.fila-etiquetada-${e.id}:hover td {
                     {/* Columna acciones — NO existe en MODO SOLO LECTURA (Task 78):
                         sin guardar, etiquetar ni borrar. */}
                     {!esLectura && (
-                    <th className="sticky left-0 z-20 px-2 py-0.5 text-center font-bold border-r border-stone-200 min-w-[120px]" style={{ backgroundColor: "#D9B86B", color: "#1c1917" }}>
+                    <th className="sticky left-0 z-20 px-1 py-0.5 text-center font-bold border-r border-stone-200" style={{ backgroundColor: "#D9B86B", color: "#1c1917", width: ACCIONES_WIDTH, minWidth: ACCIONES_WIDTH }}>
                       ACCIONES
                     </th>
                     )}
                     {/* SKU */}
-                    <th className={`sticky ${esLectura ? "left-0" : "left-[120px]"} z-20 px-2 py-0.5 text-left font-bold border-r border-stone-200 min-w-[110px] w-[110px]`} style={{ backgroundColor: "#D9B86B", color: "#1c1917" }}>
+                    <th className="sticky z-20 px-1 py-0.5 text-left font-bold border-r border-stone-200" style={{ backgroundColor: "#D9B86B", color: "#1c1917", left: esLectura ? 0 : ACCIONES_WIDTH, width: COD_WIDTH, minWidth: COD_WIDTH }}>
                       <div className="flex items-center gap-1">
                         <span>COD</span>
                         {/* Flechita de orden NUMÉRICO por COD (pedido del usuario):
@@ -1989,17 +2039,17 @@ tr.fila-etiquetada-${e.id}:hover td {
                       return (
                         <th
                           key={col.key}
-                          className={`${esFija ? "sticky z-20" : "relative"} px-2 py-0.5 text-center font-bold border-r border-stone-100 whitespace-nowrap`}
+                          className={`${esFija ? "sticky z-20" : "relative"} px-1 py-0.5 text-center font-bold border-r border-stone-100`}
                           style={{
                             backgroundColor: "#D9B86B",
                             ...(esFija
                               ? { left: frozenLeft, width: frozenWidth, minWidth: frozenWidth }
-                              : {}),
+                              : { width: larguraColuna(col.key), minWidth: larguraColuna(col.key) }),
                           }}
                         >
                           <div className="flex flex-col items-center">
-                            <div className="flex items-center gap-1">
-                              <span>{col.label}</span>
+                            <div className="flex items-center justify-center gap-0.5">
+                              <span className="leading-tight">{col.label}</span>
                               {col.key === "stock" ? (
                                 // STOCK: sin filtro por valor, solo flechita de ordenamiento
                                 <ColumnSortButton
@@ -2542,7 +2592,7 @@ const ExcelRow = memo(function ExcelRow({
       {/* Acciones - sticky — NO existe en MODO SOLO LECTURA (Task 78):
           sin guardar, etiquetar ni borrar. */}
       {!modoLectura && (
-      <td className="sticky left-0 z-10 px-2 py-0.5 text-center border-r border-stone-100 bg-[#D9B86B]">
+      <td className="sticky left-0 z-10 px-1 py-0.5 text-center border-r border-stone-100 bg-[#D9B86B]" style={{ width: ACCIONES_WIDTH, minWidth: ACCIONES_WIDTH }}>
         <div className="flex flex-row items-center justify-center gap-0.5 relative">
           <button
             id={`save-btn-${product.id}`}
@@ -2579,7 +2629,7 @@ const ExcelRow = memo(function ExcelRow({
       )}
       {/* SKU - sticky - con badge de última edición encima (en MODO SOLO
           LECTURA ocupa el left-0 porque no existe la columna ACCIONES) */}
-      <td className={`sticky ${modoLectura ? "left-0" : "left-[120px]"} z-10 px-2 py-0.5 font-mono text-[#1c1917] font-semibold border-r border-stone-100 bg-[#D9B86B] align-top w-[110px]`}>
+      <td className="sticky z-10 px-1 py-0.5 font-mono text-[#1c1917] font-semibold border-r border-stone-100 bg-[#D9B86B] align-top" style={{ left: modoLectura ? 0 : ACCIONES_WIDTH, width: COD_WIDTH, minWidth: COD_WIDTH }}>
         {/* Badge de última edición manual del admin */}
         {product.ultimaEdicionAt && (() => {
           const d = new Date(product.ultimaEdicionAt);
@@ -2612,7 +2662,7 @@ const ExcelRow = memo(function ExcelRow({
             </div>
           );
         })()}
-        <div style={{ fontSize: "11px" }} className="truncate max-w-[94px]">{product.sku}</div>
+        <div style={{ fontSize: "11px" }} className="truncate max-w-[68px]" title={product.sku}>{product.sku}</div>
       </td>
       {/* Todas las columnas */}
       {columnas.map((col, ci) => (
@@ -2861,6 +2911,7 @@ const Cell = memo(function Cell({
             : undefined
         }
         className={`px-1 py-0 border-r border-stone-50 ${celdaRoja ? "bg-red-200" : "bg-white"}`}
+        style={{ width: larguraColuna(col.key), minWidth: larguraColuna(col.key) }}
       >
         <div className="flex items-center gap-1">
           <input
@@ -2876,7 +2927,7 @@ const Cell = memo(function Cell({
                 fecha: h.fecha ?? null,
               })
             }
-            className={`w-[78px] h-6 px-1 rounded border outline-none text-xs tabular-nums text-right ${
+            className={`w-[64px] h-6 px-1 rounded border outline-none text-xs tabular-nums text-right ${
               celdaRoja
                 ? "border-transparent bg-transparent text-red-800 font-semibold"
                 : modoLectura
@@ -2895,7 +2946,7 @@ const Cell = memo(function Cell({
                 fecha: e.target.value || null,
               })
             }
-            className={`w-[120px] h-6 px-1 rounded border outline-none text-xs tabular-nums ${
+            className={`w-[104px] h-6 px-1 rounded border outline-none text-xs tabular-nums ${
               celdaRoja
                 ? "border-transparent bg-transparent text-red-800 font-semibold"
                 : modoLectura
@@ -2916,8 +2967,8 @@ const Cell = memo(function Cell({
     return (
       <td
         title="STOCK = MATRIZ + NE + KAT + LAP + SDG (solo lectura)"
-        className="px-2 py-0.5 text-right tabular-nums border-r border-stone-50 whitespace-nowrap font-bold text-stone-800"
-        style={{ backgroundColor: "#dceef8" }}
+        className="px-1 py-0.5 text-right tabular-nums border-r border-stone-50 whitespace-nowrap font-bold text-stone-800"
+        style={{ backgroundColor: "#dceef8", width: larguraColuna(col.key), minWidth: larguraColuna(col.key) }}
       >
         {Number.isFinite(total) ? total : 0}
       </td>
@@ -2933,8 +2984,8 @@ const Cell = memo(function Cell({
     return (
       <td
         title={`${col.label}: saldo del Stock General (solo lectura)`}
-        className="px-2 py-0.5 text-right tabular-nums border-r border-stone-50 whitespace-nowrap text-stone-700"
-        style={{ backgroundColor: "#e8f4fb" }}
+        className="px-1 py-0.5 text-right tabular-nums border-r border-stone-50 whitespace-nowrap text-stone-700"
+        style={{ backgroundColor: "#e8f4fb", width: larguraColuna(col.key), minWidth: larguraColuna(col.key) }}
       >
         {Number.isFinite(saldo) ? saldo : 0}
       </td>
@@ -2952,7 +3003,10 @@ const Cell = memo(function Cell({
           : formatPYG(Number(value))
         : "—";
     return (
-      <td className="px-2 py-0.5 text-right tabular-nums bg-emerald-50/50 border-r border-stone-50 whitespace-nowrap text-stone-700">
+      <td
+        className="px-1 py-0.5 text-right tabular-nums bg-emerald-50/50 border-r border-stone-50 whitespace-nowrap text-stone-700"
+        style={{ width: larguraColuna(col.key), minWidth: larguraColuna(col.key) }}
+      >
         {displayValue}
       </td>
     );
@@ -2989,7 +3043,7 @@ const Cell = memo(function Cell({
       data-ri={rowIndex}
       data-ci={colIndex}
       data-text={isText ? "1" : "0"}
-      className={`w-full ${isDesc ? "min-w-[400px]" : "min-w-[80px]"} h-6 px-2 rounded border outline-none text-xs tabular-nums ${
+      className={`w-full min-w-0 h-6 px-1 rounded border outline-none text-xs tabular-nums ${
         isText ? "text-left" : "text-right"
       } ${
         modoLectura
@@ -3022,7 +3076,7 @@ const Cell = memo(function Cell({
         className={`px-1 py-0 border-r border-stone-50 ${esFija ? "sticky z-10" : "bg-white"}${costoEditado && !esFija ? " celda-costo-editado" : ""}`}
         style={
           esFija
-            ? { left: frozenLeft, width: frozenWidth, backgroundColor: fondoFija }
+            ? { left: frozenLeft, width: frozenWidth, minWidth: frozenWidth, backgroundColor: fondoFija }
             : // Celda de COSTO editada a mano y guardada por el admin:
               // fondo DORADO SUPER VIVO VIBRANTE para discernirla de un costo
               // traído por importación. (Las columnas de costo nunca son
@@ -3030,8 +3084,8 @@ const Cell = memo(function Cell({
               // La clase "celda-costo-editado" (globals.css) hace que el
               // dorado gane también a fila-activa / fila-etiquetada / hover.
               costoEditado
-            ? { backgroundColor: COSTO_EDITADO_BG }
-            : undefined
+            ? { backgroundColor: COSTO_EDITADO_BG, width: larguraColuna(col.key), minWidth: larguraColuna(col.key) }
+            : { width: larguraColuna(col.key), minWidth: larguraColuna(col.key) }
         }
       >
         {inputNode}
@@ -3043,7 +3097,7 @@ const Cell = memo(function Cell({
   return (
     <td
       className={`px-1 py-0 border-r border-stone-50 ${esFija ? "sticky z-10" : "bg-white"}`}
-      style={esFija ? { left: frozenLeft, width: frozenWidth, backgroundColor: fondoFija } : undefined}
+      style={esFija ? { left: frozenLeft, width: frozenWidth, minWidth: frozenWidth, backgroundColor: fondoFija } : { width: larguraColuna(col.key), minWidth: larguraColuna(col.key) }}
     >
       <div className="flex items-start gap-0.5">
         {descExpanded ? (
@@ -3054,7 +3108,7 @@ const Cell = memo(function Cell({
             onChange={(e) => onChange(e.target.value)}
             rows={2}
             placeholder="—"
-            className={`w-full min-w-[400px] px-2 py-1 rounded border outline-none text-xs text-left leading-4 resize-none ${
+            className={`w-full min-w-0 px-1 py-1 rounded border outline-none text-xs text-left leading-4 resize-none ${
               modoLectura
                 ? "border-transparent bg-white text-stone-700 cursor-default"
                 : "border-transparent hover:border-stone-200 focus:border-rose-400 focus:bg-amber-50 focus:ring-1 focus:ring-rose-100"
