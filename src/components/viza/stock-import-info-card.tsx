@@ -21,7 +21,7 @@
 // todavía, el cuadrito queda en modo neutro y el panel funciona igual que
 // siempre. No recibe props ni toca datos del presupuesto.
 import { useEffect, useState } from "react";
-import { RefreshCcw } from "lucide-react";
+import { Package, RefreshCcw } from "lucide-react";
 
 interface ImportacionInfo {
   fecha: string; // ISO
@@ -51,7 +51,8 @@ function cuandoTexto(iso: string): string {
   return `${ddmm}/${String(d.getFullYear()).slice(-2)} ${hhmm}`;
 }
 
-export function StockImportInfoCard() {
+// Lectura compartida de la última importación (panel de ventas y LA BASE).
+function useStockImportInfo(): ImportacionInfo | null {
   const [info, setInfo] = useState<ImportacionInfo | null>(null);
 
   useEffect(() => {
@@ -75,6 +76,12 @@ export function StockImportInfoCard() {
       clearInterval(t);
     };
   }, []);
+
+  return info;
+}
+
+export function StockImportInfoCard() {
+  const info = useStockImportInfo();
 
   return (
     <div
@@ -111,5 +118,83 @@ export function StockImportInfoCard() {
         </span>
       )}
     </div>
+  );
+}
+
+// ─── PANEL DE LA BASE: TOTAL + ÚLTIMA ACTUALIZACIÓN DE STOCK ───
+// Pedido del dueño: antes había DOS paneles sueltos (el chip "TOTAL: N
+// productos" en la barra y el cuadrito de stock en el header). Ahora es
+// UN SOLO panel corporativo azul marino y dorado, compacto en una línea:
+//   [📦] 2.487 PRODUCTOS | STOCK AYER 20:55 · +0 NUEVOS · 2.498 ACTUALIZADOS
+// Buscando, el primer tramo muestra los resultados de la búsqueda.
+// Solo presentación: el total viene de la Base y el stock de la misma
+// lectura de siempre (GET /api/stock-import-info).
+export function PanelBaseInfo({
+  total,
+  busqueda,
+  buscando,
+}: {
+  total: number;
+  busqueda: string;
+  buscando: boolean;
+}) {
+  const info = useStockImportInfo();
+  const fmt = (n: number) => n.toLocaleString("es-PY");
+  const hayBusqueda = busqueda.trim().length > 0;
+
+  return (
+    <span
+      className="inline-flex items-center gap-2.5 h-8 pl-1.5 pr-3 rounded-xl text-[11px] whitespace-nowrap"
+      style={{
+        background: "linear-gradient(135deg, #0d3d5e 0%, #155789 55%, #1e6ba8 100%)",
+        border: "1px solid #b89853",
+        boxShadow: "0 2px 8px rgba(13,61,94,0.35), inset 0 1px 0 rgba(217,184,107,0.45)",
+      }}
+      title={
+        info
+          ? `Base: ${fmt(total)} producto(s). Última actualización de stock: ${cuandoTexto(info.fecha)} · ${info.nuevos} nuevo(s), ${info.actualizados} actualizado(s)`
+          : `Base: ${fmt(total)} producto(s). Todavía no hay registros de actualización de stock.`
+      }
+    >
+      <span
+        className="inline-flex h-5 w-5 items-center justify-center rounded-full shrink-0"
+        style={{ background: "linear-gradient(135deg, #b89853 0%, #D9B86B 100%)", color: "#0d3d5e" }}
+      >
+        <Package className="h-3 w-3" />
+      </span>
+      {hayBusqueda ? (
+        <span className="inline-flex items-baseline gap-1.5">
+          <span className="text-[13px] font-black tabular-nums text-white">
+            {buscando ? "…" : fmt(total)}
+          </span>
+          <span className="font-bold tracking-wide" style={{ color: "#D9B86B" }}>
+            {buscando ? `BUSCANDO "${busqueda.trim()}"` : `RESULTADO${total !== 1 ? "S" : ""} PARA "${busqueda.trim()}"`}
+          </span>
+        </span>
+      ) : (
+        <span className="inline-flex items-baseline gap-1.5">
+          <span className="text-[13px] font-black tabular-nums text-white">{fmt(total)}</span>
+          <span className="font-black tracking-widest" style={{ color: "#D9B86B" }}>
+            PRODUCTOS
+          </span>
+        </span>
+      )}
+      <span className="h-4 w-px shrink-0" style={{ background: "rgba(217,184,107,0.5)" }} />
+      <span className="inline-flex items-center gap-1.5">
+        <RefreshCcw className="h-3 w-3 shrink-0" style={{ color: "#D9B86B" }} />
+        {info ? (
+          <span className="tabular-nums">
+            <span className="font-black tracking-widest" style={{ color: "#D9B86B" }}>STOCK</span>{" "}
+            <span className="font-bold text-white">{cuandoTexto(info.fecha).toUpperCase()}</span>
+            <span className="text-white/60"> · </span>
+            <span className="font-bold" style={{ color: "#6ee7b7" }}>+{fmt(info.nuevos)} NUEVOS</span>
+            <span className="text-white/60"> · </span>
+            <span className="font-semibold text-white/90">{fmt(info.actualizados)} ACTUALIZADOS</span>
+          </span>
+        ) : (
+          <span className="font-semibold text-white/80">STOCK · SIN REGISTROS</span>
+        )}
+      </span>
+    </span>
   );
 }

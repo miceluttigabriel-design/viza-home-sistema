@@ -48,7 +48,7 @@ import { puedeUsarEncargadoCompra } from "@/lib/acceso-encargado-compra";
 import { DeterminarCompras } from "./determinar-compras";
 // Task 107 (pedido del dueño): el mini cuadrito de última actualización de stock
 // (el mismo del panel de ventas, Task 105) también DENTRO DE LA BASE.
-import { StockImportInfoCard } from "./stock-import-info-card";
+import { PanelBaseInfo } from "./stock-import-info-card";
 // COPIAS DE SEGURIDAD, STOCK AUTOMATICO, CREAR ETIQUETA y ELIMINAR TODO
 // se mudaron a GESTION OPERATIVA (pedido del dueño: solo el Supremo entra
 // ahí y la Base gana espacio). Ver copias-seguridad-control.tsx,
@@ -1352,15 +1352,6 @@ export function AdminPanel({ user, isSupremo, onGoOrquestador, modoLectura, onGo
 
           </div>
 
-          {/* Task 107 (pedido del dueño): MINI CUADRITO "última actualización de
-              stock" también DENTRO DE LA BASE — el MISMO componente del panel
-              de ventas (Task 105), para que los ADMIN vean la misma información:
-              fecha/hora de la última subida del Excel + productos nuevos +
-              actualizados. Lado IZQUIERDO del header (al lado de la cajita de
-              botones, antes del buscador), igual que en ventas. Solo lectura:
-              no recibe props, no toca datos, no cambia nada más de la base. */}
-          <StockImportInfoCard />
-
           {/* Buscador pegado arriba, al lado de la cajita de botones */}
           <div className="relative flex-1">
             <Search className="absolute left-4 top-1/2 -translate-y-1/2 h-5 w-5 text-stone-400" />
@@ -1407,19 +1398,16 @@ export function AdminPanel({ user, isSupremo, onGoOrquestador, modoLectura, onGo
                 {/* (Título "Gestión de productos" eliminado — pedido del dueño:
                     más espacio para los botones, que ahora arrancan a la
                     izquierda). */}
-                {search.trim() ? (
-                  <span className="inline-flex items-center gap-1.5 h-7 px-2.5 rounded-full bg-rose-50 text-rose-700 ring-1 ring-rose-200 text-[11px] font-semibold">
-                    {loadingProducts ? (
-                      <>Buscando "{search}"...</>
-                    ) : (
-                      <>{total} resultado{total !== 1 ? "s" : ""} para "{search}"</>
-                    )}
-                  </span>
-                ) : (
-                  <span className="inline-flex items-center gap-1.5 h-7 px-2.5 rounded-full bg-stone-100 text-stone-600 ring-1 ring-stone-200 text-[11px] font-semibold">
-                    TOTAL: {total} productos
-                  </span>
-                )}
+                {/* Panel único de la Base (pedido del dueño): TOTAL de
+                    productos + última actualización de stock en UN panel
+                    corporativo azul/dorado y compacto. Reemplaza el chip
+                    TOTAL y el cuadrito de stock que vivía en el header
+                    (el buscador gana ese espacio). */}
+                <PanelBaseInfo
+                  total={total}
+                  busqueda={search}
+                  buscando={loadingProducts}
+                />
                 {/* Panel CAMBIO corporativo (pedido del dueño): azul marino
                     y dorado de la casa, con la edición EMBUTIDA en el propio
                     panel — el botón TASA DE CAMBIO y su modal se eliminaron
