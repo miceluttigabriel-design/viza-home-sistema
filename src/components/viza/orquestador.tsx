@@ -18,7 +18,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import type { CSSProperties, ReactNode } from "react";
-import { Database, Calculator, Network, BarChart3, Lock, KeyRound, LogOut } from "lucide-react";
+import { Database, Calculator, Network, BarChart3, Lock, KeyRound, LogOut, Settings } from "lucide-react";
 import { signOut } from "next-auth/react";
 import { accesosDeUsuario } from "@/lib/acceso-modulos";
 import { CambiarContrasena } from "@/components/viza/cambiar-contrasena";
@@ -157,37 +157,16 @@ function Tarjeta({
 }
 
 function GestionOperativaCard({ onClick, disabled }: { onClick?: () => void; disabled?: boolean }) {
+  // Mismo estilo DORADO con letra negra que BASE / NUCLEO, COTIZADOR y CRM.
+  // Solo el administrador supremo puede abrirla (sin acceso = apagada).
   return (
-    <button
-      type="button"
+    <Tarjeta
+      icon={<Settings className="h-5 w-5" style={{ color: "#000" }} />}
+      titulo={<div className="text-[12px] font-black text-black leading-none tracking-tight">GESTION OPERATIVA</div>}
       onClick={disabled ? undefined : onClick}
-      disabled={disabled}
-      className={"group relative w-full h-full rounded-[14px] text-white flex items-center justify-center transition-all " + (disabled ? "cursor-not-allowed opacity-55 saturate-50" : "cursor-pointer hover:-translate-y-[2px]")}
-      style={{
-        background: "linear-gradient(145deg, #1a2f4a 0%, #0e2238 55%, #091828 100%)",
-        border: "1px solid " + (disabled ? "rgba(255,255,255,0.16)" : "rgba(217,184,107,0.7)"),
-        boxShadow: disabled
-          ? "0 8px 18px rgba(0,0,0,0.22)"
-          : "0 10px 28px rgba(0,0,0,0.35), 0 0 0 1px rgba(217,184,107,0.18), 0 0 22px rgba(217,184,107,0.12)",
-      }}
-      title={disabled ? "Acceso exclusivo del administrador supremo" : "Abrir Gesti?n Operativa"}
-    >
-      <span
-        className="absolute -top-2.5 px-3 py-0.5 rounded-full text-[9px] font-black tracking-[0.22em] text-[#1a1400]"
-        style={{
-          background: "linear-gradient(135deg, #b89853 0%, #f1d89b 50%, #D9B86B 100%)",
-          boxShadow: "0 4px 12px rgba(217,184,107,0.45)",
-        }}
-      >
-        ACCESO
-      </span>
-      <span className="text-[19px] font-black tracking-[0.08em]" style={{ color: disabled ? "rgba(255,255,255,0.72)" : "#f5e6b8", textShadow: disabled ? "none" : "0 2px 10px rgba(217,184,107,0.25)" }}>
-        GESTI?N OPERATIVA
-      </span>
-      {disabled ? (
-        <span className="absolute bottom-1.5 right-2 text-[8px] font-bold tracking-[0.14em] text-white/45 uppercase">Solo supremo</span>
-      ) : null}
-    </button>
+      bloqueado={!!disabled}
+      hint="abrir GESTION OPERATIVA"
+    />
   );
 }
 
@@ -368,18 +347,19 @@ const place = (r: Rect): CSSProperties => ({ position: "absolute", left: r.x, to
 const R = {
   // Pedido del dueño: BASE / NUCLEO ocupa el lugar que antes tenía
   // STOCK GENERAL, arriba de la columna de MÓDULOS DEL SISTEMA.
-  panelMod: { x: 16, y: 8, w: 300, h: 282 },
-  base: { x: 32, y: 44, w: 268, h: 70 },
-  // Gestión Operativa: al lado DERECHO de BASE / NUCLEO (pedido del dueño).
-  gestionOp: { x: 332, y: 44, w: 268, h: 70 },
-  cotiz: { x: 32, y: 124, w: 268, h: 70 },
-  crm: { x: 32, y: 204, w: 268, h: 70 },
+  panelMod: { x: 16, y: 8, w: 300, h: 362 },
+  // Gestión Operativa: ARRIBA de BASE / NUCLEO, dentro de MÓDULOS DEL SISTEMA
+  // (pedido del dueño).
+  gestionOp: { x: 32, y: 44, w: 268, h: 70 },
+  base: { x: 32, y: 124, w: 268, h: 70 },
+  cotiz: { x: 32, y: 204, w: 268, h: 70 },
+  crm: { x: 32, y: 284, w: 268, h: 70 },
   // Mismo ancho y estilo que el panel de módulos, justo debajo.
   // El panel de automatización ya no aloja el Departamento de Compra
   // (pedido del dueño: se eliminó del Orquestador), así que se achica
   // a una sola tarjeta.
-  panelAuto: { x: 16, y: 300, w: 300, h: 120 },
-  distri: { x: 32, y: 336, w: 268, h: 64 },
+  panelAuto: { x: 16, y: 380, w: 300, h: 120 },
+  distri: { x: 32, y: 416, w: 268, h: 64 },
   // Katuete es la CASA CENTRAL. Ya no se dibuja con el edificio isométrico
   // genérico: el centro y arriba va la FACHADA REAL de la sucursal (foto con
   // fondo transparente). Las otras 3 sucursales van adelante, en una fila.
@@ -571,13 +551,13 @@ export function Orquestador({ user, isSupremo: isSupremoProp, onGoBase, onGoSale
           <p style={{ position: "absolute", left: R.panelMod.x, top: 20, width: R.panelMod.w }} className="text-center text-[13px] font-black tracking-[0.18em] text-white">
             MÓDULOS DEL SISTEMA
           </p>
-          <div style={place(R.base)}><BaseCard onClick={onGoBase} /></div>
           <div style={place(R.gestionOp)}><GestionOperativaCard onClick={esSupremo ? onGoGestion : undefined} disabled={!esSupremo || !onGoGestion} /></div>
+          <div style={place(R.base)}><BaseCard onClick={onGoBase} /></div>
           <div style={place(R.cotiz)}><CotizadorCard onClick={onGoSales} /></div>
           <div style={place(R.crm)}><CrmCard onClick={onGoCrm} /></div>
 
           <div className="rounded-3xl" style={{ ...place(R.panelAuto), ...GLASS }} />
-          <p style={{ position: "absolute", left: R.panelAuto.x, top: 312, width: R.panelAuto.w }} className="text-center text-[11px] font-black tracking-[0.16em] text-white">
+          <p style={{ position: "absolute", left: R.panelAuto.x, top: 392, width: R.panelAuto.w }} className="text-center text-[11px] font-black tracking-[0.16em] text-white">
             AUTOMATIZACIÓN / INTEGRACIÓN
           </p>
           <div style={place(R.distri)}><DistriCard /></div>
@@ -593,8 +573,8 @@ export function Orquestador({ user, isSupremo: isSupremoProp, onGoBase, onGoSale
 
         {/* ═══ CELULAR / TABLET ═══ */}
         <div className="lg:hidden w-full max-w-md px-4 sm:px-6">
-          <div className="h-[76px]"><BaseCard onClick={onGoBase} /></div>
-          <div className="mt-2.5 h-[76px]"><GestionOperativaCard onClick={esSupremo ? onGoGestion : undefined} disabled={!esSupremo || !onGoGestion} /></div>
+          <div className="h-[76px]"><GestionOperativaCard onClick={esSupremo ? onGoGestion : undefined} disabled={!esSupremo || !onGoGestion} /></div>
+          <div className="mt-2.5 h-[76px]"><BaseCard onClick={onGoBase} /></div>
           <Conector />
           <div className="h-[76px]"><CotizadorCard onClick={onGoSales} /></div>
           <Conector color={C_COTIZ} />
