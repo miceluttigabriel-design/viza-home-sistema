@@ -30,6 +30,8 @@ import { toast } from "sonner";
 // (interruptor + ACTUALIZAR). Acá solo entra el Supremo.
 import { CopiasSeguridadControl } from "./copias-seguridad-control";
 import { StockAutoControl } from "./stock-auto-control";
+import { CrearEtiquetaControl } from "./crear-etiqueta-control";
+import { EliminarTodoControl } from "./eliminar-todo-control";
 // Lista de encargados de sucursal con acceso al CRM (la MISMA lista que usa
 // la API /api/crm/ranking para decidir quién ve el CRM). Lib estática y
 // client-safe: no importa Prisma ni la base (ver cabecera del archivo).
@@ -1060,8 +1062,9 @@ export function GestionAccesos({ user, onGoSales, onGoAdmin, onGoOrquestador }: 
       </header>
 
       <main className="max-w-[1800px] mx-auto px-4 sm:px-6 lg:px-8 py-6 space-y-5">
-        {/* CONTROLES DEL SUPREMO (pedido del dueño): COPIAS DE SEGURIDAD y
-            STOCK AUTOMATICO vivían en la barra de LA BASE; se mudaron acá,
+        {/* CONTROLES DEL SUPREMO (pedido del dueño): COPIAS DE SEGURIDAD,
+            STOCK AUTOMATICO, CREAR ETIQUETA y ELIMINAR TODO vivían en la
+            barra de LA BASE; se mudaron acá,
             a GESTION OPERATIVA, donde solo entra el Supremo, y la Base
             gana espacio. Misma lógica y mismas APIs de siempre. */}
         <section className="bg-white rounded-xl p-4 border border-stone-200 shadow-sm">
@@ -1069,13 +1072,16 @@ export function GestionAccesos({ user, onGoSales, onGoAdmin, onGoOrquestador }: 
             Controles del Supremo
           </h2>
           <p className="text-xs text-stone-500 mt-1">
-            Copias de seguridad automáticas y actualización automática de stock.
-            Solo vos ves y movés estos interruptores.
+            Copias de seguridad automáticas, actualización automática de stock,
+            etiquetas y borrado total de la base. Solo vos ves y usás estos controles.
           </p>
           <div className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-2">
             <CopiasSeguridadControl />
             <span className="hidden sm:block h-5 w-px bg-stone-200" />
             <StockAutoControl />
+            <span className="hidden sm:block h-5 w-px bg-stone-200" />
+            <CrearEtiquetaControl />
+            <EliminarTodoControl />
           </div>
         </section>
 
