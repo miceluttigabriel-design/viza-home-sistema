@@ -5,8 +5,10 @@
 //                            corrida + si la PC del robot esta dando senal.
 //  PUT  /api/stock-auto   -> mueve el interruptor. Body: { "habilitado": true }
 //
-//  Solo admin / supremo_admin (NUNCA usuarios de consulta solo lectura). La
-//  misma regla la valida la UI, asi panel y backend deciden siempre igual.
+//  El interruptor se mueve SOLO desde GESTION OPERATIVA (pedido del
+//  duenio): Supremo / viza@viza.com.py, misma regla que COPIAS DE
+//  SEGURIDAD (src/lib/permisos-backup.ts). Los endpoints del robot
+//  (agente/etapa/resultado/turno) siguen con su usuario admin de siempre.
 // ============================================================================
 import { NextRequest, NextResponse } from "next/server";
 import { getServerSession } from "next-auth";
@@ -14,8 +16,8 @@ import { authOptions } from "@/lib/auth";
 import {
   getConfigStockAuto,
   guardarHabilitadoStockAuto,
-  puedeControlarStockAuto,
 } from "@/lib/config-stock-auto";
+import { puedeEditarBackup } from "@/lib/permisos-backup";
 import { getEtapaStockAuto } from "@/lib/stock-auto-etapa";
 
 export const dynamic = "force-dynamic";
@@ -30,7 +32,7 @@ export async function GET() {
     return NextResponse.json({
       ...cfg,
       ...etapa,
-      puedeControlar: puedeControlarStockAuto(
+      puedeControlar: puedeEditarBackup(
         (session.user as any)?.role,
         (session.user as any)?.email
       ),
@@ -49,13 +51,13 @@ export async function PUT(req: NextRequest) {
       return NextResponse.json({ error: "No autorizado" }, { status: 401 });
     }
     if (
-      !puedeControlarStockAuto(
+      !puedeEditarBackup(
         (session.user as any)?.role,
         (session.user as any)?.email
       )
     ) {
       return NextResponse.json(
-        { error: "Solo un usuario ADMIN puede mover el interruptor del stock automatico" },
+        { error: "Solo el Supremo puede mover el interruptor del stock automatico (GESTION OPERATIVA)" },
         { status: 403 }
       );
     }

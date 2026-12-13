@@ -25,6 +25,11 @@ import {
   Trash2,
 } from "lucide-react";
 import { toast } from "sonner";
+// Controles del Supremo mudados desde LA BASE (pedido del dueño):
+// COPIAS DE SEGURIDAD (interruptor + ENVIAR COPIA) y STOCK AUTOMATICO
+// (interruptor + ACTUALIZAR). Acá solo entra el Supremo.
+import { CopiasSeguridadControl } from "./copias-seguridad-control";
+import { StockAutoControl } from "./stock-auto-control";
 // Lista de encargados de sucursal con acceso al CRM (la MISMA lista que usa
 // la API /api/crm/ranking para decidir quién ve el CRM). Lib estática y
 // client-safe: no importa Prisma ni la base (ver cabecera del archivo).
@@ -1055,6 +1060,25 @@ export function GestionAccesos({ user, onGoSales, onGoAdmin, onGoOrquestador }: 
       </header>
 
       <main className="max-w-[1800px] mx-auto px-4 sm:px-6 lg:px-8 py-6 space-y-5">
+        {/* CONTROLES DEL SUPREMO (pedido del dueño): COPIAS DE SEGURIDAD y
+            STOCK AUTOMATICO vivían en la barra de LA BASE; se mudaron acá,
+            a GESTION OPERATIVA, donde solo entra el Supremo, y la Base
+            gana espacio. Misma lógica y mismas APIs de siempre. */}
+        <section className="bg-white rounded-xl p-4 border border-stone-200 shadow-sm">
+          <h2 className="text-[11px] uppercase font-semibold tracking-wide text-stone-500">
+            Controles del Supremo
+          </h2>
+          <p className="text-xs text-stone-500 mt-1">
+            Copias de seguridad automáticas y actualización automática de stock.
+            Solo vos ves y movés estos interruptores.
+          </p>
+          <div className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-2">
+            <CopiasSeguridadControl />
+            <span className="hidden sm:block h-5 w-px bg-stone-200" />
+            <StockAutoControl />
+          </div>
+        </section>
+
         {/* Tarjeta de resumen (Task 76: tarjetas por tipo; Task 139: la
             tarjeta VIP (CRM) pasa a llamarse ESPECIAL (CRM) y se agrega la
             tarjeta VIP al lado — Supremo / Admin / ESPECIAL / VIP / Común) */}

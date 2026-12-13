@@ -15,8 +15,10 @@ import { authOptions } from "@/lib/auth";
 import {
   getConfigStockAuto,
   pedirCorridaStockAuto,
-  puedeControlarStockAuto,
 } from "@/lib/config-stock-auto";
+// El botón ACTUALIZAR vive en GESTION OPERATIVA (pedido del dueño):
+// solo el Supremo / viza@viza.com.py puede pedir la corrida.
+import { puedeEditarBackup } from "@/lib/permisos-backup";
 
 export const dynamic = "force-dynamic";
 
@@ -27,13 +29,13 @@ export async function POST() {
       return NextResponse.json({ error: "No autorizado" }, { status: 401 });
     }
     if (
-      !puedeControlarStockAuto(
+      !puedeEditarBackup(
         (session.user as any)?.role,
         (session.user as any)?.email
       )
     ) {
       return NextResponse.json(
-        { error: "Solo un usuario ADMIN puede pedir la actualizacion de stock" },
+        { error: "Solo el Supremo puede pedir la actualizacion de stock (GESTION OPERATIVA)" },
         { status: 403 }
       );
     }
