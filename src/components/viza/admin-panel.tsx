@@ -750,7 +750,6 @@ export function AdminPanel({ user, isSupremo, onGoOrquestador, modoLectura, onGo
   //     viza@viza.com.py — lista única en src/lib/permisos-cambio.ts).
   // Si la lectura falla, quedan las de siempre y nada se rompe.
   const [tasasCambio, setTasasCambio] = useState<{ cambioRS: number; cambioUS: number }>(TASAS_FRONT_DEFAULT);
-  const [modalTasaOpen, setModalTasaOpen] = useState(false);
   // (El modal de configuracion de % del PEDIDO ESPECIAL se elimino: los %
   // ahora salen solos de la BASE.)
   useEffect(() => {
@@ -1394,21 +1393,6 @@ export function AdminPanel({ user, isSupremo, onGoOrquestador, modoLectura, onGo
         />
       )}
 
-      {/* Modal: TASA DE CAMBIO (Task 87, solo supremo_admin) — montado SOLO
-          cuando está abierto, así arranca limpio en cada apertura. Al
-          aplicar: actualiza las tasas del panel Y recarga la lista de
-          productos para que costos y precios nuevos se vean al instante. */}
-      {modalTasaOpen && (
-        <ModalTasaCambio
-          onClose={() => setModalTasaOpen(false)}
-          tasasActuales={tasasCambio}
-          onAplicadas={(nuevas) => {
-            setTasasCambio(nuevas);
-            fetchProducts();
-          }}
-        />
-      )}
-
       {/* Modal PEDIDO ESPECIAL: ELIMINADO (pedido del duenio). Los % del
           cotizador ahora se estiran SOLOS de la BASE (margenes de los
           productos, ver src/lib/pedido-especial-porcentajes.ts), asi que
@@ -1436,40 +1420,25 @@ export function AdminPanel({ user, isSupremo, onGoOrquestador, modoLectura, onGo
                     TOTAL: {total} productos
                   </span>
                 )}
-                {/* Chip TASA DE CAMBIO ACTIVA (Task 87, pedido del dueño) —
-                    informativo, visible para todos en la Base: muestra el
-                    cambio R$→Gs y US$→Gs que el sistema usa HOY al recalcular
-                    costos. Editable solo por el Supremo y viza@viza.com.py
-                    (botón de al lado, Task 87B). */}
-                <span
-                  className="inline-flex items-center gap-1.5 h-7 px-2.5 rounded-full bg-amber-50 text-amber-800 ring-1 ring-amber-200 text-[11px] font-semibold"
-                  title="Tasa de cambio activa: el sistema la usa para convertir costos cargados en Real y en Dólar a Guaraníes"
-                >
-                  <Coins className="h-3 w-3" />
-                  CAMBIO: R$ {tasasCambio.cambioRS.toLocaleString("es-PY")} · US$ {tasasCambio.cambioUS.toLocaleString("es-PY")}
-                </span>
+                {/* Panel CAMBIO corporativo (pedido del dueño): azul marino
+                    y dorado de la casa, con la edición EMBUTIDA en el propio
+                    panel — el botón TASA DE CAMBIO y su modal se eliminaron
+                    para ganar espacio en la Base. Solo Supremo y
+                    viza@viza.com.py pueden editar (misma lista de siempre,
+                    src/lib/permisos-cambio.ts, validada igual en el backend);
+                    el resto lo ve como mostrador. Al aplicar se recalcula
+                    la base general, con confirmación dentro del panel. */}
+                <PanelCambio
+                  tasas={tasasCambio}
+                  puedeEditar={puedeEditarTasaCambio(user.role, user.email) && !esLectura}
+                  onAplicadas={(nuevas) => {
+                    setTasasCambio(nuevas);
+                    fetchProducts();
+                  }}
+                />
 
                 {/* Separador visual: datos (izquierda) | acciones (derecha) */}
                 <span className="hidden sm:block h-5 w-px bg-stone-200 mx-0.5" />
-                {/* Botón TASA DE CAMBIO (Task 87, pedido del dueño) — Task
-                    87B: SOLO supremo_admin y el email viza@viza.com.py (lista
-                    única en src/lib/permisos-cambio.ts, la misma que valida el
-                    backend). Abre el modal para editar el cambio R$→Gs y
-                    US$→Gs y APLICARLO a la base general (recalcula costos y
-                    precios de los productos cargados en R$ o US$ con las
-                    mismas fórmulas de siempre). */}
-                {puedeEditarTasaCambio(user.role, user.email) && !esLectura && (
-                  <button
-                    id="btn-tasa-cambio"
-                    onClick={() => setModalTasaOpen(true)}
-                    className="h-7 px-2.5 rounded-lg text-white font-bold text-[11px] flex items-center gap-1 hover:brightness-110 transition-colors"
-                    style={{ background: "linear-gradient(135deg, #155789 0%, #1e6ba8 100%)" }}
-                    title="Editar la tasa de cambio (R$→Gs y US$→Gs) y aplicarla a la base general"
-                  >
-                    <Coins className="h-3 w-3" />
-                    TASA DE CAMBIO
-                  </button>
-                )}
                 {/* Boton PEDIDO ESPECIAL (%): ELIMINADO (pedido del duenio).
                     El cotizador del vendedor ya estira los % DIRECTO de la
                     BASE (margenes por proveedor + tipo de producto), asi que
@@ -3063,58 +3032,58 @@ const FilterDropdown = memo(function FilterDropdown({
   );
 });
 
-// ─── MODAL TASA DE CAMBIO (Task 87, pedido del dueño) ───
-// Solo supremo_admin y viza@viza.com.py (Task 87B — el botón de la toolbar
-// solo se muestra para ellos y el backend valida la MISMA lista).
-// Dos pasos adentro del modal:
-//   1) EDITAR: el Supremo pone el cambio R$→Gs y US$→Gs y aprieta
-//      "APLICAR A LA BASE GENERAL".
-//   2) CONFIRMAR: resumen viejo → nuevo + qué se recalcula y qué NO.
-// Al confirmar llama POST /api/config-cambio: guarda las tasas y recalcula
-// la base (productos con costo en R$ o US$, mismas fórmulas de siempre).
-// El padre (onAplicadas) actualiza el chip y recarga la lista de productos.
-function ModalTasaCambio({
-  onClose,
-  tasasActuales,
+// ─── PANEL CAMBIO corporativo con edición embutida (pedido del dueño) ───
+// Reemplaza el chip pelado + botón TASA DE CAMBIO + modal: ahora el propio
+// mostrador es el editor. Azul marino y dorado de la casa, robusto.
+//   · VER:      [monedas] CAMBIO | R$ 1.200 | US$ 6.400 | lápiz
+//   · EDITAR:   los valores se vuelven inputs + APLICAR / cancelar
+//   · CONFIRMAR: resumen viejo → nuevo + SÍ, APLICAR / VOLVER
+// Al confirmar llama POST /api/config-cambio (misma API de siempre):
+// guarda las tasas y recalcula la base general. Solo Supremo y
+// viza@viza.com.py editan (puedeEditar); el backend valida la misma lista.
+function PanelCambio({
+  tasas,
+  puedeEditar,
   onAplicadas,
 }: {
-  onClose: () => void;
-  tasasActuales: { cambioRS: number; cambioUS: number };
+  tasas: { cambioRS: number; cambioUS: number };
+  puedeEditar: boolean;
   onAplicadas: (tasas: { cambioRS: number; cambioUS: number }) => void;
 }) {
-  // El padre monta este componente SOLO cuando el modal está abierto
-  // ({modalTasaOpen && ...}), así que los estados arrancan limpios en
-  // cada apertura — sin effects de reset ni estados sincrónicos.
-  const [rsStr, setRsStr] = useState(String(tasasActuales.cambioRS));
-  const [usStr, setUsStr] = useState(String(tasasActuales.cambioUS));
-  const [etapa, setEtapa] = useState<"editar" | "confirmar">("editar");
+  const [modo, setModo] = useState<"ver" | "editar" | "confirmar">("ver");
+  const [rsStr, setRsStr] = useState("");
+  const [usStr, setUsStr] = useState("");
   const [ocupado, setOcupado] = useState(false);
-  const [errorTxt, setErrorTxt] = useState<string | null>(null);
 
-  // Acepta "1100", "7450,5" y "7450.5" (coma decimal incluida).
-  const parseTasa = (s: string): number | null => {
-    const n = Number(String(s).trim().replace(",", "."));
+  // Acepta "1200", "6400,5" y "6400.5" (coma decimal incluida).
+  const parseTasa = (v: string): number | null => {
+    const n = Number(String(v).trim().replace(",", "."));
     if (!Number.isFinite(n) || n <= 0) return null;
     return n;
   };
-
   const rsNuevo = parseTasa(rsStr);
   const usNuevo = parseTasa(usStr);
   const valido = rsNuevo !== null && usNuevo !== null;
+  const fmt = (n: number) => n.toLocaleString("es-PY");
+
+  const abrirEditor = () => {
+    if (!puedeEditar || ocupado) return;
+    setRsStr(String(tasas.cambioRS));
+    setUsStr(String(tasas.cambioUS));
+    setModo("editar");
+  };
 
   const irAConfirmar = () => {
-    setErrorTxt(null);
     if (!valido) {
-      setErrorTxt("Poné números mayores que 0 para el cambio del Real y del Dólar.");
+      toast.error("Poné números mayores que 0 para el cambio del Real y del Dólar.");
       return;
     }
-    setEtapa("confirmar");
+    setModo("confirmar");
   };
 
   const aplicar = async () => {
     if (ocupado || !valido) return;
     setOcupado(true);
-    setErrorTxt(null);
     const toastId = toast.loading("Aplicando el cambio a la base... (puede tardar un poco)");
     try {
       const res = await fetch("/api/config-cambio", {
@@ -3131,190 +3100,163 @@ function ModalTasaCambio({
         cambioUS: data.tasas?.cambioUS ?? usNuevo!,
       };
       toast.success(
-        `Cambio aplicado: R$ ${aplicadas.cambioRS.toLocaleString("es-PY")} · US$ ${aplicadas.cambioUS.toLocaleString("es-PY")} — ${data.actualizados ?? 0} productos recalculados`,
+        `Cambio aplicado: R$ ${fmt(aplicadas.cambioRS)} · US$ ${fmt(aplicadas.cambioUS)} — ${data.actualizados ?? 0} productos recalculados`,
         { id: toastId, duration: 6000 }
       );
       onAplicadas(aplicadas);
-      onClose();
+      setModo("ver");
     } catch (error) {
-      toast.error(`Error: ${(error as Error).message}`, { id: toastId });
-      setErrorTxt(
-        "No se pudo aplicar el cambio. Si la base es muy grande puede haberse cortado: apretar APLICAR de nuevo completa el trabajo (no se duplica nada)."
+      toast.error(
+        `Error: ${(error as Error).message}. Si la base es muy grande puede haberse cortado: aplicar de nuevo completa el trabajo.`,
+        { id: toastId, duration: 10000 }
       );
+    } finally {
       setOcupado(false);
     }
   };
 
-  const fmt = (n: number) => n.toLocaleString("es-PY");
+  const fondoPanel =
+    "linear-gradient(135deg, #0d3d5e 0%, #155789 55%, #1e6ba8 100%)";
+  const bordeDorado = "1px solid #b89853";
+  const sombraPanel =
+    "0 2px 8px rgba(13,61,94,0.35), inset 0 1px 0 rgba(217,184,107,0.45)";
+
+  if (modo === "ver") {
+    return (
+      <button
+        type="button"
+        onClick={abrirEditor}
+        disabled={!puedeEditar}
+        title={
+          puedeEditar
+            ? "Tasa de cambio activa — clic para editar el cambio R$→Gs y US$→Gs y aplicarlo a la base general"
+            : "Tasa de cambio activa: el sistema la usa para convertir costos cargados en Real y en Dólar a Guaraníes"
+        }
+        className={`inline-flex items-center gap-2.5 h-8 pl-1.5 pr-3 rounded-xl text-[11px] ${
+          puedeEditar ? "cursor-pointer hover:brightness-110 transition-all" : "cursor-default"
+        }`}
+        style={{ background: fondoPanel, border: bordeDorado, boxShadow: sombraPanel }}
+      >
+        <span
+          className="inline-flex h-5 w-5 items-center justify-center rounded-full shrink-0"
+          style={{ background: "linear-gradient(135deg, #b89853 0%, #D9B86B 100%)", color: "#0d3d5e" }}
+        >
+          <Coins className="h-3 w-3" />
+        </span>
+        <span className="font-black tracking-widest" style={{ color: "#D9B86B" }}>
+          CAMBIO
+        </span>
+        <span className="h-4 w-px" style={{ background: "rgba(217,184,107,0.5)" }} />
+        <span className="inline-flex items-baseline gap-1">
+          <span className="font-bold" style={{ color: "#D9B86B" }}>R$</span>
+          <span className="text-[13px] font-black tabular-nums text-white">{fmt(tasas.cambioRS)}</span>
+        </span>
+        <span className="h-4 w-px" style={{ background: "rgba(217,184,107,0.5)" }} />
+        <span className="inline-flex items-baseline gap-1">
+          <span className="font-bold" style={{ color: "#D9B86B" }}>US$</span>
+          <span className="text-[13px] font-black tabular-nums text-white">{fmt(tasas.cambioUS)}</span>
+        </span>
+        {puedeEditar && (
+          <Pencil className="h-3 w-3 shrink-0" style={{ color: "#D9B86B" }} />
+        )}
+      </button>
+    );
+  }
+
+  const inputCls =
+    "h-6 w-[74px] px-1.5 rounded-md bg-white text-[12px] font-black tabular-nums text-stone-900 focus:outline-none focus:ring-2 focus:ring-[#D9B86B]";
 
   return (
-    <div
-      className="fixed inset-0 z-[99990] flex items-center justify-center p-4"
-      style={{ background: "rgba(28, 25, 23, 0.45)" }}
-      onClick={ocupado ? undefined : onClose}
+    <span
+      className="inline-flex items-center gap-2 h-8 pl-1.5 pr-1.5 rounded-xl text-[11px]"
+      style={{ background: fondoPanel, border: bordeDorado, boxShadow: sombraPanel }}
+      onKeyDown={(ev) => {
+        if (ev.key === "Escape" && !ocupado) setModo("ver");
+        if (ev.key === "Enter" && modo === "editar") irAConfirmar();
+      }}
     >
-      <div
-        className="bg-white rounded-2xl shadow-2xl w-full max-w-md max-h-[90vh] overflow-y-auto"
-        onClick={(ev) => ev.stopPropagation()}
+      <span
+        className="inline-flex h-5 w-5 items-center justify-center rounded-full shrink-0"
+        style={{ background: "linear-gradient(135deg, #b89853 0%, #D9B86B 100%)", color: "#0d3d5e" }}
       >
-        {/* Encabezado */}
-        <div className="flex items-center justify-between px-5 py-4 border-b border-stone-200 sticky top-0 bg-white rounded-t-2xl">
-          <h3 className="font-bold text-stone-900 flex items-center gap-2 text-sm">
-            <Coins className="h-4 w-4" style={{ color: "#155789" }} />
-            TASA DE CAMBIO
-          </h3>
+        <Coins className="h-3 w-3" />
+      </span>
+      {modo === "editar" ? (
+        <>
+          <span className="font-black tracking-widest" style={{ color: "#D9B86B" }}>
+            CAMBIO
+          </span>
+          <label className="inline-flex items-center gap-1">
+            <span className="font-bold" style={{ color: "#D9B86B" }}>R$</span>
+            <input
+              autoFocus
+              value={rsStr}
+              onChange={(ev) => setRsStr(ev.target.value)}
+              inputMode="decimal"
+              aria-label="Cambio Real a Guaraní"
+              className={inputCls}
+            />
+          </label>
+          <label className="inline-flex items-center gap-1">
+            <span className="font-bold" style={{ color: "#D9B86B" }}>US$</span>
+            <input
+              value={usStr}
+              onChange={(ev) => setUsStr(ev.target.value)}
+              inputMode="decimal"
+              aria-label="Cambio Dólar a Guaraní"
+              className={inputCls}
+            />
+          </label>
           <button
-            onClick={onClose}
-            disabled={ocupado}
-            className="h-7 w-7 rounded-lg bg-stone-100 hover:bg-stone-200 text-stone-600 flex items-center justify-center transition-colors disabled:opacity-50"
-            title="Cerrar"
+            type="button"
+            onClick={irAConfirmar}
+            disabled={!valido || ocupado}
+            title="Aplicar el cambio nuevo a la base general (recalcula costos y precios en R$ y US$)"
+            className="h-6 px-2.5 rounded-md font-black text-[11px] hover:brightness-110 transition-all disabled:opacity-40 disabled:cursor-not-allowed"
+            style={{ background: "linear-gradient(135deg, #b89853 0%, #D9B86B 100%)", color: "#0d3d5e" }}
           >
-            <X className="h-4 w-4" />
+            APLICAR
           </button>
-        </div>
-
-        <div className="px-5 py-4 space-y-4">
-          {etapa === "editar" ? (
-            <>
-              {/* Explicación corta */}
-              <div className="rounded-lg px-3 py-2.5 bg-sky-50 border border-sky-100 text-xs text-sky-900 leading-relaxed">
-                El sistema usa este cambio para convertir a Guaraníes los costos
-                cargados en <strong>Real</strong> y en <strong>Dólar</strong>. Al
-                aplicar, se recalculan los costos y precios de TODOS los productos
-                con costo en R$ o US$, con las mismas fórmulas de siempre. Los
-                productos con costo cargado directo en Gs <strong>no se tocan</strong>
-                {" "}y los costos de entrada quedan intactos.
-              </div>
-
-              {/* Cambio R$ */}
-              <div>
-                <label className="text-xs font-semibold text-stone-600 block mb-1">
-                  CAMBIO R$ → Gs (Real a Guaraní)
-                </label>
-                <input
-                  value={rsStr}
-                  onChange={(ev) => setRsStr(ev.target.value)}
-                  onKeyDown={(ev) => {
-                    if (ev.key === "Enter") irAConfirmar();
-                  }}
-                  inputMode="decimal"
-                  placeholder="Ej: 1100"
-                  className="w-full h-9 px-3 rounded-lg border border-stone-300 text-sm font-semibold focus:outline-none focus:ring-2 focus:ring-[#1e6ba8] focus:border-transparent"
-                />
-                <p className="text-[11px] text-stone-400 mt-1">
-                  Actual: R$ {fmt(tasasActuales.cambioRS)} por 1 Real
-                </p>
-              </div>
-
-              {/* Cambio US$ */}
-              <div>
-                <label className="text-xs font-semibold text-stone-600 block mb-1">
-                  CAMBIO US$ → Gs (Dólar a Guaraní)
-                </label>
-                <input
-                  value={usStr}
-                  onChange={(ev) => setUsStr(ev.target.value)}
-                  onKeyDown={(ev) => {
-                    if (ev.key === "Enter") irAConfirmar();
-                  }}
-                  inputMode="decimal"
-                  placeholder="Ej: 6000"
-                  className="w-full h-9 px-3 rounded-lg border border-stone-300 text-sm font-semibold focus:outline-none focus:ring-2 focus:ring-[#1e6ba8] focus:border-transparent"
-                />
-                <p className="text-[11px] text-stone-400 mt-1">
-                  Actual: US$ {fmt(tasasActuales.cambioUS)} por 1 Dólar
-                </p>
-              </div>
-
-              {errorTxt && (
-                <div className="rounded-lg px-3 py-2 bg-rose-50 border border-rose-200 text-xs text-rose-800 font-semibold">
-                  {errorTxt}
-                </div>
-              )}
-
-              {/* Botón continuar */}
-              <button
-                onClick={irAConfirmar}
-                disabled={ocupado}
-                className={`w-full h-10 rounded-lg text-white font-bold text-sm flex items-center justify-center gap-2 transition-colors ${
-                  valido ? "hover:brightness-110" : "opacity-50 cursor-not-allowed"
-                }`}
-                style={{ background: "linear-gradient(135deg, #155789 0%, #1e6ba8 100%)" }}
-              >
-                <Coins className="h-4 w-4" />
-                APLICAR A LA BASE GENERAL
-              </button>
-            </>
-          ) : (
-            <>
-              {/* Resumen antes de aplicar */}
-              <div className="rounded-lg px-3 py-2.5 bg-amber-50 border border-amber-200 text-xs text-amber-900 leading-relaxed flex items-start gap-2">
-                <AlertTriangle className="h-4 w-4 shrink-0 mt-0.5" />
-                <span>
-                  Vas a recalcular <strong>TODA la base</strong> con el cambio
-                  nuevo. Los precios de los presupuestos NUEVOS salen con los
-                  valores recalculados; los presupuestos ya guardados quedan
-                  como están.
-                </span>
-              </div>
-
-              <div className="rounded-lg border border-stone-200 divide-y divide-stone-100 overflow-hidden">
-                <div className="flex items-center justify-between px-3 py-2 text-sm">
-                  <span className="font-semibold text-stone-600">Real (R$ → Gs)</span>
-                  <span className="font-mono text-xs">
-                    <span className="text-stone-400">{fmt(tasasActuales.cambioRS)}</span>
-                    <span className="mx-1.5 text-stone-300">→</span>
-                    <span className="font-bold text-stone-900">{fmt(rsNuevo!)}</span>
-                  </span>
-                </div>
-                <div className="flex items-center justify-between px-3 py-2 text-sm">
-                  <span className="font-semibold text-stone-600">Dólar (US$ → Gs)</span>
-                  <span className="font-mono text-xs">
-                    <span className="text-stone-400">{fmt(tasasActuales.cambioUS)}</span>
-                    <span className="mx-1.5 text-stone-300">→</span>
-                    <span className="font-bold text-stone-900">{fmt(usNuevo!)}</span>
-                  </span>
-                </div>
-              </div>
-
-              <p className="text-[11px] text-stone-500 leading-relaxed">
-                Se recalculan: sub-costo, Costo Prod., márgenes y precios de los
-                productos con costo en R$ o US$. NO se tocan: los costos de
-                entrada, los productos con costo en Gs, las etiquetas, el stock
-                ni los registros. Si se corta la conexión a mitad, apretar
-                APLICAR de nuevo completa el trabajo.
-              </p>
-
-              {errorTxt && (
-                <div className="rounded-lg px-3 py-2 bg-rose-50 border border-rose-200 text-xs text-rose-800 font-semibold">
-                  {errorTxt}
-                </div>
-              )}
-
-              <div className="flex gap-2">
-                <button
-                  onClick={() => setEtapa("editar")}
-                  disabled={ocupado}
-                  className="flex-1 h-10 rounded-lg bg-stone-100 hover:bg-stone-200 text-stone-700 font-bold text-sm transition-colors disabled:opacity-50"
-                >
-                  VOLVER
-                </button>
-                <button
-                  onClick={aplicar}
-                  disabled={ocupado}
-                  className={`flex-1 h-10 rounded-lg text-white font-bold text-sm flex items-center justify-center gap-2 transition-colors ${
-                    ocupado ? "opacity-60 cursor-wait" : "hover:brightness-110"
-                  }`}
-                  style={{ background: "linear-gradient(135deg, #166534 0%, #15803d 100%)" }}
-                >
-                  <Check className="h-4 w-4" />
-                  {ocupado ? "APLICANDO..." : "SÍ, APLICAR"}
-                </button>
-              </div>
-            </>
-          )}
-        </div>
-      </div>
-    </div>
+          <button
+            type="button"
+            onClick={() => setModo("ver")}
+            disabled={ocupado}
+            title="Cancelar"
+            className="h-6 w-6 rounded-md flex items-center justify-center text-white/80 hover:text-white hover:bg-white/10 transition-colors disabled:opacity-40"
+          >
+            <X className="h-3.5 w-3.5" />
+          </button>
+        </>
+      ) : (
+        <>
+          <span className="font-bold text-white whitespace-nowrap">
+            ¿Recalcular toda la base?
+          </span>
+          <span className="tabular-nums whitespace-nowrap" style={{ color: "#D9B86B" }}>
+            R$ {fmt(tasas.cambioRS)} → <strong className="text-white">{fmt(rsNuevo!)}</strong>
+            {"  ·  "}
+            US$ {fmt(tasas.cambioUS)} → <strong className="text-white">{fmt(usNuevo!)}</strong>
+          </span>
+          <button
+            type="button"
+            onClick={aplicar}
+            disabled={ocupado}
+            className="h-6 px-2.5 rounded-md font-black text-[11px] flex items-center gap-1 hover:brightness-110 transition-all disabled:opacity-60 disabled:cursor-wait"
+            style={{ background: "linear-gradient(135deg, #166534 0%, #15803d 100%)", color: "#ffffff" }}
+          >
+            <Check className="h-3 w-3" />
+            {ocupado ? "APLICANDO..." : "SÍ, APLICAR"}
+          </button>
+          <button
+            type="button"
+            onClick={() => setModo("editar")}
+            disabled={ocupado}
+            className="h-6 px-2 rounded-md font-bold text-[11px] text-white/85 hover:text-white hover:bg-white/10 transition-colors disabled:opacity-40"
+          >
+            VOLVER
+          </button>
+        </>
+      )}
+    </span>
   );
 }
