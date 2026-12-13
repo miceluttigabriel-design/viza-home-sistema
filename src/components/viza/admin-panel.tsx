@@ -1132,6 +1132,22 @@ export function AdminPanel({ user, isSupremo, onGoOrquestador, modoLectura, onGo
       });
       if (!res.ok) throw new Error("Error");
       const data = await res.json();
+      // REGLA DEL DUEÑO: QUEMA STOCK / DESCONTINUADO con saldo cero se
+      // elimina de la Base — la fila sale de la pantalla al instante.
+      if (data.eliminado) {
+        setProducts((ps) => ps.filter((p) => p.id !== product.id));
+        setTotal((t) => Math.max(0, t - 1));
+        setDirty((d) => {
+          const newDirty = { ...d };
+          delete newDirty[product.id];
+          return newDirty;
+        });
+        toast.warning(
+          `${product.sku} eliminado de la Base: QUEMA STOCK / DESCONTINUADO con saldo cero (regla del dueño)`,
+          { duration: 8000 }
+        );
+        return;
+      }
       // Actualizar el producto en la lista con los datos nuevos
       setProducts((ps) =>
         ps.map((p) => (p.id === product.id ? { ...p, ...data.product } : p))
@@ -2068,7 +2084,17 @@ tr.fila-etiquetada-${e.id}:hover td {
                                 // Actualizar el producto en la lista con los datos nuevos
                                 // (incluye ultimaEdicionAt y ultimaEdicionPor para el badge)
                                 const data = await res.json();
-                                if (data.product) {
+                                // REGLA DEL DUEÑO: QUEMA STOCK / DESCONTINUADO
+                                // con saldo cero se elimina de la Base en el
+                                // acto — la fila sale de la pantalla.
+                                if (data.eliminado) {
+                                  setProducts((ps) => ps.filter((prod) => prod.id !== p.id));
+                                  setTotal((t) => Math.max(0, t - 1));
+                                  toast.warning(
+                                    `${p.sku} eliminado de la Base: QUEMA STOCK / DESCONTINUADO con saldo cero (regla del dueño)`,
+                                    { duration: 8000 }
+                                  );
+                                } else if (data.product) {
                                   setProducts((ps) =>
                                     ps.map((prod) =>
                                       prod.id === p.id ? { ...prod, ...data.product } : prod

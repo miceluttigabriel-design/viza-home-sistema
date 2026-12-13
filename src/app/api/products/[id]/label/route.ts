@@ -4,6 +4,7 @@ import { getServerSession } from "next-auth";
 import { authOptions } from "@/lib/auth";
 import { esEmailSoloLectura } from "@/lib/usuarios-consulta";
 import { existeEtiquetaCreada } from "@/lib/etiquetas";
+import { eliminarQuemaDescontinuadoSinStock } from "@/lib/regla-quema-descontinuado";
 
 // Valores válidos de etiqueta de color (las 4 fijas de siempre).
 // Task 84: además se acepta el id de una etiqueta CREADA por el supremo
@@ -88,9 +89,19 @@ export async function PATCH(
       },
     });
 
+    // REGLA DEL DUEÑO: si la fila quedó QUEMA STOCK / DESCONTINUADO y el
+    // saldo es cero, el producto se elimina de la Base en el acto
+    // (cualquier código). La pantalla avisa y saca la fila.
+    let eliminado = false;
+    if (color === "dorado" || color === "rojo") {
+      const regla = await eliminarQuemaDescontinuadoSinStock(true);
+      eliminado = regla.eliminadosIds.includes(id);
+    }
+
     return NextResponse.json({
       ok: true,
       product: updated,
+      eliminado,
     });
   } catch (error) {
     console.error("Error actualizando etiqueta de color:", error);

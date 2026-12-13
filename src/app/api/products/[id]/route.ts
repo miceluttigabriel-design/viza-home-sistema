@@ -16,6 +16,7 @@ import {
 import { guardarCapacidad } from "@/lib/producto-capacidad";
 import { guardarCores } from "@/lib/producto-cores";
 import { guardarMinMax, leerMinMax } from "@/lib/producto-minmax";
+import { eliminarQuemaDescontinuadoSinStock } from "@/lib/regla-quema-descontinuado";
 
 // Recalcula los campos derivados según las fórmulas del Excel.
 // Task 87: las tasas ya NO están fijas acá — vienen de la TasaCambio
@@ -343,7 +344,16 @@ export async function PUT(
       productSalida.stockMax = minMaxSalida.max;
     }
 
-    return NextResponse.json({ product: productSalida });
+    // REGLA DEL DUEÑO: QUEMA STOCK / DESCONTINUADO con saldo cero se
+    // elimina de la Base. Si esta edición dejó el stock en cero y el
+    // producto tiene esa etiqueta, se borra y la pantalla saca la fila.
+    let eliminado = false;
+    if (body.stock !== undefined && Number(updated.stock) <= 0) {
+      const regla = await eliminarQuemaDescontinuadoSinStock(true);
+      eliminado = regla.eliminadosIds.includes(id);
+    }
+
+    return NextResponse.json({ product: productSalida, eliminado });
   } catch (error) {
     console.error("Error actualizando producto:", error);
     return NextResponse.json(

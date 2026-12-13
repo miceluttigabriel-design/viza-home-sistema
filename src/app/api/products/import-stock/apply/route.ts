@@ -12,6 +12,7 @@ import { getTasasCambio, TASAS_DEFAULT, TasasCambio } from "@/lib/tasas-cambio";
 import { guardarStockPorSucursal, type GuardarSaldosResultado } from "@/lib/stock-sucursal"; // Task 98
 import { registrarImportacionStock } from "@/lib/stock-import-log"; // Task 105
 import { esCodigoBajoSinSaldo } from "@/lib/regla-codigo-saldo";
+import { eliminarQuemaDescontinuadoSinStock } from "@/lib/regla-quema-descontinuado";
 import { Prisma } from "@prisma/client";
 import {
   computeDbMarginStats,
@@ -888,6 +889,11 @@ export async function POST(req: NextRequest) {
       // El cuadrito informativo jamás rompe la importación.
     }
 
+    // REGLA DEL DUEÑO: QUEMA STOCK / DESCONTINUADO que quedó con saldo
+    // cero se elimina de la Base, cualquier código (abajo o arriba de
+    // 100.000; manda por encima de la conservación de códigos altos).
+    const reglaQuema = await eliminarQuemaDescontinuadoSinStock(true);
+
     return NextResponse.json({
       ok: true,
       creados,
@@ -898,7 +904,8 @@ export async function POST(req: NextRequest) {
       costosProtegidos,
       margenesAutomaticas,
       conSafraAutomatica,
-      eliminados,
+      eliminados: eliminados + reglaQuema.eliminados,
+      eliminadosQuemaDescontinuado: reglaQuema.eliminados,
       puestosEnCero,
       huerfanosCount,
       omitidos,

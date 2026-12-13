@@ -13,6 +13,7 @@ import {
   margenMayoristaVacia,
 } from "@/lib/margen-mayorista";
 import { rellenarMargenMayoristaVacios } from "@/lib/margen-mayorista-server";
+import { eliminarQuemaDescontinuadoSinStock } from "@/lib/regla-quema-descontinuado";
 import { guardarCapacidad, idsPorCapacidad, leerCapacidades } from "@/lib/producto-capacidad";
 import { guardarCores, idsPorCores, leerCores } from "@/lib/producto-cores";
 import { guardarMinMax, leerMinMax } from "@/lib/producto-minmax";
@@ -78,6 +79,14 @@ export async function GET(req: NextRequest) {
     // interno de 10 min; jamás pisa una mayorista ya cargada.
     if (veBaseCompleta) {
       await rellenarMargenMayoristaVacios();
+    }
+
+    // REGLA DEL DUEÑO: QUEMA STOCK / DESCONTINUADO con saldo cero se
+    // elimina de la Base (cualquier código, abajo o arriba de 100.000).
+    // Se limpia al abrir LA BASE, solo con sesión admin/supremo y con
+    // freno interno de 10 min. Ver src/lib/regla-quema-descontinuado.ts.
+    if (rolSesion === "admin" || rolSesion === "supremo_admin") {
+      await eliminarQuemaDescontinuadoSinStock();
     }
 
     const where: Record<string, unknown> = {};
