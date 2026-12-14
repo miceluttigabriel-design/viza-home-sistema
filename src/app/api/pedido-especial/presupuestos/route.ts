@@ -42,7 +42,7 @@ import {
   crearPresupuesto,
   aprobarPresupuesto,
   verificarPresupuesto,
-  validarDatosPresupuesto,
+  validarDatosPresupuestoConError,
   borrarTodosPresupuestos,
 } from "@/lib/pedido-especial-presupuestos";
 
@@ -100,10 +100,11 @@ export async function POST(req: Request) {
       );
     }
     const body = await req.json().catch(() => null);
-    const datos = validarDatosPresupuesto(body);
+    const { datos, error: errorDatos } =
+      validarDatosPresupuestoConError(body);
     if (!datos) {
       return NextResponse.json(
-        { error: "Faltan datos del pedido (proveedor, tipo, descripción, costo o plan)." },
+        { error: errorDatos || "Faltan datos del pedido." },
         { status: 400 }
       );
     }

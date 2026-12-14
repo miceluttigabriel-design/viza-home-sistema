@@ -36,8 +36,12 @@
 import { db } from "@/lib/db";
 import {
   calcularPedidoEspecial,
+  diasDesdeEmision,
   diasHastaFecha,
   esMotoCheque,
+  fechaISOValida,
+  MAX_MESES_SAFRA,
+  refuerzoFueraDePlazo,
   type PlanPedidoEspecial,
   type FilaCronogramaEspecial,
   type ChequeEspecial,
@@ -70,6 +74,9 @@ const esErrorTablaFaltante = (error: unknown): boolean => {
   return code === "P2021" || code === "P2022";
 };
 
+const esErrorDuplicado = (error: unknown): boolean =>
+  (error as { code?: string } | null)?.code === "P2002";
+
 // Estado por instancia de serverless (evita repetir el DDL en cada request).
 let estadoTabla: "desconocida" | "lista" | "sinDDL" = "desconocida";
 
@@ -78,9 +85,11 @@ let estadoTabla: "desconocida" | "lista" | "sinDDL" = "desconocida";
 // MISMOS nombres de tabla/columna/índice que generaría `npx prisma db
 // push` con el schema del repo, así que correr el db push después no ve
 // ninguna diferencia.
-export async function ensureTablaPedidoEspecialPresupuestos(): Promise<boolean> {
-  if (estadoTabla === "lista") return true;
-  if (estadoTabla === "sinDDL") return false;
+export async function ensureTablaPedidoEspecialPresupuestos(
+  forzar = false
+): Promise<boolean> {
+  if (!forzar && estadoTabla === "lista") return true;
+  if (!forzar && estadoTabla === "sinDDL") return false;
   try {
     await db.$executeRawUnsafe(
       `CREATE TABLE IF NOT EXISTS "PedidoEspecialPresupuesto" (
@@ -118,6 +127,12 @@ export async function ensureTablaPedidoEspecialPresupuestos(): Promise<boolean> 
          "estado" TEXT NOT NULL DEFAULT 'GENERADO',
          "idCtr" TEXT NOT NULL DEFAULT '',
          "fechaAprobado" TIMESTAMP(3),
+         "fechaVerificado" TIMESTAMP(3),
+         "verificadoPorEmail" TEXT NOT NULL DEFAULT '',
+         "verificadoPorNombre" TEXT NOT NULL DEFAULT '',
+         "ordenGenerada" BOOLEAN NOT NULL DEFAULT FALSE,
+         "ordenNumero" TEXT NOT NULL DEFAULT '',
+         "ordenFecha" TIMESTAMP(3),
          "createdAt" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
          "updatedAt" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
          CONSTRAINT "PedidoEspecialPresupuesto_pkey" PRIMARY KEY ("id")
@@ -135,64 +150,28 @@ export async function ensureTablaPedidoEspecialPresupuestos(): Promise<boolean> 
       `CREATE INDEX IF NOT EXISTS "PedidoEspecialPresupuesto_sucursal_idx"
        ON "PedidoEspecialPresupuesto"("sucursal")`
     );
-    // Task 113 v8 (GRUPO + CLIENTE, pedido del dueño): la tabla ya existente
-    // recibe las columnas nuevas SOLAS, idempotentes y sin tocar datos.
-    try {
+    // Columnas agregadas en versiones posteriores: si la tabla ya
+    // existía, se completan solas. NO se tragan errores acá: si un
+    // ALTER falla, ensure devuelve false y el guardado reintenta con
+    // reparación forzada en vez de fallar siempre con P2022.
+    const columnasNuevas = [
+      `"grupo" TEXT NOT NULL DEFAULT ''`,
+      `"clienteNombre" TEXT NOT NULL DEFAULT ''`,
+      `"clienteTelefono" TEXT NOT NULL DEFAULT ''`,
+      `"clienteDocumento" TEXT NOT NULL DEFAULT ''`,
+      `"clienteObservaciones" TEXT NOT NULL DEFAULT ''`,
+      `"idCtr" TEXT NOT NULL DEFAULT ''`,
+      `"fechaVerificado" TIMESTAMP(3)`,
+      `"verificadoPorEmail" TEXT NOT NULL DEFAULT ''`,
+      `"verificadoPorNombre" TEXT NOT NULL DEFAULT ''`,
+      `"ordenGenerada" BOOLEAN NOT NULL DEFAULT FALSE`,
+      `"ordenNumero" TEXT NOT NULL DEFAULT ''`,
+      `"ordenFecha" TIMESTAMP(3)`,
+    ];
+    for (const columna of columnasNuevas) {
       await db.$executeRawUnsafe(
-        `ALTER TABLE "PedidoEspecialPresupuesto" ADD COLUMN IF NOT EXISTS "grupo" TEXT NOT NULL DEFAULT ''`
+        `ALTER TABLE "PedidoEspecialPresupuesto" ADD COLUMN IF NOT EXISTS ${columna}`
       );
-      await db.$executeRawUnsafe(
-        `ALTER TABLE "PedidoEspecialPresupuesto" ADD COLUMN IF NOT EXISTS "clienteNombre" TEXT NOT NULL DEFAULT ''`
-      );
-      await db.$executeRawUnsafe(
-        `ALTER TABLE "PedidoEspecialPresupuesto" ADD COLUMN IF NOT EXISTS "clienteTelefono" TEXT NOT NULL DEFAULT ''`
-      );
-      await db.$executeRawUnsafe(
-        `ALTER TABLE "PedidoEspecialPresupuesto" ADD COLUMN IF NOT EXISTS "clienteDocumento" TEXT NOT NULL DEFAULT ''`
-      );
-      await db.$executeRawUnsafe(
-        `ALTER TABLE "PedidoEspecialPresupuesto" ADD COLUMN IF NOT EXISTS "clienteObservaciones" TEXT NOT NULL DEFAULT ''`
-      );
-    } catch {
-      // Mismo escudo de siempre: sin estas columnas las lecturas devuelven
-      // lista vacía (P2022) y el resto del sistema sigue funcionando.
-    }
-    // Task 113 v5 (ID CTR): si la tabla YA existía (deploys anteriores),
-    // la columna nueva se agrega SOLA. ADD COLUMN IF NOT EXISTS es
-    // idempotente e inofensivo — jamás toca datos existentes.
-    try {
-      await db.$executeRawUnsafe(
-        `ALTER TABLE "PedidoEspecialPresupuesto" ADD COLUMN IF NOT EXISTS "idCtr" TEXT NOT NULL DEFAULT ''`
-      );
-    } catch {
-      // ALTER fallido no invalida la tabla: las lecturas devuelven lista
-      // vacía (P2022) y el sistema sigue funcionando igual.
-    }
-    // Task 113 v6 (VERIFICADO + ORDEN DE COMPRA, pedido del dueño): el
-    // encargado marca VERIFICADO el APROBADO y después genera la ORDEN
-    // DE COMPRA. Mismo escudo: ALTERs idempotentes, nunca tocan datos.
-    try {
-      await db.$executeRawUnsafe(
-        `ALTER TABLE "PedidoEspecialPresupuesto" ADD COLUMN IF NOT EXISTS "fechaVerificado" TIMESTAMP(3)`
-      );
-      await db.$executeRawUnsafe(
-        `ALTER TABLE "PedidoEspecialPresupuesto" ADD COLUMN IF NOT EXISTS "verificadoPorEmail" TEXT NOT NULL DEFAULT ''`
-      );
-      await db.$executeRawUnsafe(
-        `ALTER TABLE "PedidoEspecialPresupuesto" ADD COLUMN IF NOT EXISTS "verificadoPorNombre" TEXT NOT NULL DEFAULT ''`
-      );
-      await db.$executeRawUnsafe(
-        `ALTER TABLE "PedidoEspecialPresupuesto" ADD COLUMN IF NOT EXISTS "ordenGenerada" BOOLEAN NOT NULL DEFAULT FALSE`
-      );
-      await db.$executeRawUnsafe(
-        `ALTER TABLE "PedidoEspecialPresupuesto" ADD COLUMN IF NOT EXISTS "ordenNumero" TEXT NOT NULL DEFAULT ''`
-      );
-      await db.$executeRawUnsafe(
-        `ALTER TABLE "PedidoEspecialPresupuesto" ADD COLUMN IF NOT EXISTS "ordenFecha" TIMESTAMP(3)`
-      );
-    } catch {
-      // Igual que arriba: sin esas columnas las lecturas devuelven vacío
-      // y el resto del sistema sigue funcionando.
     }
     estadoTabla = "lista";
     return true;
@@ -444,8 +423,13 @@ export interface DatosPresupuestoEntrada {
   fechaEmision: string; // "hoy" del dispositivo del vendedor (ISO)
 }
 
-// Valida el payload de POST. Devuelve los datos limpios o null.
-export function validarDatosPresupuesto(body: any): DatosPresupuestoEntrada | null {
+// Valida el payload de POST con el motivo exacto para mostrarle al
+// vendedor (antes todo caía en un error genérico y parecía que guardar
+// "siempre fallaba" sin saber qué corregir).
+export function validarDatosPresupuestoConError(body: any): {
+  datos: DatosPresupuestoEntrada | null;
+  error: string | null;
+} {
   const proveedor = String(body?.proveedor ?? "").trim().slice(0, 80);
   const grupo = String(body?.grupo ?? "").trim().slice(0, 120);
   const tipoProducto = String(body?.tipoProducto ?? "").trim().slice(0, 80);
@@ -458,15 +442,22 @@ export function validarDatosPresupuesto(body: any): DatosPresupuestoEntrada | nu
     .slice(0, 500);
   // GRUPO es el selector principal y el TIPO quedó OPCIONAL: se exige al
   // menos uno de los dos (más proveedor, descripción y nombre del cliente).
-  if (!proveedor || !descripcion || !clienteNombre) return null;
-  if (!grupo && !tipoProducto) return null;
+  if (!proveedor) return { datos: null, error: "Elegí el proveedor del pedido." };
+  if (!grupo && !tipoProducto)
+    return { datos: null, error: "Elegí el GRUPO o el tipo de producto." };
+  if (!descripcion)
+    return { datos: null, error: "Escribí la descripción del producto." };
+  if (!clienteNombre)
+    return { datos: null, error: "Escribí el nombre del cliente." };
 
   const modoCosto = body?.modoCosto === "usd" ? "usd" : "gs";
   const costo = Number(body?.costo);
-  if (!Number.isFinite(costo) || costo <= 0) return null;
+  if (!Number.isFinite(costo) || costo <= 0)
+    return { datos: null, error: "Cargá un costo mayor a cero." };
 
   const plan = String(body?.plan ?? "") as PlanPedidoEspecial;
-  if (!PLANES_VALIDOS.has(plan)) return null;
+  if (!PLANES_VALIDOS.has(plan))
+    return { datos: null, error: "Elegí un tipo de plan válido." };
 
   const cuotas = Math.max(1, Math.min(30, Math.floor(Number(body?.cuotas) || 1)));
   // Entrega inicial OPCIONAL del plan CUOTAS CON ENTREGA (Gs). 0/vacío =
@@ -485,7 +476,11 @@ export function validarDatosPresupuesto(body: any): DatosPresupuestoEntrada | nu
         .filter((f) => /^\d{4}-\d{2}-\d{2}$/.test(f))
         .slice(0, 18)
     : [];
-  if (plan === "safra" && safraFechas.length === 0) return null;
+  if (plan === "safra" && safraFechas.length === 0)
+    return {
+      datos: null,
+      error: "Agregá al menos un refuerzo SAFRA con su fecha de pago.",
+    };
   const chequesCantidad = Math.max(1, Math.min(20, Math.floor(Number(body?.chequesCantidad) || 1)));
   const chequesFechas = Array.isArray(body?.chequesFechas)
     ? (body.chequesFechas as unknown[])
@@ -493,11 +488,34 @@ export function validarDatosPresupuesto(body: any): DatosPresupuestoEntrada | nu
         .filter((f) => /^\d{4}-\d{2}-\d{2}$/.test(f))
         .slice(0, 20)
     : [];
-  const fechaEmision = /^\d{4}-\d{2}-\d{2}$/.test(String(body?.fechaEmision || ""))
+  const fechaEmision = fechaISOValida(String(body?.fechaEmision || ""))
     ? String(body.fechaEmision)
     : "";
 
+  if (plan === "cuotas_sin_entrega" && !fechaISOValida(fechaInicioPago)) {
+    return {
+      datos: null,
+      error: "Elegí la fecha de inicio de pago de CUOTAS SIN ENTREGA.",
+    };
+  }
+  if (plan === "safra" && safraFechas.some((f) => !fechaISOValida(f))) {
+    return { datos: null, error: "Revisá las fechas de los refuerzos SAFRA." };
+  }
+  if (plan === "cheque") {
+    if (chequesFechas.length !== chequesCantidad) {
+      return {
+        datos: null,
+        error: `Generá las fechas de los ${chequesCantidad} cheques antes de guardar.`,
+      };
+    }
+    if (chequesFechas.some((f) => !fechaISOValida(f))) {
+      return { datos: null, error: "Revisá las fechas de los cheques." };
+    }
+  }
+
   return {
+    error: null,
+    datos: {
     proveedor,
     grupo,
     tipoProducto,
@@ -515,10 +533,17 @@ export function validarDatosPresupuesto(body: any): DatosPresupuestoEntrada | nu
     safraEntrada,
     safraMeses,
     safraFechas,
-    chequesCantidad,
-    chequesFechas,
-    fechaEmision,
+      chequesCantidad,
+      chequesFechas,
+      fechaEmision,
+    },
   };
+}
+
+export function validarDatosPresupuesto(
+  body: any
+): DatosPresupuestoEntrada | null {
+  return validarDatosPresupuestoConError(body).datos;
 }
 
 // Resultado de CREAR: ok + fila, o error con mensaje para el vendedor.
@@ -542,51 +567,46 @@ export async function crearPresupuesto(
   usuario: { id: string; email: string; nombre: string }
 ): Promise<ResultadoCreacion> {
   try {
-    // 1) % de la BASE para la combinación (con respaldo del panel del
-    //    admin solo si algún % no aparece en la BASE). Respaldo doble:
-    //    si la consulta de la BASE falla, usa la config cargada (o ceros).
-    let porc: {
-      pctContado: number;
-      pct1A6: number;
-      pct7A13: number;
-      pct14A30: number;
-      pctTecnico: number;
-      pctSafra: number;
-    };
-    try {
-      porc = await porcentajesDeLaBase(
-        datos.proveedor,
-        datos.grupo ?? "",
-        datos.tipoProducto
-      );
-    } catch {
-      const combinaciones = await listarCombinaciones();
-      const comb = combinaciones.find(
+    // 1) % de la BASE + respaldo del panel + tasa + sucursal, en
+    // paralelo para que guardar sea fluido. Antes el servidor NO pasaba
+    // el respaldo de la config: si un % no salía de la BASE, la pantalla
+    // calculaba con el respaldo y el servidor recalculaba distinto
+    // (o directamente rechazaba el guardado).
+    const normalizar = (v: string) =>
+      String(v || "").trim().replace(/\s+/g, " ").toUpperCase();
+    const [combinaciones, tasas, mapaSucursales] = await Promise.all([
+      listarCombinaciones().catch(() => []),
+      getTasasCambio(),
+      leerMapaSucursales().catch(() => new Map<string, string>()),
+    ]);
+    const combRespaldo =
+      combinaciones.find(
         (c) =>
-          c.proveedor === datos.proveedor && c.tipoProducto === datos.tipoProducto
+          normalizar(c.proveedor) === normalizar(datos.proveedor) &&
+          normalizar(c.tipoProducto) === normalizar(datos.tipoProducto)
+      ) ||
+      combinaciones.find(
+        (c) => normalizar(c.proveedor) === normalizar(datos.proveedor)
       );
-      porc = comb
-        ? {
-            pctContado: comb.pctContado,
-            pct1A6: comb.pct1A6,
-            pct7A13: comb.pct7A13,
-            pct14A30: comb.pct14A30,
-            pctTecnico: comb.pctTecnico,
-            pctSafra: comb.pctSafra,
-          }
-        : {
-            pctContado: 0,
-            pct1A6: 0,
-            pct7A13: 0,
-            pct14A30: 0,
-            pctTecnico: 0,
-            pctSafra: 0,
-          };
-    }
-
-    // 2) Tasa activa (server-side, con fallback seguro a 6000).
-    const tasas = await getTasasCambio();
+    const respaldo = combRespaldo
+      ? {
+          pctContado: combRespaldo.pctContado,
+          pct1A6: combRespaldo.pct1A6,
+          pct7A13: combRespaldo.pct7A13,
+          pct14A30: combRespaldo.pct14A30,
+          pctTecnico: combRespaldo.pctTecnico,
+          pctSafra: combRespaldo.pctSafra,
+        }
+      : undefined;
+    const porc = await porcentajesDeLaBase(
+      datos.proveedor,
+      datos.grupo ?? "",
+      datos.tipoProducto,
+      respaldo
+    );
     const cambioUS = Number(tasas?.cambioUS) > 0 ? Number(tasas.cambioUS) : 6000;
+    const sucursal =
+      mapaSucursales.get(usuario.email.trim().toLowerCase()) || "";
 
     // 3) Recálculo del servidor con la MISMA fórmula de la pantalla.
     //    "Hoy" = la fecha de emisión del dispositivo del vendedor (así
@@ -626,21 +646,31 @@ export async function crearPresupuesto(
       fechaEmision: datos.fechaEmision || hoyRef.toISOString().slice(0, 10),
     });
     if (!resultado) {
-      return {
-        ok: false,
-        error: "Los datos del plan no cierran (revisá costo, fechas y parámetros).",
-        status: 400,
-      };
-    }
-
-    // 4) Número secuencial del usuario + sucursal del vendedor.
-    const numero = await nextSequentialQuoteNumber("ESPECIAL", usuario.id);
-    let sucursal = "";
-    try {
-      const mapa = await leerMapaSucursales();
-      sucursal = mapa.get(usuario.email.trim().toLowerCase()) || "";
-    } catch {
-      sucursal = "";
+      const emisionRef = fechaISOValida(datos.fechaEmision)
+        ? datos.fechaEmision
+        : hoyRef.toISOString().slice(0, 10);
+      let error = "Los datos del plan no cierran. Revisá costo y parámetros.";
+      if (datos.plan === "cuotas_sin_entrega") {
+        error =
+          diasSinEntrega === null || diasSinEntrega < 0
+            ? "La fecha de inicio de pago no puede ser pasada."
+            : "CUOTAS SIN ENTREGA permite iniciar hasta 60 días desde hoy.";
+      } else if (datos.plan === "cuotas_con_entrega" && datos.entrega > 0) {
+        error =
+          datos.cuotas <= 1
+            ? "Para cargar una entrega personalizada elegí más de 1 cuota."
+            : "La entrega inicial es demasiado alta para este plan. Bajala un poco.";
+      } else if (datos.plan === "safra") {
+        error = datos.safraFechas.some((f) =>
+          refuerzoFueraDePlazo(emisionRef, f)
+        )
+          ? `Las fechas SAFRA deben estar dentro de los ${MAX_MESES_SAFRA} meses desde hoy.`
+          : "La ENTRADA SAFRA debe ser menor al valor al contado del plan.";
+      } else if (datos.plan === "cheque") {
+        error =
+          "Las fechas de los cheques deben estar entre hoy y los próximos 180 días.";
+      }
+      return { ok: false, error, status: 400 };
     }
 
     const detalle: DetallePresupuesto = {
@@ -664,7 +694,9 @@ export async function crearPresupuesto(
       cheques: resultado.cheques,
     };
 
-    const crear = async (): Promise<PresupuestoPedidoEspecial> => {
+    const crear = async (
+      numero: string
+    ): Promise<PresupuestoPedidoEspecial> => {
       const f = await db.pedidoEspecialPresupuesto.create({
         data: {
           numero,
@@ -703,19 +735,47 @@ export async function crearPresupuesto(
       return aFila(f);
     };
 
-    try {
-      return { ok: true, presupuesto: await crear() };
-    } catch (error) {
-      if (!esErrorTablaFaltante(error)) throw error;
-      if (!(await ensureTablaPedidoEspecialPresupuestos())) {
-        return {
-          ok: false,
-          error: "La base todavía no tiene la tabla del historial (se creará sola; probá de nuevo).",
-          status: 503,
-        };
+    // CAUSA RAÍZ de muchos errores al guardar: el número ESPECIAL-XX se
+    // generaba POR USUARIO (cada vendedor arrancaba en ESPECIAL-01),
+    // pero la columna `numero` es ÚNICA global. El segundo vendedor que
+    // guardaba chocaba con P2002 y no podía guardar nunca. Ahora la
+    // secuencia ESPECIAL es GLOBAL y, si quedan números viejos por
+    // usuario, se avanza hasta encontrar uno libre.
+    let tablaReparada = false;
+    for (let intento = 0; intento < 200; intento++) {
+      const numero = await nextSequentialQuoteNumber(
+        "ESPECIAL",
+        "GLOBAL-ESPECIAL"
+      );
+      try {
+        return { ok: true, presupuesto: await crear(numero) };
+      } catch (error) {
+        if (esErrorDuplicado(error)) continue;
+        if (esErrorTablaFaltante(error) && !tablaReparada) {
+          tablaReparada = true;
+          if (!(await ensureTablaPedidoEspecialPresupuestos(true))) {
+            return {
+              ok: false,
+              error:
+                "No se pudo preparar el historial en la base. Probá de nuevo en unos segundos.",
+              status: 503,
+            };
+          }
+          try {
+            return { ok: true, presupuesto: await crear(numero) };
+          } catch (errorReintento) {
+            if (esErrorDuplicado(errorReintento)) continue;
+            throw errorReintento;
+          }
+        }
+        throw error;
       }
-      return { ok: true, presupuesto: await crear() };
     }
+    return {
+      ok: false,
+      error: "No se pudo asignar un número al presupuesto. Probá de nuevo.",
+      status: 503,
+    };
   } catch (error) {
     console.error("crearPresupuesto:", error);
     return { ok: false, error: "No se pudo guardar el presupuesto.", status: 500 };

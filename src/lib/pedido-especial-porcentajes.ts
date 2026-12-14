@@ -306,6 +306,18 @@ export function resolverGrupo(
 
 // Lee los % para UNA combinación proveedor + grupo + tipo (servidor).
 // NUNCA lanza: si la BD falla devuelve ceros (o el respaldo cargado).
+const SELECT_PORCENTAJES = {
+  fabricante: true,
+  categoria: true,
+  tipo: true,
+  marginContado: true,
+  pct1A6: true,
+  pct7A13: true,
+  pct14A30: true,
+  margenTecnico: true,
+  safra: true,
+} as const;
+
 export async function porcentajesDeLaBase(
   fabricante: string,
   grupo: string,
@@ -313,19 +325,40 @@ export async function porcentajesDeLaBase(
   respaldo?: Partial<PorcentajesPedidoEspecial> | null
 ): Promise<PorcentajesPedidoEspecial> {
   try {
+    // Guardar tiene que ser fluido: primero se leen solo los productos
+    // que pueden alimentar la cascada de ESTA combinación. La lectura
+    // completa de la BASE queda solo como respaldo si algún % sigue
+    // en cero y hace falta el promedio global exacto.
+    const condiciones: object[] = [];
+    if (fabricante.trim())
+      condiciones.push({
+        fabricante: { equals: fabricante.trim(), mode: "insensitive" },
+      });
+    if (grupo.trim())
+      condiciones.push({
+        categoria: { equals: grupo.trim(), mode: "insensitive" },
+      });
+    if (tipo.trim())
+      condiciones.push({ tipo: { equals: tipo.trim(), mode: "insensitive" } });
+
+    if (condiciones.length > 0) {
+      const filasRelevantes = await db.product.findMany({
+        where: { fabricante: { not: null }, OR: condiciones },
+        select: SELECT_PORCENTAJES,
+      });
+      const resueltos = resolverGrupo(
+        calcularPromediosPorcentajes(filasRelevantes),
+        fabricante,
+        grupo,
+        tipo,
+        respaldo
+      );
+      if (Object.values(resueltos).every((v) => v > 0)) return resueltos;
+    }
+
     const filas = await db.product.findMany({
       where: { fabricante: { not: null } },
-      select: {
-        fabricante: true,
-        categoria: true,
-        tipo: true,
-        marginContado: true,
-        pct1A6: true,
-        pct7A13: true,
-        pct14A30: true,
-        margenTecnico: true,
-        safra: true,
-      },
+      select: SELECT_PORCENTAJES,
     });
     return resolverGrupo(calcularPromediosPorcentajes(filas), fabricante, grupo, tipo, respaldo);
   } catch (error) {
@@ -352,7 +385,14 @@ export interface ParConPorcentajes extends PorcentajesPedidoEspecial {
 //   · (FAB, "", TIPO)    → solo tipo
 //   · (FAB, "", "")      → promedio del proveedor (si no hay nada más)
 // Task 113 v6: los TIPOS CREADOS por los vendedores también entran.
-export async function mapaPorcentajesDeLaBase(): Promise<ParConPorcentajes[]> {
+let cacheMapa: { hasta: number; datos: ParConPorcentajes[] } | null = null;
+
+export async function mapaPorcentajesDeLaBase(
+  forzarActualizacion = false
+): Promise<ParConPorcentajes[]> {
+  if (!forzarActualizacion && cacheMapa && cacheMapa.hasta > Date.now()) {
+    return cacheMapa.datos;
+  }
   try {
     const [filas, combinaciones, tiposExtra] = await Promise.all([
       db.product.findMany({
@@ -454,6 +494,7 @@ export async function mapaPorcentajesDeLaBase(): Promise<ParConPorcentajes[]> {
         a.grupo.localeCompare(b.grupo) ||
         a.tipo.localeCompare(b.tipo)
     );
+    cacheMapa = { hasta: Date.now() + 60_000, datos: salida };
     return salida;
   } catch (error) {
     console.error("mapaPorcentajesDeLaBase:", error);

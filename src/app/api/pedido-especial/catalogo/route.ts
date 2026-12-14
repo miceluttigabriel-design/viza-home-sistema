@@ -50,7 +50,7 @@ export interface ParCatalogo {
   tipo: string;
 }
 
-export async function GET() {
+export async function GET(req: Request) {
   try {
     const session = await getServerSession(authOptions);
     if (!session) return NextResponse.json({ error: "No autorizado" }, { status: 401 });
@@ -110,7 +110,9 @@ export async function GET() {
     // (promedios reales + cascada por proveedor/grupo + respaldo del
     // panel). NUNCA lanza: en fallo devuelve [] y la pantalla calcula
     // con lo que tenga.
-    const porcentajes = await mapaPorcentajesDeLaBase();
+    const actualizar =
+      new URL(req.url).searchParams.get("actualizar") === "1";
+    const porcentajes = await mapaPorcentajesDeLaBase(actualizar);
 
     return NextResponse.json({
       proveedores,

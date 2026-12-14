@@ -469,28 +469,30 @@ export function PlanEspecial({
   const [combinaciones, setCombinaciones] = useState<CombinacionApi[]>([]);
   const [catalogo, setCatalogo] = useState<CatalogoApi>(CATALOGO_VACIO);
   const [cambioUS, setCambioUS] = useState(6000);
-  const [cargandoConfig, setCargandoConfig] = useState(true);
   // Task 113 v6: modal de CREAR TIPO DE PRODUCTO (si no está catalogado).
   const [modalCrearTipo, setModalCrearTipo] = useState(false);
   const [nuevoTipoStr, setNuevoTipoStr] = useState("");
   const [creandoTipo, setCreandoTipo] = useState(false);
-  const hoy = useMemo(() => hoyISO(), []);
-  const fechaMaximaCheque = useMemo(
-    () => generarFechasCheques(6, hoy)[5] || hoy,
-    [hoy]
-  );
+  // Hoy se calcula en cada render: si la pantalla queda abierta de un
+  // día para otro, SIN ENTREGA/SAFRA/CHEQUE no quedan validados contra
+  // una fecha vieja al guardar.
+  const hoy = hoyISO();
+  const fechaMaximaCheque = generarFechasCheques(6, hoy)[5] || hoy;
 
-  const cargarConfig = async () => {
-    setCargandoConfig(true);
+  const cargarConfig = async (actualizar = false) => {
     try {
-      // % cargados por el admin (Base del PEDIDO ESPECIAL).
-      const resCfg = await fetch("/api/pedido-especial/config");
-      const dataCfg = await resCfg.json().catch(() => ({}));
+      const sufijo = actualizar ? "?actualizar=1" : "";
+      const [resCfg, resCat, resTasa] = await Promise.all([
+        fetch("/api/pedido-especial/config"),
+        fetch(`/api/pedido-especial/catalogo${sufijo}`),
+        fetch("/api/config-cambio"),
+      ]);
+      const [dataCfg, dataCat, dataTasa] = await Promise.all([
+        resCfg.json().catch(() => ({})),
+        resCat.json().catch(() => ({})),
+        resTasa.json().catch(() => ({})),
+      ]);
       setCombinaciones(Array.isArray(dataCfg.combinaciones) ? dataCfg.combinaciones : []);
-      // Catálogo de la BASE: TODOS los proveedores (FABRICANTE) y tipos
-      // (TIPO) que existen en los productos — pedido del dueño (v2).
-      const resCat = await fetch("/api/pedido-especial/catalogo");
-      const dataCat = await resCat.json().catch(() => ({}));
       setCatalogo({
         proveedores: Array.isArray(dataCat.proveedores) ? dataCat.proveedores : [],
         tiposPorProveedor:
@@ -503,27 +505,42 @@ export function PlanEspecial({
             : {},
         grupos: Array.isArray(dataCat.grupos) ? dataCat.grupos : [],
         tipos: Array.isArray(dataCat.tipos) ? dataCat.tipos : [],
-        // Task 113 v6: tipos CREADOS por los usuarios (salen con (nuevo)).
         tiposExtra: Array.isArray(dataCat.tiposExtra) ? dataCat.tiposExtra : [],
         porcentajes: Array.isArray(dataCat.porcentajes) ? dataCat.porcentajes : [],
       });
-      // TASA ACTIVA DE LA BASE (la misma que el admin actualiza en el
-      // panel): GET /api/config-cambio devuelve { cambioRS, cambioUS, ... }
-      // en la RAÍZ. El costo en US$ se convierte SIEMPRE con esta tasa
-      // actualizada y todos los planes se muestran en Gs.
-      const resTasa = await fetch("/api/config-cambio");
-      const dataTasa = await resTasa.json().catch(() => ({}));
       const us = Number(dataTasa?.cambioUS);
       if (Number.isFinite(us) && us > 0) setCambioUS(us);
     } catch {
       // silent: la UI muestra "sin combinaciones" y la tasa default
-    } finally {
-      setCargandoConfig(false);
     }
   };
 
   useEffect(() => {
     cargarConfig();
+    // Fechas persistidas de una sesión anterior: si ya vencieron, se
+    // regeneran solas para que guardar no falle por datos viejos.
+    const diasInicio = diasHastaFecha(fechaInicioPago);
+    if (fechaInicioPago && (diasInicio === null || diasInicio < 0 || diasInicio > 60)) {
+      setFechaInicioPago("");
+    }
+    if (
+      safraFechas.length === 0 ||
+      safraFechas.some((f) => refuerzoFueraDePlazo(hoy, f))
+    ) {
+      setSafraFechas(
+        generarFechasRefuerzos(safraFechas.length || safraMeses || 6, hoy)
+      );
+    }
+    if (
+      chequesFechas.length > 0 &&
+      (chequesFechas.length !== chequesCantidad ||
+        chequesFechas.some((f) => {
+          const d = diasDesdeEmision(f, hoy);
+          return d === null || d < 0 || d > 180;
+        }))
+    ) {
+      setChequesFechas(generarFechasCheques(chequesCantidad, hoy));
+    }
   }, []);
 
   // ═══ HISTORIAL de presupuestos (Task 113 v3, pedido del dueño) ═══
@@ -650,7 +667,15 @@ export function PlanEspecial({
   // GUARDAR el presupuesto actual en el historial (queda GENERADO).
   // El servidor RECALCULA con los % de la BASE y da el número ESPECIAL-XX.
   const guardarPresupuesto = async () => {
-    if (!resultadoOk || guardando) return;
+    if (guardando) return;
+    if (faltantes.length > 0) {
+      toast.error(`Completá ${faltantes.join(", ")} para guardar.`);
+      return;
+    }
+    if (!resultadoOk) {
+      toast.error("Revisá los datos del plan antes de guardar.");
+      return;
+    }
     setGuardando(true);
     try {
       const res = await fetch("/api/pedido-especial/presupuestos", {
@@ -676,7 +701,7 @@ export function PlanEspecial({
           safraFechas,
           chequesCantidad,
           chequesFechas,
-          fechaEmision: hoy,
+          fechaEmision: hoyISO(),
         }),
       });
       const data = await res.json().catch(() => ({}));
@@ -860,7 +885,7 @@ export function PlanEspecial({
       const data = await res.json().catch(() => ({}));
       if (!res.ok) throw new Error(data?.error || `Error ${res.status}`);
       const creado = String(data?.tipo || nombre);
-      await cargarConfig();
+      await cargarConfig(true);
       setTipoProducto(creado);
       setModalCrearTipo(false);
       setNuevoTipoStr("");
@@ -1216,7 +1241,7 @@ export function PlanEspecial({
     }
     setCalculando(true);
     try {
-      await cargarConfig();
+      await cargarConfig(true);
       toast.success("Plan calculado — revisá el resultado abajo.");
     } finally {
       setCalculando(false);
@@ -1768,17 +1793,6 @@ export function PlanEspecial({
           numero="01"
           titulo="Datos del pedido"
           detalle="Base VIZA"
-          accion={
-            <button
-              onClick={cargarConfig}
-              disabled={cargandoConfig}
-              className="h-8 px-3 rounded-[8px] border border-[#d7d2c7] bg-white text-[11px] font-bold text-stone-600 hover:border-[#155789] hover:text-[#155789] transition-colors flex items-center gap-1.5 disabled:opacity-50"
-              title="Recargar proveedores, tipos y % desde la BASE"
-            >
-              <RefreshCw className={`h-3.5 w-3.5 ${cargandoConfig ? "animate-spin" : ""}`} />
-              Actualizar
-            </button>
-          }
         />
 
         {/* COSTO: moneda + monto directo — Task 113 v3: el input separa
@@ -2515,6 +2529,11 @@ export function PlanEspecial({
                 Guardar → queda GENERADO con número ESPECIAL-XX; después
                 el botón IMPRIMIR saca el PDF del presupuesto guardado. */}
             <div className="flex flex-wrap items-center justify-end gap-2.5 rounded-[12px] border border-[#ded9ce] bg-[#fbfaf7] px-4 py-3">
+              {faltantes.length > 0 && (
+                <p className="basis-full text-[11px] font-semibold text-rose-600">
+                  Para guardar completá {faltantes.join(", ")}.
+                </p>
+              )}
               {/* CALCULAR — igual que el plan SAFRA del panel */}
               <button
                 onClick={handleCalcular}
@@ -2546,7 +2565,7 @@ export function PlanEspecial({
               )}
               <button
                 onClick={guardarPresupuesto}
-                disabled={!resultadoOk || guardando || faltantes.length > 0}
+                disabled={!resultadoOk || guardando}
                 className="h-11 px-5 rounded-[9px] font-extrabold text-xs flex items-center gap-2 border transition-colors hover:brightness-105 disabled:opacity-50 disabled:cursor-not-allowed shrink-0"
                 style={{ backgroundColor: DORADO, color: AZUL_OSCURO, borderColor: DORADO }}
                 title="Guardar este presupuesto en el historial"
