@@ -162,7 +162,8 @@ export function buildOrdenCompraPdf(fila: FilaOrdenCompraPdf): jsPDF {
   doc.text("ID CTR (N° DE CRÉDITO)", colX1, yCtr - 6);
   doc.setFontSize(10.5);
   doc.setTextColor(...BLUE);
-  doc.text((fila.idCtr || "—").slice(0, 60), colX1, yCtr + 6);
+  const numeroIdCtr = String(fila.idCtr || "").replace(/\D/g, "").slice(0, 30);
+  doc.text(numeroIdCtr ? `ID:${numeroIdCtr}` : "—", colX1, yCtr + 6);
   y += boxH + 18;
 
   // ═══ 2) PRODUCTOS A COMPRAR (tabla azul de la casa) ═══

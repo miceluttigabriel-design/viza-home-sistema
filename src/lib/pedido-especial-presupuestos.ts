@@ -797,7 +797,7 @@ export type ResultadoAprobado =
   | { ok: false; error: string; status: number };
 
 // Largo máximo del ID CTR (n° de crédito).
-export const ID_CTR_MAX = 40;
+export const ID_CTR_MAX = 33; // "ID:" + hasta 30 dígitos
 
 export async function aprobarPresupuesto(
   id: string,
@@ -807,11 +807,12 @@ export async function aprobarPresupuesto(
   const idLimpio = String(id || "").trim();
   if (!idLimpio) return { ok: false, error: "Falta el presupuesto.", status: 400 };
   // ID CTR OBLIGATORIO (Task 113 v5): sin número de crédito no se aprueba.
-  const idCtrLimpio = String(idCtr || "").trim().slice(0, ID_CTR_MAX);
+  const numeroIdCtr = String(idCtr || "").replace(/\D/g, "").slice(0, 30);
+  const idCtrLimpio = numeroIdCtr ? `ID:${numeroIdCtr}` : "";
   if (!idCtrLimpio) {
     return {
       ok: false,
-      error: "El ID CTR es obligatorio: escribí el número de crédito para marcarlo APROBADO.",
+      error: "El ID CTR es obligatorio: escribí solo el número, sin puntos ni símbolos.",
       status: 400,
     };
   }

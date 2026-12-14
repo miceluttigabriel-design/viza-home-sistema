@@ -252,6 +252,71 @@ function EncabezadoSeccion({
   );
 }
 
+// ID CTR estándar: el vendedor escribe SOLO el número, sin puntos ni
+// símbolos; el prefijo "ID:" es fijo y aparece siempre igual.
+function numeroIdCtr(valor: string): string {
+  return String(valor || "").replace(/\D/g, "").slice(0, 30);
+}
+
+function formatearIdCtr(valor: string): string {
+  const numero = numeroIdCtr(valor);
+  return numero ? `ID:${numero}` : "";
+}
+
+// Situación como segmento corporativo de flujo:
+// GENERADO → APROBADO → VERIFICADO → ORDEN.
+function SegmentoSituacion({ p }: { p: PresupuestoPedidoEspecial }) {
+  const etapaActual = p.ordenGenerada
+    ? 3
+    : p.estado === "VERIFICADO"
+      ? 2
+      : p.estado === "APROBADO"
+        ? 1
+        : 0;
+  const etapas = [
+    { etiqueta: "GENERADO", fondo: "#fef3c7", texto: "#92400e" },
+    { etiqueta: "APROBADO", fondo: "#dcfce7", texto: "#166534" },
+    { etiqueta: "VERIFICADO", fondo: "#e0f2fe", texto: "#0369a1" },
+    {
+      etiqueta: p.ordenNumero ? `ORDEN ${p.ordenNumero}` : "ORDEN",
+      fondo: AZUL_OSCURO,
+      texto: "#ffffff",
+    },
+  ];
+  return (
+    <div
+      className="inline-flex min-w-[330px] overflow-hidden rounded-[9px] border border-[#d7d2c7] bg-[#fbfaf7] shadow-[inset_0_1px_2px_rgba(13,61,94,0.04)]"
+      title={`Situación actual: ${etapas[etapaActual].etiqueta}`}
+      aria-label={`Situación actual: ${etapas[etapaActual].etiqueta}`}
+    >
+      {etapas.map((etapa, i) => {
+        const completada = i <= etapaActual;
+        const actual = i === etapaActual;
+        return (
+          <span
+            key={etapa.etiqueta}
+            className={`flex flex-1 items-center justify-center gap-1 px-2 py-1.5 text-[9px] font-extrabold uppercase tracking-[0.04em] whitespace-nowrap ${
+              i > 0 ? "border-l border-white/70" : ""
+            }`}
+            style={
+              completada
+                ? {
+                    backgroundColor: etapa.fondo,
+                    color: etapa.texto,
+                    boxShadow: actual ? "inset 0 -3px 0 #d9b86b" : undefined,
+                  }
+                : { backgroundColor: "#f5f1e8", color: "#a8a29e" }
+            }
+          >
+            {completada && <CheckCircle2 className="h-3 w-3 shrink-0" />}
+            {etapa.etiqueta}
+          </span>
+        );
+      })}
+    </div>
+  );
+}
+
 interface CombinacionApi {
   id: string;
   proveedor: string;
@@ -761,9 +826,9 @@ export function PlanEspecial({
   // Task 113 v5: el ID CTR es OBLIGATORIO — la pantalla lo pide en el
   // modal y la API lo rechaza si falta (doble cinturón).
   const aprobarPresupuesto = async (id: string, idCtr: string) => {
-    const idCtrLimpio = String(idCtr || "").trim();
+    const idCtrLimpio = formatearIdCtr(idCtr);
     if (!idCtrLimpio) {
-      toast.error("El ID CTR es obligatorio: escribí el número de crédito");
+      toast.error("El ID CTR es obligatorio: escribí solo el número, sin puntos");
       return;
     }
     if (aprobandoId) return;
@@ -776,7 +841,7 @@ export function PlanEspecial({
       });
       const data = await res.json().catch(() => ({}));
       if (!res.ok) throw new Error(data?.error || `Error ${res.status}`);
-      toast.success(`Presupuesto marcado como APROBADO (ID CTR: ${idCtrLimpio})`);
+      toast.success(`Presupuesto marcado como APROBADO (${idCtrLimpio})`);
       setModalAprobacion(null);
       setIdCtrStr("");
       cargarHistorial();
@@ -1282,15 +1347,26 @@ export function PlanEspecial({
   const ordenes = historial.filter((p) => p.ordenGenerada).length;
 
   const seccionHistorial = (
-    <section className="bg-white rounded-2xl border-2 p-4 shadow-sm" style={{ borderColor: DORADO }}>
-      <div className="flex flex-wrap items-center justify-between gap-3 mb-3">
-        <h2
-          className="text-xs font-bold uppercase tracking-wide flex items-center gap-2"
-          style={{ color: AZUL }}
-        >
-          <History className="h-4 w-4" />
-          HISTORIAL · PEDIDOS ESPECIALES{tituloHistorial}
-        </h2>
+    <section className="overflow-hidden rounded-[14px] border border-[#ded9ce] bg-white shadow-[0_8px_24px_rgba(7,38,61,0.08)]">
+      <div
+        className="flex flex-wrap items-center justify-between gap-3 px-4 py-3.5"
+        style={{
+          backgroundColor: AZUL_OSCURO,
+          boxShadow: "inset 0 -3px 0 #d9b86b",
+        }}
+      >
+        <div>
+          <p
+            className="text-[9px] font-extrabold uppercase tracking-[0.24em]"
+            style={{ color: DORADO_CLARO }}
+          >
+            VIZA HOME · Control operativo
+          </p>
+          <h2 className="mt-1 flex items-center gap-2 text-sm font-extrabold uppercase tracking-[0.08em] text-white">
+            <History className="h-4 w-4" style={{ color: DORADO_CLARO }} />
+            Historial · Pedidos especiales{tituloHistorial}
+          </h2>
+        </div>
         <div className="flex items-center gap-3">
           {/* FILTRO POR SUCURSAL (Task 113 v6, pedido del dueño: "hay
               que crear un filtro nel historial para que el pueda ver
@@ -1302,7 +1378,7 @@ export function PlanEspecial({
               <select
                 value={filtroSucursal}
                 onChange={(e) => cambiarFiltroSucursal(e.target.value)}
-                className="h-8 px-2 rounded-lg border border-stone-300 text-[11px] font-semibold bg-white focus:border-amber-400 focus:ring-2 focus:ring-amber-100 outline-none"
+                className="h-9 px-3 rounded-[9px] border border-white/30 text-[11px] font-bold bg-white text-stone-800 focus:border-[#d9b86b] focus:ring-2 focus:ring-[#d9b86b]/35 outline-none"
                 title="Filtrar el historial por sucursal"
               >
                 <option value="">TODAS LAS SUCURSALES</option>
@@ -1318,7 +1394,7 @@ export function PlanEspecial({
           <button
             onClick={() => cargarHistorial()}
             disabled={cargandoHistorial}
-            className="text-[11px] font-semibold text-stone-500 hover:text-sky-700 transition-colors flex items-center gap-1 disabled:opacity-50"
+            className="h-9 px-3 rounded-[9px] border border-white/30 bg-white/10 text-[11px] font-extrabold text-white hover:bg-white/20 transition-colors flex items-center gap-1.5 disabled:opacity-50"
             title="Recargar el historial"
           >
             <RefreshCw className={`h-3 w-3 ${cargandoHistorial ? "animate-spin" : ""}`} />
@@ -1328,7 +1404,7 @@ export function PlanEspecial({
             <button
               onClick={borrarHistorial}
               disabled={borrandoHistorial}
-              className="text-[11px] font-semibold text-red-600 hover:text-red-700 transition-colors flex items-center gap-1 disabled:opacity-50"
+              className="h-9 px-3 rounded-[9px] border border-red-300/60 bg-red-500/15 text-[11px] font-extrabold text-red-100 hover:bg-red-500/25 transition-colors flex items-center gap-1.5 disabled:opacity-50"
               title="Borrar TODO el historial de pedidos especiales (irreversible)"
             >
               <Trash2 className={`h-3 w-3 ${borrandoHistorial ? "animate-pulse" : ""}`} />
@@ -1339,12 +1415,12 @@ export function PlanEspecial({
       </div>
 
       {cargandoHistorial ? (
-        <div className="py-10 flex flex-col items-center gap-2">
+        <div className="py-10 px-4 flex flex-col items-center gap-2">
           <div className="h-9 w-9 rounded-full border-4 border-stone-200 border-t-[#155789] animate-spin"></div>
           <p className="text-xs text-stone-500 font-medium">Cargando historial…</p>
         </div>
       ) : historial.length === 0 ? (
-        <div className="py-10 text-center">
+        <div className="py-10 px-4 text-center">
           <History className="h-9 w-9 text-stone-300 mx-auto mb-2" />
           <p className="text-sm font-semibold text-stone-600">
             {vistaHistorial === "MIS"
@@ -1358,35 +1434,38 @@ export function PlanEspecial({
           </p>
         </div>
       ) : (
-        <div className="space-y-3">
-          {/* Resumen de la situación (lo que el dueño pidió ver) */}
-          <div className="flex flex-wrap items-center gap-2 text-[11px] font-bold">
-            <span className="px-2.5 py-1 rounded-full bg-stone-100 text-stone-600">
-              {historial.length} presupuesto{historial.length !== 1 ? "s" : ""}
-            </span>
-            <span className="px-2.5 py-1 rounded-full bg-amber-100 text-amber-800">
-              {generados} generado{generados !== 1 ? "s" : ""}
-            </span>
-            <span
-              className="px-2.5 py-1 rounded-full bg-green-100 text-green-800"
-              title="Incluye los verificados: para verificarse primero tuvieron que estar aprobados"
-            >
-              {aprobados} aprobado{aprobados !== 1 ? "s" : ""}
-            </span>
-            <span className="px-2.5 py-1 rounded-full bg-sky-100 text-sky-800">
-              {verificados} verificado{verificados !== 1 ? "s" : ""}
-            </span>
-            {ordenes > 0 && (
-              <span className="px-2.5 py-1 rounded-full bg-yellow-100 text-yellow-800">
-                {ordenes} orden{ordenes !== 1 ? "es" : ""} de compra
-              </span>
-            )}
+        <div className="space-y-3 p-4">
+          {/* Resumen corporativo del flujo */}
+          <div className="grid grid-cols-2 gap-2 sm:grid-cols-3 xl:grid-cols-5">
+            {[
+              { etiqueta: "Presupuestos", valor: historial.length, fondo: "#fbfaf7", texto: AZUL_OSCURO },
+              { etiqueta: "Generados", valor: generados, fondo: "#fffbeb", texto: "#92400e" },
+              { etiqueta: "Aprobados", valor: aprobados, fondo: "#f0fdf4", texto: "#166534" },
+              { etiqueta: "Verificados", valor: verificados, fondo: "#f0f9ff", texto: "#0369a1" },
+              { etiqueta: "Órdenes", valor: ordenes, fondo: AZUL_OSCURO, texto: "#ffffff" },
+            ].map((kpi) => (
+              <div
+                key={kpi.etiqueta}
+                className="rounded-[10px] border border-[#e3ded2] px-3 py-2.5"
+                style={{ backgroundColor: kpi.fondo, color: kpi.texto }}
+                title={
+                  kpi.etiqueta === "Aprobados"
+                    ? "Incluye los verificados: para verificarse primero tuvieron que estar aprobados"
+                    : undefined
+                }
+              >
+                <p className="text-[9px] font-extrabold uppercase tracking-[0.14em] opacity-75">
+                  {kpi.etiqueta}
+                </p>
+                <p className="mt-0.5 text-xl font-extrabold leading-none">{kpi.valor}</p>
+              </div>
+            ))}
           </div>
 
-          <div className="rounded-[12px] border border-[#ded9ce] overflow-x-auto">
+          <div className="rounded-[12px] border border-[#ded9ce] overflow-x-auto shadow-[inset_0_1px_2px_rgba(13,61,94,0.03)]">
             <table className="w-full text-xs">
               <thead>
-                <tr className="bg-stone-100 text-stone-600 uppercase text-[10px]">
+                <tr className="text-white uppercase text-[10px] tracking-[0.08em]" style={{ backgroundColor: AZUL_OSCURO, boxShadow: "inset 0 -3px 0 #d9b86b" }}>
                   <th className="text-left px-3 py-2 font-bold whitespace-nowrap">N°</th>
                   <th className="text-center px-3 py-2 font-bold whitespace-nowrap">FECHA</th>
                   {puedeVerTodo && (
@@ -1397,14 +1476,14 @@ export function PlanEspecial({
                   <th className="text-right px-3 py-2 font-bold whitespace-nowrap">VALOR</th>
                   <th className="text-center px-3 py-2 font-bold whitespace-nowrap">SITUACIÓN</th>
                   <th className="text-left px-3 py-2 font-bold whitespace-nowrap">ID CTR</th>
-                  <th className="text-right px-3 py-2 font-bold whitespace-nowrap"></th>
+                  <th className="text-right px-3 py-2 font-bold whitespace-nowrap">ACCIONES</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-stone-100">
                 {historial.map((p) => {
                   const extra = lineaValorPresupuesto(p);
                   return (
-                    <tr key={p.id} className="hover:bg-stone-50">
+                    <tr key={p.id} className="bg-white transition-colors hover:bg-[#fbfaf7]">
                       <td className="px-3 py-2.5 font-extrabold whitespace-nowrap" style={{ color: AZUL }}>
                         {p.numero}
                       </td>
@@ -1448,53 +1527,28 @@ export function PlanEspecial({
                         )}
                       </td>
                       <td className="px-3 py-2.5 text-center">
-                        {p.estado === "APROBADO" || p.estado === "VERIFICADO" ? (
-                          <div className="flex flex-wrap items-center justify-center gap-1">
-                            <span
-                              className="px-2 py-1 rounded-full text-[10px] font-bold bg-green-100 text-green-800 border border-green-300 whitespace-nowrap"
-                              title={p.fechaAprobado ? `Aprobado el ${fmtFechaHora(p.fechaAprobado)}` : "Aprobado"}
-                            >
-                              APROBADO
-                            </span>
-                            {p.estado === "VERIFICADO" && (
-                              <span
-                                className="px-2 py-1 rounded-full text-[10px] font-bold bg-sky-100 text-sky-800 border border-sky-300 whitespace-nowrap"
-                                title={
-                                  p.fechaVerificado
-                                    ? `Verificado el ${fmtFechaHora(p.fechaVerificado)}${p.verificadoPorNombre ? ` por ${p.verificadoPorNombre}` : ""}`
-                                    : "Verificado por el encargado"
-                                }
-                              >
-                                VERIFICADO
-                              </span>
-                            )}
-                          </div>
-                        ) : (
-                          <span className="px-2 py-1 rounded-full text-[10px] font-bold bg-amber-100 text-amber-800 border border-amber-300 whitespace-nowrap">
-                            GENERADO
-                          </span>
-                        )}
-                        {/* Task 113 v6: la orden de compra ya generada —
-                            chip dorado con su número OC-XX. */}
-                        {p.ordenGenerada && p.ordenNumero && (
-                          <div
-                            className="mt-1 px-2 py-0.5 rounded-full text-[9px] font-bold bg-yellow-100 text-yellow-800 border border-yellow-300 whitespace-nowrap inline-block"
-                            title={p.ordenFecha ? `Orden generada el ${fmtFechaHora(p.ordenFecha)}` : "Orden de compra generada"}
-                          >
-                            ORDEN {p.ordenNumero}
-                          </div>
-                        )}
+                        <SegmentoSituacion p={p} />
+                        <div className="mt-1 text-[9px] font-semibold text-stone-400">
+                          {p.ordenGenerada && p.ordenFecha
+                            ? `Orden ${fmtFechaHora(p.ordenFecha)}`
+                            : p.estado === "VERIFICADO" && p.fechaVerificado
+                              ? `Verificado ${fmtFechaHora(p.fechaVerificado)}`
+                              : p.estado === "APROBADO" && p.fechaAprobado
+                                ? `Aprobado ${fmtFechaHora(p.fechaAprobado)}`
+                                : "Esperando aprobación"}
+                        </div>
                       </td>
                       {/* Task 113 v5: el ID CTR (n° de crédito) que puso el
                           vendedor al aprobar — el encargado lo verifica y
                           lo sigue viendo cuando está VERIFICADO (v6). */}
                       <td className="px-3 py-2.5 whitespace-nowrap">
-                        {p.idCtr ? (
+                        {formatearIdCtr(p.idCtr) ? (
                           <span
-                            className="font-mono font-bold text-stone-800 text-[11px] px-1.5 py-0.5 rounded bg-stone-100 border border-stone-200"
-                            title={`N° de crédito (ID CTR) anotado al aprobar${p.fechaAprobado ? ` el ${fmtFechaHora(p.fechaAprobado)}` : ""}`}
+                            className="inline-flex items-center rounded-[8px] border border-[#d7d2c7] bg-[#fbfaf7] px-2 py-1 font-mono text-[11px] font-extrabold tracking-wide"
+                            style={{ color: AZUL_OSCURO }}
+                            title={`ID CTR anotado al aprobar${p.fechaAprobado ? ` el ${fmtFechaHora(p.fechaAprobado)}` : ""}`}
                           >
-                            {p.idCtr}
+                            {formatearIdCtr(p.idCtr)}
                           </span>
                         ) : (
                           <span className="text-stone-300">—</span>
@@ -1682,7 +1736,7 @@ export function PlanEspecial({
               HISTORIAL · PEDIDO ESPECIAL
             </h2>
             <p className="text-[11px] font-semibold text-sky-100/85">
-              {historial.length} presupuestos · {aprobados} aprobados · {verificados} verificados
+              {historial.length} presupuestos · {generados} generados · {aprobados} aprobados · {verificados} verificados · {ordenes} órdenes
             </p>
           </div>
           <button
@@ -2654,9 +2708,9 @@ export function PlanEspecial({
               <span className="font-bold" style={{ color: AZUL_OSCURO }}>
                 {modalAprobacion.numero}
               </span>
-              : escribí el <span className="font-bold text-stone-700">ID CTR</span> (el
-              número de crédito con el que salió el pedido). Después el encargado de
-              tu sucursal lo verifica en el historial.
+              : escribí solo el número del <span className="font-bold text-stone-700">ID CTR</span>,
+              sin puntos ni símbolos. El prefijo <span className="font-bold text-stone-700">ID:</span> ya
+              viene fijo. Después el encargado de tu sucursal lo verifica en el historial.
             </p>
 
             <label
@@ -2665,21 +2719,40 @@ export function PlanEspecial({
             >
               ID CTR (n° de crédito) *
             </label>
-            <input
-              id="id-ctr-input"
-              type="text"
-              autoFocus
-              value={idCtrStr}
-              maxLength={40}
-              onChange={(e) => setIdCtrStr(e.target.value)}
-              onKeyDown={(e) => {
-                if (e.key === "Enter" && idCtrStr.trim() && aprobandoId !== modalAprobacion.id) {
-                  aprobarPresupuesto(modalAprobacion.id, idCtrStr);
-                }
-              }}
-              placeholder="Ej: 12345"
-              className={CLASE_CAMPO}
-            />
+            <div className="flex overflow-hidden rounded-[9px] border border-[#d7d2c7] bg-[#fbfaf7] shadow-[inset_0_1px_2px_rgba(13,61,94,0.03)] focus-within:border-[#155789] focus-within:bg-white focus-within:ring-2 focus-within:ring-[#d9b86b]/35">
+              <span
+                className="flex h-11 shrink-0 items-center border-r border-[#d7d2c7] px-3 font-mono text-sm font-extrabold text-white"
+                style={{ backgroundColor: AZUL_OSCURO }}
+                aria-hidden="true"
+              >
+                ID:
+              </span>
+              <input
+                id="id-ctr-input"
+                type="text"
+                inputMode="numeric"
+                pattern="[0-9]*"
+                autoComplete="off"
+                autoFocus
+                value={idCtrStr}
+                maxLength={30}
+                onChange={(e) => setIdCtrStr(numeroIdCtr(e.target.value))}
+                onKeyDown={(e) => {
+                  if (e.key === "Enter" && idCtrStr && aprobandoId !== modalAprobacion.id) {
+                    aprobarPresupuesto(modalAprobacion.id, idCtrStr);
+                  }
+                }}
+                placeholder="123456"
+                className="h-11 min-w-0 flex-1 bg-transparent px-3 font-mono text-sm font-bold tracking-wide text-stone-800 outline-none"
+              />
+            </div>
+            <p className="mt-1.5 text-[11px] font-semibold text-stone-500">
+              Solo números, sin puntos ni símbolos. Queda guardado como{" "}
+              <span className="font-mono font-extrabold" style={{ color: AZUL_OSCURO }}>
+                ID:{idCtrStr || "123456"}
+              </span>
+              .
+            </p>
 
             <div className="flex items-center justify-end gap-2 mt-4">
               <button
@@ -2691,7 +2764,7 @@ export function PlanEspecial({
               </button>
               <button
                 onClick={() => aprobarPresupuesto(modalAprobacion.id, idCtrStr)}
-                disabled={!idCtrStr.trim() || aprobandoId === modalAprobacion.id}
+                disabled={!idCtrStr || aprobandoId === modalAprobacion.id}
                 className="h-10 px-4 rounded-[9px] font-extrabold text-[11px] flex items-center gap-1.5 border transition-colors hover:brightness-95 disabled:opacity-40 disabled:cursor-not-allowed"
                 style={{
                   backgroundColor: "#16a34a",
