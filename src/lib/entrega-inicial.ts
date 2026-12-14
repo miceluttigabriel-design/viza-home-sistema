@@ -23,8 +23,12 @@
 // Reglas:
 //  · Si la entrega cubre todo el valor base, no hay saldo que financiar y el
 //    plan queda estándar (el panel avisa antes de calcular).
-//  · Si la entrega es mayor a la 1ª cuota, el redondeo al millar nunca puede
-//    dejar el total por encima del estándar: en ese caso se conserva el plan.
+//  · Si la entrega es apenas mayor a la 1ª cuota (ej.: cuota 995.000 y
+//    entrega 1.000.000), la baja exacta de la cuota es menor a un millar y
+//    el redondeo hacia arriba la borraría, dejando el total por encima del
+//    estándar. En ese caso límite la cuota baja un millar (994.000): la
+//    entrega queda aplicada, la cuota baja a la vista y el total queda por
+//    debajo del estándar, nunca por encima.
 // ============================================================================
 
 // Misma tasa de la planilla: P26 = CUOTAS × 1,5%.
@@ -84,10 +88,25 @@ export function aplicarEntregaInicial(
     Math.ceil((saldo * factor) / (n - 1) / 1000 - 1e-9) * 1000;
   const total = monto + valorPorCuota * (n - 1);
 
-  // Con entrega MAYOR, el redondeo al millar no puede dejar el total por
-  // encima del estándar (sería pagar más por entregar más): se conserva el
-  // plan de siempre. Con entrega MENOR el total sube a propósito.
-  if (monto > entradaEstandar && total >= plan.total) return estandar;
+  // Con entrega MAYOR pero apenas por encima de la 1ª cuota, la baja exacta
+  // de la cuota es menor a un millar y el redondeo hacia arriba la borra:
+  // la cuota queda igual a la estándar y el total subiría (pagar más por
+  // entregar más). Antes se devolvía el plan estándar, pero la pantalla
+  // anunciaba la entrega personalizada y ese plan seguía mostrando
+  // "1 ENTRADA" con el valor viejo: la diferencia quedaba sin destino.
+  // Ahora, en ese caso límite, la cuota baja un millar: la entrega se
+  // aplica, la cuota baja a la vista y el total queda por debajo del
+  // estándar. Con entrega MENOR el total sube a propósito, sin ajuste.
+  if (monto > entradaEstandar && total >= plan.total) {
+    const valorPorCuotaAjustado = valorPorCuota - 1000;
+    if (valorPorCuotaAjustado <= 0) return estandar;
+    return {
+      cuotas: n,
+      valorPorCuota: valorPorCuotaAjustado,
+      total: monto + valorPorCuotaAjustado * (n - 1),
+      entregaPersonalizada: monto,
+    };
+  }
 
   return {
     cuotas: n,
