@@ -33,6 +33,7 @@ import { StockAutoControl } from "./stock-auto-control";
 import { CrearEtiquetaControl } from "./crear-etiqueta-control";
 import { EliminarTodoControl } from "./eliminar-todo-control";
 import { PedidoEspecialActualizarControl } from "./pedido-especial-actualizar-control";
+import { ClientesActualizarControl } from "./clientes-actualizar-control";
 // Lista de encargados de sucursal con acceso al CRM (la MISMA lista que usa
 // la API /api/crm/ranking para decidir quién ve el CRM). Lib estática y
 // client-safe: no importa Prisma ni la base (ver cabecera del archivo).
@@ -1074,8 +1075,9 @@ export function GestionAccesos({ user, onGoSales, onGoAdmin, onGoOrquestador }: 
           </h2>
           <p className="text-xs text-stone-500 mt-1">
             Copias de seguridad automáticas, actualización automática de stock,
-            etiquetas, borrado total de la base y actualización de datos del
-            Pedido Especial. Solo vos ves y usás estos controles.
+            etiquetas, borrado total de la base, actualización de datos del
+            Pedido Especial y actualización de la base de clientes. Solo vos
+            ves y usás estos controles.
           </p>
           <div className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-2">
             <CopiasSeguridadControl />
@@ -1086,6 +1088,8 @@ export function GestionAccesos({ user, onGoSales, onGoAdmin, onGoOrquestador }: 
             <EliminarTodoControl />
             <span className="hidden sm:block h-5 w-px bg-stone-200" />
             <PedidoEspecialActualizarControl />
+            <span className="hidden sm:block h-5 w-px bg-stone-200" />
+            <ClientesActualizarControl />
           </div>
         </section>
 

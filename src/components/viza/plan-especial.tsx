@@ -42,6 +42,7 @@ import type { PresupuestoPedidoEspecial } from "@/lib/pedido-especial-presupuest
 import { formatPYG } from "@/lib/format";
 import { esProductoAire } from "@/lib/margen-mayorista";
 import { valorBasePlanEstandar } from "@/lib/entrega-inicial";
+import { ClientePicker } from "./cliente-picker";
 
 // === PEDIDO ESPECIAL (Task 113, pedido del dueño) ===
 // Pantalla del VENDEDOR dentro del panel del cotizador:
@@ -1957,6 +1958,25 @@ export function PlanEspecial({
           especial") — nombre obligatorio, igual que el cotizador. === */}
       <section className={CLASE_SECCION}>
         <EncabezadoSeccion numero="02" titulo="Datos del cliente" detalle="Obligatorio" />
+        <ClientePicker
+          onSelect={(c) => {
+            setClienteNombre(c.nombre);
+            setClienteTelefono(c.telefono);
+            setClienteDocumento(c.documento);
+            const extras = [
+              c.direccion ? `Dirección: ${c.direccion}` : "",
+              c.email ? `Email: ${c.email}` : "",
+            ].filter(Boolean);
+            if (extras.length > 0 && !clienteObservaciones.trim()) {
+              setClienteObservaciones(extras.join(" · "));
+            }
+          }}
+          onClear={() => {
+            setClienteNombre("");
+            setClienteTelefono("");
+            setClienteDocumento("");
+          }}
+        />
         <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
           <div className="sm:col-span-1">
             <label className={CLASE_ETIQUETA}>
