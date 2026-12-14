@@ -13,9 +13,8 @@
 //     vive en src/lib/pdf/pedido-especial-pdf.ts (función pura).
 //
 // QUIÉN PUEDE IMPRIMIR (mismo alcance del historial):
-//   · el VENDEDOR que lo generó (sus propios presupuestos),
-//   · el ENCARGADO de sucursal (los de SU sucursal),
-//   · admin / supremo_admin (todos).
+//   · el usuario que lo generó (sus propios presupuestos),
+//   · ESPECIAL / ADMIN / VIP (todos, todas las sucursales).
 //
 // El PDF es el presupuesto para el CLIENTE: NO muestra costo ni % (eso
 // es interno del vendedor) — solo producto, plan y valores a pagar.
@@ -23,7 +22,7 @@ import { NextResponse } from "next/server";
 import { getServerSession } from "next-auth";
 import { authOptions } from "@/lib/auth";
 import { db } from "@/lib/db";
-import { sucursalEncargadoDe } from "@/lib/encargados-sucursal-server";
+import { puedeGestionarPedidosEspeciales } from "@/lib/encargados-sucursal";
 import { buildPedidoEspecialPdf } from "@/lib/pdf/pedido-especial-pdf";
 import type {
   ChequeEspecial,
@@ -71,9 +70,8 @@ export async function POST(req: Request) {
       return NextResponse.json({ error: "No autorizado" }, { status: 401 });
     }
     const role = (session.user as any)?.role;
-    const esAdmin = role === "admin" || role === "supremo_admin";
     const email = (session.user?.email || "").trim().toLowerCase();
-    const sucursalEncargado = esAdmin ? null : await sucursalEncargadoDe(email, role);
+    const puedeVerTodo = puedeGestionarPedidosEspeciales(email, role);
 
     const body = await req.json().catch(() => null);
     const id = String((body as any)?.id || "").trim();
@@ -88,11 +86,10 @@ export async function POST(req: Request) {
       return NextResponse.json({ error: "Presupuesto no encontrado." }, { status: 404 });
     }
 
-    // Alcance del historial: dueño del presupuesto, encargado de SU
-    // sucursal o admin. El resto: sin acceso (404, no filtramos datos).
+    // Alcance del historial: dueño del presupuesto o ESPECIAL/ADMIN/VIP.
+    // El resto: sin acceso (404, no filtramos datos).
     const esDueno = fila.vendedorEmail === email;
-    const esSucursalPropia = !!sucursalEncargado && fila.sucursal === sucursalEncargado;
-    if (!esDueno && !esAdmin && !esSucursalPropia) {
+    if (!esDueno && !puedeVerTodo) {
       return NextResponse.json({ error: "Presupuesto no encontrado." }, { status: 404 });
     }
 

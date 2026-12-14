@@ -357,20 +357,18 @@ function aFila(f: {
 // Task 113 v6 (pedido del dueño): "el encargado de sucursal va poder ver
 // de todas las sucursales pero hay que crear un filtro nel historial
 // para que el pueda ver apenas en su sucursal también para facilitar".
-//   · esAdmin            → TODOS los presupuestos (filtro opcional)
-//   · sucursalEncargado  → TODAS las sucursales (filtro opcional; la
-//     pantalla arranca filtrada en la SUYA para facilitarle)
-//   · resto (vendedor)   → SOLO los propios (el filtro no aplica)
+//   · puedeVerTodo       → ESPECIAL/ADMIN/VIP: TODOS, todas las
+//     sucursales (filtro opcional; encargado arranca en la suya)
+//   · resto (común)      → SOLO los propios (el filtro no aplica)
 export async function listarPresupuestos(opts: {
   email: string;
-  esAdmin: boolean;
-  sucursalEncargado: string | null;
+  puedeVerTodo: boolean;
   sucursalFiltro?: string | null; // "" = TODAS (sin filtro)
 }): Promise<PresupuestoPedidoEspecial[]> {
   const email = String(opts.email || "").trim().toLowerCase();
   const filtro = String(opts.sucursalFiltro || "").trim();
   const intentar = async (): Promise<PresupuestoPedidoEspecial[]> => {
-    const puedeVerTodo = opts.esAdmin || !!opts.sucursalEncargado;
+    const puedeVerTodo = opts.puedeVerTodo;
     const where = !puedeVerTodo
       ? { vendedorEmail: email } // vendedor: solo lo propio
       : filtro
@@ -874,7 +872,7 @@ export type ResultadoVerificado =
 
 export async function verificarPresupuesto(
   id: string,
-  usuario: { email: string; nombre: string; esAdmin: boolean; sucursalEncargado: string | null }
+  usuario: { email: string; nombre: string; puedeGestionar: boolean }
 ): Promise<ResultadoVerificado> {
   const idLimpio = String(id || "").trim();
   if (!idLimpio) return { ok: false, error: "Falta el presupuesto.", status: 400 };
@@ -883,13 +881,11 @@ export async function verificarPresupuesto(
   const intentar = async (): Promise<ResultadoVerificado> => {
     const fila = await db.pedidoEspecialPresupuesto.findUnique({ where: { id: idLimpio } });
     if (!fila) return { ok: false, error: "Presupuesto no encontrado.", status: 404 };
-    // Permiso: encargado de LA SUCURSAL del presupuesto, o admin/supremo.
-    const esDeSuSucursal =
-      !!usuario.sucursalEncargado && fila.sucursal === usuario.sucursalEncargado;
-    if (!usuario.esAdmin && !esDeSuSucursal) {
+    // Permiso: solo ESPECIAL, ADMIN/SUPREMO o VIP.
+    if (!usuario.puedeGestionar) {
       return {
         ok: false,
-        error: "Solo el encargado de la sucursal (o un admin) puede marcarlo VERIFICADO.",
+        error: "Solo un usuario ESPECIAL, ADMIN o VIP puede marcarlo VERIFICADO.",
         status: 403,
       };
     }
@@ -950,7 +946,7 @@ export type ResultadoOrden =
 
 export async function generarOrdenPresupuesto(
   id: string,
-  usuario: { id: string; email: string; esAdmin: boolean; sucursalEncargado: string | null }
+  usuario: { id: string; email: string; puedeGestionar: boolean }
 ): Promise<ResultadoOrden> {
   const idLimpio = String(id || "").trim();
   if (!idLimpio) return { ok: false, error: "Falta el presupuesto.", status: 400 };
@@ -959,13 +955,11 @@ export async function generarOrdenPresupuesto(
   const intentar = async (): Promise<ResultadoOrden> => {
     const fila = await db.pedidoEspecialPresupuesto.findUnique({ where: { id: idLimpio } });
     if (!fila) return { ok: false, error: "Presupuesto no encontrado.", status: 404 };
-    // Mismo permiso que VERIFICAR: encargado de la sucursal o admin.
-    const esDeSuSucursal =
-      !!usuario.sucursalEncargado && fila.sucursal === usuario.sucursalEncargado;
-    if (!usuario.esAdmin && !esDeSuSucursal) {
+    // Permiso: solo ESPECIAL, ADMIN/SUPREMO o VIP.
+    if (!usuario.puedeGestionar) {
       return {
         ok: false,
-        error: "Solo el encargado de la sucursal (o un admin) puede generar la orden de compra.",
+        error: "Solo un usuario ESPECIAL, ADMIN o VIP puede generar la orden de compra.",
         status: 403,
       };
     }

@@ -46,7 +46,10 @@ import { PlanCheque } from "./plan-cheque";
 import { PlanMayorista } from "./plan-mayorista";
 import { PlanEspecial } from "./plan-especial";
 import { CostoInterno, extractCosto } from "./costo-interno";
-import { ENCARGADOS_SUCURSAL } from "@/lib/encargados-sucursal";
+import {
+  ENCARGADOS_SUCURSAL,
+  puedeGestionarPedidosEspeciales,
+} from "@/lib/encargados-sucursal";
 import { esProductoRegalo } from "@/lib/producto-regalo";
 import { StockSucursalChips } from "./stock-sucursal-chips";
 import { StockImportInfoCard } from "./stock-import-info-card";
@@ -325,6 +328,12 @@ export function SalesPanel({ user, onGoAdmin, onGoGestion, isSupremo, onGoBase, 
     ENCARGADOS_SUCURSAL[user.email.trim().toLowerCase()] ?? null;
   const esEspecialPorRol = user.role === "especial";
   const esEncargadoCrm = !isAdmin && (!!sucursalDelEncargado || esEspecialPorRol);
+  // Pedido Especial: ESPECIAL/ADMIN/VIP ven todo y generan órdenes;
+  // el usuario común crea presupuestos y ve solo los suyos.
+  const puedeGestionarEspecial = puedeGestionarPedidosEspeciales(
+    user.email,
+    user.role
+  );
 
   // ─── MI SUCURSAL (Task 104, pedido del dueño) ───
   // Task 132 (pedido del dueño): el MOSTRADOR de la tasa de cambio que
@@ -1768,8 +1777,9 @@ export function SalesPanel({ user, onGoAdmin, onGoGestion, isSupremo, onGoBase, 
         {viewMode === "especial" && (
           <PlanEspecial
             userEmail={user.email}
-            puedeVerTodo={esEncargadoCrm || isAdmin}
+            puedeVerTodo={puedeGestionarEspecial}
             puedeAprobarTodo={isAdmin}
+            puedeVerificarYOrdenar={puedeGestionarEspecial}
             sucursalEncargado={esEncargadoCrm ? sucursalEncargadoEfectiva : null}
           />
         )}

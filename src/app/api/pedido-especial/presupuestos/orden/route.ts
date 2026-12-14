@@ -18,12 +18,11 @@
 //      con su COSTO, total, ID CTR y firmas).
 //
 // QUIÉN PUEDE (mismo permiso que VERIFICAR):
-//   · el ENCARGADO de la sucursal del presupuesto,
-//   · admin / supremo_admin (la excepción de siempre).
+//   · solo ESPECIAL, ADMIN/SUPREMO o VIP, de cualquier sucursal.
 import { NextResponse } from "next/server";
 import { getServerSession } from "next-auth";
 import { authOptions } from "@/lib/auth";
-import { sucursalEncargadoDe } from "@/lib/encargados-sucursal-server";
+import { puedeGestionarPedidosEspeciales } from "@/lib/encargados-sucursal";
 import { generarOrdenPresupuesto } from "@/lib/pedido-especial-presupuestos";
 import { buildOrdenCompraPdf } from "@/lib/pdf/orden-compra-pdf";
 
@@ -34,9 +33,8 @@ export async function POST(req: Request) {
       return NextResponse.json({ error: "No autorizado" }, { status: 401 });
     }
     const role = (session.user as any)?.role;
-    const esAdmin = role === "admin" || role === "supremo_admin";
     const email = (session.user?.email || "").trim().toLowerCase();
-    const sucursalEncargado = esAdmin ? null : await sucursalEncargadoDe(email, role);
+    const puedeGestionar = puedeGestionarPedidosEspeciales(email, role);
 
     const body = await req.json().catch(() => null);
     const id = String((body as any)?.id || "").trim();
@@ -49,8 +47,7 @@ export async function POST(req: Request) {
     const r = await generarOrdenPresupuesto(id, {
       id: String((session.user as any)?.id || ""),
       email,
-      esAdmin,
-      sucursalEncargado,
+      puedeGestionar,
     });
     if (!r.ok) {
       return NextResponse.json({ error: r.error }, { status: r.status });

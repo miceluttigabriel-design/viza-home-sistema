@@ -478,18 +478,21 @@ export function PlanEspecial({
   userEmail = "",
   puedeVerTodo = false,
   puedeAprobarTodo = false,
+  puedeVerificarYOrdenar = false,
   sucursalEncargado = null,
 }: {
   // Email del usuario logueado (para saber cuáles presupuestos son suyos:
   // el dueño puede marcarlos APROBADO).
   userEmail?: string;
-  // true = encargado de sucursal / admin: el historial muestra TODAS las
-  // sucursales con FILTRO por sucursal (Task 113 v6); para el encargado
-  // arranca filtrado en la SUYA (lo decide la API + prop de abajo).
+  // true = ESPECIAL/ADMIN/VIP: el historial muestra TODAS las
+  // sucursales con FILTRO por sucursal; para el encargado arranca
+  // filtrado en la SUYA. El usuario común ve solo los suyos.
   puedeVerTodo?: boolean;
-  // true = admin/supremo: puede aprobar cualquier presupuesto (y
-  // verificar/generar orden en cualquiera).
+  // true = admin/supremo: puede aprobar cualquier presupuesto.
   puedeAprobarTodo?: boolean;
+  // true = ESPECIAL/ADMIN/VIP: puede verificar y generar órdenes de
+  // compra de cualquier sucursal. El usuario común no.
+  puedeVerificarYOrdenar?: boolean;
   // Sucursal del ENCARGADO logueado (ENCARGADOS_SUCURSAL): filtra su
   // vista por defecto y le da el poder de VERIFICAR / generar la ORDEN
   // DE COMPRA de los presupuestos de su sucursal (Task 113 v6).
@@ -872,18 +875,14 @@ export function PlanEspecial({
   // presupuesto (o admin/supremo, la excepción de siempre) confirma el
   // presupuesto APROBADO — con el ID CTR ya a la vista en la fila.
   const puedeVerificarFila = (p: PresupuestoPedidoEspecial): boolean =>
-    p.estado === "APROBADO" &&
-    (puedeAprobarTodo ||
-      (!!sucursalEncargado && !!p.sucursal && p.sucursal === sucursalEncargado));
+    p.estado === "APROBADO" && puedeVerificarYOrdenar;
 
   // ─── ORDEN DE COMPRA (Task 113 v6, pedido del dueño) ───
   // "despues que el tenga la opcion de generar ordem de compra": sobre
   // el presupuesto VERIFICADO, mismo permiso que verificar. Si ya tiene
   // orden, el botón sirve para VOLVER A VERLA (misma orden, mismo n°).
   const puedeGenerarOrdenFila = (p: PresupuestoPedidoEspecial): boolean =>
-    p.estado === "VERIFICADO" &&
-    (puedeAprobarTodo ||
-      (!!sucursalEncargado && !!p.sucursal && p.sucursal === sucursalEncargado));
+    p.estado === "VERIFICADO" && puedeVerificarYOrdenar;
 
   // MARCAR VERIFICADO (encargado/admin). Sin modal: es un paso de
   // confirmación directo sobre el APROBADO que ya tiene su ID CTR.

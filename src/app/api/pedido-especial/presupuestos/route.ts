@@ -10,24 +10,22 @@
 //         "el encargado de sucursal va poder ver de todas las sucursales
 //         pero hay que crear un filtro nel historial para que el pueda
 //         ver apenas en su sucursal también para facilitar"):
-//           · admin / supremo_admin → TODOS
-//           · encargado de sucursal (ENCARGADOS_SUCURSAL) → TODAS las
-//             sucursales, con FILTRO opcional ?sucursal=KATUETE (la
-//             pantalla arranca filtrada en la SUYA para facilitarle)
-//           · cualquier otro → SOLO los propios (el filtro no aplica)
+//           · ESPECIAL / ADMIN / VIP → TODOS, todas las sucursales,
+//             con FILTRO opcional ?sucursal=KATUETE
+//           · usuario común → SOLO los propios (el filtro no aplica)
 //         Cualquier usuario logueado (no es nada secreto).
 //
 // POST  → GUARDAR un presupuesto nuevo (queda GENERADO). El servidor
 //         RECALCULA con los % de la Base y la tasa activa (no confía
-//         en el cliente) y le da número ESPECIAL-XX. Los usuarios de
-//         solo lectura (consulta) no pueden guardar.
+//         en el cliente) y le da número ESPECIAL-XX. Todo usuario
+//         logueado puede guardar, incluido el usuario común.
 //
 // PUT   → ACCIONES sobre un presupuesto:
 //           · { id, accion: "aprobar", idCtr } → GENERADO → APROBADO
 //             (solo el vendedor que lo generó o un admin; el ID CTR es
 //             obligatorio).
 //           · { id, accion: "verificar" } → APROBADO → VERIFICADO
-//             (solo el encargado de la sucursal o un admin — Task 113
+//             (solo ESPECIAL, ADMIN o VIP — Task 113
 //             v6: "primer el marca VERIFICADO OK y después que el tenga
 //             la opción de generar orden de compra").
 //         Sin accion se entiende "aprobar" (compatibilidad con la
@@ -36,7 +34,7 @@ import { NextResponse } from "next/server";
 import { getServerSession } from "next-auth";
 import { authOptions } from "@/lib/auth";
 import { sucursalEncargadoDe } from "@/lib/encargados-sucursal-server";
-import { esEmailSoloLectura } from "@/lib/usuarios-consulta";
+import { puedeGestionarPedidosEspeciales } from "@/lib/encargados-sucursal";
 import {
   listarPresupuestos,
   crearPresupuesto,
@@ -60,7 +58,7 @@ export async function GET(req: Request) {
     const sucursalEncargado = esAdmin
       ? null
       : await sucursalEncargadoDe(email, role);
-    const esEncargado = !!sucursalEncargado && !esAdmin;
+    const puedeVerTodo = puedeGestionarPedidosEspeciales(email, role);
 
     // Filtro ?sucursal=XXX (vacío/ausente = TODAS para quien puede ver
     // todo; para el vendedor la API lo ignora: solo ve lo propio).
@@ -69,14 +67,13 @@ export async function GET(req: Request) {
 
     const presupuestos = await listarPresupuestos({
       email,
-      esAdmin,
-      sucursalEncargado,
+      puedeVerTodo,
       sucursalFiltro,
     });
 
     return NextResponse.json({
       presupuestos,
-      vista: esAdmin || esEncargado ? "TODAS" : "MIS",
+      vista: puedeVerTodo ? "TODAS" : "MIS",
       sucursal: sucursalEncargado,
     });
   } catch (error) {
@@ -93,12 +90,6 @@ export async function POST(req: Request) {
       return NextResponse.json({ error: "No autorizado" }, { status: 401 });
     }
     const email = (session.user?.email || "").trim().toLowerCase();
-    if (esEmailSoloLectura(email)) {
-      return NextResponse.json(
-        { error: "Tu usuario es de solo consulta: no puede guardar presupuestos." },
-        { status: 403 }
-      );
-    }
     const body = await req.json().catch(() => null);
     const { datos, error: errorDatos } =
       validarDatosPresupuestoConError(body);
@@ -134,7 +125,7 @@ export async function PUT(req: Request) {
     const esAdmin = role === "admin" || role === "supremo_admin";
     const email = (session.user?.email || "").trim().toLowerCase();
     const nombre = String((session.user as any)?.name || session.user?.name || "");
-    const sucursalEncargado = esAdmin ? null : await sucursalEncargadoDe(email, role);
+    const puedeGestionar = puedeGestionarPedidosEspeciales(email, role);
     const body = await req.json().catch(() => null);
     const id = String((body as any)?.id || "");
     const accion = String((body as any)?.accion || "aprobar").trim().toLowerCase();
@@ -143,7 +134,7 @@ export async function PUT(req: Request) {
     // (o admin) confirma el presupuesto APROBADO — paso previo a la
     // ORDEN DE COMPRA.
     if (accion === "verificar") {
-      const r = await verificarPresupuesto(id, { email, nombre, esAdmin, sucursalEncargado });
+      const r = await verificarPresupuesto(id, { email, nombre, puedeGestionar });
       if (!r.ok) {
         return NextResponse.json({ error: r.error }, { status: r.status });
       }

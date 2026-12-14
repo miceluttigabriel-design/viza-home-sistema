@@ -64,3 +64,27 @@ export function esUsuarioVip(
   if (role === "vip") return true;
   return !!USUARIOS_VIP[(email || "").trim().toLowerCase()];
 }
+
+// ESPECIAL: rol promovido desde el GDA o encargado fijo de sucursal.
+export function esUsuarioEspecial(
+  email: string | null | undefined,
+  role?: string | null
+): boolean {
+  if (role === "especial") return true;
+  return !!ENCARGADOS_SUCURSAL[(email || "").trim().toLowerCase()];
+}
+
+// Pedido Especial: ESPECIAL, ADMIN/SUPREMO y VIP ven todos los
+// presupuestos de todas las sucursales y pueden verificar/generar la
+// orden de compra. El usuario común crea y ve solo los suyos.
+export function puedeGestionarPedidosEspeciales(
+  email: string | null | undefined,
+  role?: string | null
+): boolean {
+  return (
+    role === "admin" ||
+    role === "supremo_admin" ||
+    esUsuarioEspecial(email, role) ||
+    esUsuarioVip(email, role)
+  );
+}
