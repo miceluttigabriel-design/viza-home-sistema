@@ -5,9 +5,7 @@ import {
   Calculator,
   Coins,
   DollarSign,
-  Store,
   Tag,
-  FileText,
   Trash2,
   RefreshCw,
   Calendar,
@@ -100,6 +98,9 @@ import { formatPYG } from "@/lib/format";
 // Task 113 v9: el historial tiene su propia área compacta a pantalla
 // completa dentro del Plan Pedido Especial (botón ABRIR HISTORIAL), y
 // un presupuesto VERIFICADO también cuenta/se marca como APROBADO.
+// Task 113 v10: rediseño corporativo de toda la pantalla (encabezado
+// VIZA, secciones numeradas, campos consistentes, planes en azul marino
+// con detalle dorado y resultado como panel corporativo). Solo visual.
 // El campo de costo (y la entrada del SAFRA) formatean SOLOS los miles
 // con puntito mientras se escribe: "15000000" → "15.000.000".
 
@@ -192,9 +193,58 @@ function CampoMonto({
 const AZUL = "#155789";
 const AZUL_OSCURO = "#0d3d5e";
 const DORADO = "#D9B86B";
-const DORADO_OSCURO = "#b89853";
 const DORADO_CLARO = "#e5cb8a";
-const CREMA = "#faf6ed";
+
+// ─── Sistema visual corporativo VIZA (Task 113 v10) ───
+// Una sola gramática para toda la pantalla: azul marino + dorado de la
+// casa, bordes sobrios, secciones numeradas y campos consistentes. Sin
+// degradados decorativos ni tarjetas genéricas: acabado de sistema
+// interno corporativo.
+const CLASE_SECCION =
+  "bg-white rounded-[14px] border border-[#ded9ce] p-5 shadow-[0_1px_2px_rgba(13,61,94,0.05)]";
+const CLASE_ETIQUETA =
+  "text-[10px] font-extrabold uppercase tracking-[0.12em] text-[#746c5e] block mb-1.5";
+const CLASE_CAMPO =
+  "w-full h-11 px-3 rounded-[9px] border border-[#d7d2c7] bg-[#fbfaf7] text-sm font-semibold text-stone-800 shadow-[inset_0_1px_2px_rgba(13,61,94,0.03)] focus:border-[#155789] focus:bg-white focus:ring-2 focus:ring-[#d9b86b]/35 outline-none transition-colors";
+const CLASE_SELECT = `${CLASE_CAMPO} disabled:bg-stone-100 disabled:text-stone-400`;
+const CLASE_CAMPO_AUTO = CLASE_CAMPO.replace("w-full ", "");
+const CLASE_TEXTAREA =
+  "w-full px-3 py-2.5 rounded-[9px] border border-[#d7d2c7] bg-[#fbfaf7] text-sm font-semibold text-stone-800 shadow-[inset_0_1px_2px_rgba(13,61,94,0.03)] focus:border-[#155789] focus:bg-white focus:ring-2 focus:ring-[#d9b86b]/35 outline-none transition-colors resize-y";
+
+function EncabezadoSeccion({
+  numero,
+  titulo,
+  detalle,
+  accion,
+}: {
+  numero: string;
+  titulo: string;
+  detalle?: string;
+  accion?: React.ReactNode;
+}) {
+  return (
+    <div className="flex flex-wrap items-center gap-3 border-b border-[#ece7dc] pb-3.5 mb-4">
+      <span
+        className="h-8 w-8 rounded-[8px] flex items-center justify-center text-[11px] font-extrabold text-white shrink-0"
+        style={{ backgroundColor: AZUL }}
+      >
+        {numero}
+      </span>
+      <h2
+        className="text-xs font-extrabold uppercase tracking-[0.14em]"
+        style={{ color: AZUL_OSCURO }}
+      >
+        {titulo}
+      </h2>
+      {detalle && (
+        <span className="text-[10px] font-bold uppercase tracking-[0.12em] text-[#8a8172]">
+          {detalle}
+        </span>
+      )}
+      {accion && <div className="ml-auto">{accion}</div>}
+    </div>
+  );
+}
 
 interface CombinacionApi {
   id: string;
@@ -1237,7 +1287,7 @@ export function PlanEspecial({
             )}
           </div>
 
-          <div className="rounded-xl border border-stone-200 overflow-x-auto">
+          <div className="rounded-[12px] border border-[#ded9ce] overflow-x-auto">
             <table className="w-full text-xs">
               <thead>
                 <tr className="bg-stone-100 text-stone-600 uppercase text-[10px]">
@@ -1466,35 +1516,40 @@ export function PlanEspecial({
   // propia área a pantalla completa, como un módulo aparte.
   const accesoHistorial = (
     <section
-      className="rounded-2xl border-2 px-4 py-3 shadow-sm flex flex-wrap items-center justify-between gap-3"
+      className="rounded-[14px] border px-5 py-4 shadow-[0_8px_24px_rgba(7,38,61,0.18)] flex flex-wrap items-center justify-between gap-4"
       style={{
-        borderColor: DORADO,
-        backgroundImage: `linear-gradient(135deg, ${AZUL_OSCURO}, ${AZUL})`,
+        borderColor: "rgba(217,184,107,0.75)",
+        backgroundColor: AZUL_OSCURO,
+        boxShadow: "inset 0 -3px 0 #d9b86b, 0 8px 24px rgba(7,38,61,0.18)",
       }}
     >
-      <div className="flex items-center gap-3 min-w-0">
-        <div className="h-10 w-10 rounded-xl border border-white/25 bg-white/10 flex items-center justify-center shrink-0">
-          <History className="h-5 w-5" style={{ color: DORADO_CLARO }} />
-        </div>
-        <div className="min-w-0">
-          <h2 className="text-xs font-extrabold uppercase tracking-wide text-white">
-            HISTORIAL · PEDIDOS ESPECIALES{tituloHistorial}
-          </h2>
-          <p className="text-[11px] font-semibold text-sky-100/85">
-            {cargandoHistorial
-              ? "Cargando historial…"
-              : `${historial.length} presupuesto${historial.length !== 1 ? "s" : ""} · ${aprobados} aprobado${aprobados !== 1 ? "s" : ""} · ${verificados} verificado${verificados !== 1 ? "s" : ""}`}
-          </p>
-        </div>
+      <div className="min-w-0">
+        <p
+          className="text-[10px] font-extrabold uppercase tracking-[0.24em]"
+          style={{ color: DORADO_CLARO }}
+        >
+          VIZA HOME
+        </p>
+        <h2 className="text-xl font-extrabold uppercase tracking-[0.04em] text-white leading-tight mt-1">
+          PEDIDO ESPECIAL
+        </h2>
+        <p className="text-[11px] font-semibold text-sky-100/85 mt-1">
+          Cotización corporativa
+          {tituloHistorial ? ` · Historial${tituloHistorial}` : ""} ·{" "}
+          {cargandoHistorial
+            ? "Cargando historial…"
+            : `${historial.length} presupuesto${historial.length !== 1 ? "s" : ""} · ${aprobados} aprobado${aprobados !== 1 ? "s" : ""} · ${verificados} verificado${verificados !== 1 ? "s" : ""}`}
+        </p>
       </div>
       <button
         onClick={() => setHistorialAbierto(true)}
-        className="h-10 px-5 rounded-xl font-extrabold text-xs flex items-center gap-2 border transition-all hover:brightness-105 shrink-0"
+        className="h-11 px-5 rounded-[9px] font-extrabold text-xs flex items-center gap-2 border transition-all hover:brightness-105 shrink-0"
         style={{ backgroundColor: DORADO, color: AZUL_OSCURO, borderColor: DORADO }}
         title="Abrir el historial de pedidos especiales a pantalla completa"
       >
-        <Maximize2 className="h-4 w-4" />
+        <History className="h-4 w-4" />
         ABRIR HISTORIAL
+        <Maximize2 className="h-3.5 w-3.5" />
       </button>
     </section>
   );
@@ -1510,15 +1565,16 @@ export function PlanEspecial({
     >
       <div className="mx-auto w-full max-w-[1600px] space-y-3">
         <div
-          className="sticky top-0 z-10 rounded-2xl border-2 px-3 py-2.5 shadow-md flex flex-wrap items-center justify-between gap-3"
+          className="sticky top-0 z-10 rounded-[14px] border px-3 py-2.5 shadow-md flex flex-wrap items-center justify-between gap-3"
           style={{
-            borderColor: DORADO,
-            backgroundImage: `linear-gradient(135deg, ${AZUL_OSCURO}, ${AZUL})`,
+            borderColor: "rgba(217,184,107,0.75)",
+            backgroundColor: AZUL_OSCURO,
+            boxShadow: "inset 0 -3px 0 #d9b86b",
           }}
         >
           <button
             onClick={() => setHistorialAbierto(false)}
-            className="h-9 px-4 rounded-xl font-extrabold text-[11px] flex items-center gap-2 border border-white/30 bg-white/10 text-white transition-colors hover:bg-white/20"
+            className="h-9 px-4 rounded-[9px] font-extrabold text-[11px] flex items-center gap-2 border border-white/30 bg-white/10 text-white transition-colors hover:bg-white/20"
             title="Volver al Plan Pedido Especial"
           >
             <ArrowLeft className="h-4 w-4" />
@@ -1535,7 +1591,7 @@ export function PlanEspecial({
           </div>
           <button
             onClick={() => setHistorialAbierto(false)}
-            className="h-9 w-9 rounded-xl border border-white/30 bg-white/10 text-white flex items-center justify-center transition-colors hover:bg-white/20"
+            className="h-9 w-9 rounded-[9px] border border-white/30 bg-white/10 text-white flex items-center justify-center transition-colors hover:bg-white/20"
             title="Cerrar el historial"
             aria-label="Cerrar el historial"
           >
@@ -1552,11 +1608,21 @@ export function PlanEspecial({
     <button
       key={p}
       onClick={() => setPlan(p)}
-      className="h-10 px-4 rounded-xl font-bold text-[13px] transition-all border"
+      aria-pressed={plan === p}
+      className="h-11 px-4 rounded-[9px] font-extrabold text-[12px] uppercase tracking-[0.04em] transition-colors border"
       style={
         plan === p
-          ? { backgroundColor: DORADO, color: AZUL_OSCURO, borderColor: DORADO }
-          : { backgroundColor: "rgba(21,87,137,0.06)", color: AZUL, borderColor: "rgba(21,87,137,0.35)" }
+          ? {
+              backgroundColor: AZUL_OSCURO,
+              color: "#fff",
+              borderColor: AZUL_OSCURO,
+              boxShadow: "inset 0 -3px 0 #d9b86b",
+            }
+          : {
+              backgroundColor: "#fff",
+              color: AZUL,
+              borderColor: "#cfd8df",
+            }
       }
     >
       {NOMBRE_PLAN[p]}
@@ -1565,55 +1631,57 @@ export function PlanEspecial({
 
   // Fila simple del desglose interno.
   const fila = (etiqueta: string, valor: React.ReactNode) => (
-    <div className="flex items-center justify-between px-4 py-2.5 gap-3">
-      <span className="text-stone-500 shrink-0">{etiqueta}</span>
-      <span className="font-semibold text-stone-800 text-right">{valor}</span>
+    <div className="flex items-center justify-between px-4 py-3 gap-4">
+      <span className="text-[10px] font-extrabold uppercase tracking-[0.12em] text-[#746c5e] shrink-0">
+        {etiqueta}
+      </span>
+      <span className="font-bold text-right" style={{ color: AZUL_OSCURO }}>
+        {valor}
+      </span>
     </div>
   );
 
   return (
-    <div className="space-y-5">
-      {/* Acceso compacto al historial: la tabla completa se abre en su
-          propia área a pantalla completa con ABRIR HISTORIAL. */}
+    <div className="space-y-4">
+      {/* Encabezado corporativo del módulo + acceso al historial a
+          pantalla completa. */}
       {accesoHistorial}
 
       {/* === A. DATOS DEL PEDIDO (costo + proveedor + tipo + descripción) === */}
-      <section className="bg-white rounded-2xl border border-stone-200 p-5 shadow-sm">
-        <div className="flex items-center justify-between gap-3 mb-3">
-          <h2
-            className="text-xs font-bold uppercase tracking-wide flex items-center gap-2"
-            style={{ color: AZUL }}
-          >
-            <Store className="h-4 w-4" />
-            PEDIDO ESPECIAL
-          </h2>
-          <button
-            onClick={cargarConfig}
-            disabled={cargandoConfig}
-            className="text-[11px] font-semibold text-stone-500 hover:text-sky-700 transition-colors flex items-center gap-1 disabled:opacity-50"
-            title="Recargar proveedores, tipos y % desde la BASE"
-          >
-            <RefreshCw className={`h-3 w-3 ${cargandoConfig ? "animate-spin" : ""}`} />
-            Actualizar
-          </button>
-        </div>
+      <section className={CLASE_SECCION}>
+        <EncabezadoSeccion
+          numero="01"
+          titulo="Datos del pedido"
+          detalle="Base VIZA"
+          accion={
+            <button
+              onClick={cargarConfig}
+              disabled={cargandoConfig}
+              className="h-8 px-3 rounded-[8px] border border-[#d7d2c7] bg-white text-[11px] font-bold text-stone-600 hover:border-[#155789] hover:text-[#155789] transition-colors flex items-center gap-1.5 disabled:opacity-50"
+              title="Recargar proveedores, tipos y % desde la BASE"
+            >
+              <RefreshCw className={`h-3.5 w-3.5 ${cargandoConfig ? "animate-spin" : ""}`} />
+              Actualizar
+            </button>
+          }
+        />
 
         {/* COSTO: moneda + monto directo — Task 113 v3: el input separa
             SOLO los miles con puntito mientras se escribe (pedido del
             dueño: "puntito automático"). */}
         <div className="mb-4">
-          <label className="text-[11px] font-semibold text-stone-500 uppercase block mb-1">
+          <label className={CLASE_ETIQUETA}>
             Costo del producto *
           </label>
           <div className="flex gap-2">
             {/* Toggle de moneda: US$ / Gs */}
-            <div className="flex rounded-lg overflow-hidden border border-stone-300 shrink-0">
+            <div className="flex rounded-[9px] overflow-hidden border border-[#d7d2c7] shrink-0 shadow-[inset_0_1px_2px_rgba(13,61,94,0.03)]">
               <button
                 onClick={() => setModoCosto("usd")}
-                className="h-10 px-3 text-xs font-bold flex items-center gap-1 transition-colors"
+                className="h-11 px-4 text-xs font-extrabold flex items-center gap-1.5 transition-colors"
                 style={
                   modoCosto === "usd"
-                    ? { backgroundColor: AZUL, color: "#fff" }
+                    ? { backgroundColor: AZUL_OSCURO, color: "#fff", boxShadow: "inset 0 -3px 0 #d9b86b" }
                     : { backgroundColor: "#fff", color: AZUL }
                 }
                 title="Costo en Dólares (se convierte con la tasa activa de la Base)"
@@ -1623,10 +1691,10 @@ export function PlanEspecial({
               </button>
               <button
                 onClick={() => setModoCosto("gs")}
-                className="h-10 px-3 text-xs font-bold flex items-center gap-1 transition-colors border-l border-stone-300"
+                className="h-11 px-4 text-xs font-extrabold flex items-center gap-1.5 transition-colors border-l border-[#d7d2c7]"
                 style={
                   modoCosto === "gs"
-                    ? { backgroundColor: AZUL, color: "#fff" }
+                    ? { backgroundColor: AZUL_OSCURO, color: "#fff", boxShadow: "inset 0 -3px 0 #d9b86b" }
                     : { backgroundColor: "#fff", color: AZUL }
                 }
                 title="Costo directo en Guaraníes"
@@ -1639,12 +1707,12 @@ export function PlanEspecial({
               value={costoStr}
               onChange={setCostoStr}
               placeholder={modoCosto === "usd" ? "Ej: 2.500" : "Ej: 15.000.000"}
-              className="flex-1 h-10 px-3 rounded-lg border border-stone-300 text-sm font-semibold focus:border-amber-400 focus:ring-2 focus:ring-amber-100 outline-none"
+              className={`flex-1 ${CLASE_CAMPO}`}
             />
           </div>
           {/* Hint de conversión con la tasa activa (US$ → Gs) */}
           {modoCosto === "usd" && costo && (
-            <p className="text-[11px] mt-1" style={{ color: AZUL }}>
+            <p className="text-[11px] font-semibold mt-1.5" style={{ color: AZUL }}>
               = {formatPYG(costo * cambioUS)} (cambio activo: US$ 1 = Gs {cambioUS.toLocaleString("es-PY")})
             </p>
           )}
@@ -1653,13 +1721,13 @@ export function PlanEspecial({
         {/* PROVEEDOR + GRUPO + TIPO — ESTIRADOS DE LA BASE (v8) */}
         <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 mb-4">
           <div>
-            <label className="text-[11px] font-semibold text-stone-500 uppercase block mb-1">
+            <label className={CLASE_ETIQUETA}>
               Proveedor * <span className="normal-case text-stone-400">(de la BASE)</span>
             </label>
             <select
               value={proveedor}
               onChange={(e) => setProveedor(e.target.value)}
-              className="w-full h-10 px-3 rounded-lg border border-stone-300 text-sm bg-white focus:border-amber-400 focus:ring-2 focus:ring-amber-100 outline-none disabled:bg-stone-100 disabled:text-stone-400"
+              className={CLASE_SELECT}
               disabled={proveedores.length === 0}
             >
               <option value="">
@@ -1673,13 +1741,13 @@ export function PlanEspecial({
             </select>
           </div>
           <div>
-            <label className="text-[11px] font-semibold text-stone-500 uppercase block mb-1">
+            <label className={CLASE_ETIQUETA}>
               Grupo * <span className="normal-case text-stone-400">(de la BASE)</span>
             </label>
             <select
               value={grupo}
               onChange={(e) => setGrupo(e.target.value)}
-              className="w-full h-10 px-3 rounded-lg border border-stone-300 text-sm bg-white focus:border-amber-400 focus:ring-2 focus:ring-amber-100 outline-none disabled:bg-stone-100 disabled:text-stone-400"
+              className={CLASE_SELECT}
               disabled={gruposDelProveedor.length === 0}
             >
               <option value="">
@@ -1697,13 +1765,13 @@ export function PlanEspecial({
             </select>
           </div>
           <div>
-            <label className="text-[11px] font-semibold text-stone-500 uppercase block mb-1">
+            <label className={CLASE_ETIQUETA}>
               Tipo de producto <span className="normal-case text-stone-400">(opcional)</span>
             </label>
             <select
               value={tipoProducto}
               onChange={(e) => setTipoProducto(e.target.value)}
-              className="w-full h-10 px-3 rounded-lg border border-stone-300 text-sm bg-white focus:border-amber-400 focus:ring-2 focus:ring-amber-100 outline-none"
+              className={CLASE_SELECT}
             >
               <option value="">
                 {proveedor
@@ -1729,7 +1797,7 @@ export function PlanEspecial({
                 setNuevoTipoStr("");
                 setModalCrearTipo(true);
               }}
-              className="mt-1.5 text-[11px] font-bold flex items-center gap-1 transition-colors hover:brightness-110"
+              className="mt-2 text-[11px] font-extrabold uppercase tracking-[0.06em] flex items-center gap-1 transition-colors hover:brightness-110"
               style={{ color: AZUL }}
               title="Crear un tipo de producto nuevo si no está en la lista"
             >
@@ -1741,7 +1809,7 @@ export function PlanEspecial({
 
         {/* DESCRIPCIÓN del producto (la escribe el vendedor) */}
         <div>
-          <label className="text-[11px] font-semibold text-stone-500 uppercase block mb-1 flex items-center gap-1">
+          <label className={`${CLASE_ETIQUETA} flex items-center gap-1`}>
             <Tag className="h-3 w-3" />
             Descripción del producto *
           </label>
@@ -1750,7 +1818,7 @@ export function PlanEspecial({
             value={descripcion}
             onChange={(e) => setDescripcion(e.target.value)}
             placeholder="Ej: Moto Zanella 110 Z1 Base 2025 roja"
-            className="w-full h-10 px-3 rounded-lg border border-stone-200 text-sm focus:border-amber-400 focus:ring-2 focus:ring-amber-100 outline-none"
+            className={CLASE_CAMPO}
           />
         </div>
       </section>
@@ -1758,17 +1826,11 @@ export function PlanEspecial({
       {/* === A2. DATOS DEL CLIENTE (v8, pedido del dueño: "el cuadro para
           completar del cliente es muy importante en el plan pedido
           especial") — nombre obligatorio, igual que el cotizador. === */}
-      <section className="bg-white rounded-2xl border border-stone-200 p-5 shadow-sm">
-        <h2
-          className="text-xs font-bold uppercase tracking-wide flex items-center gap-2 mb-3"
-          style={{ color: AZUL }}
-        >
-          <FileText className="h-4 w-4" />
-          DATOS DEL CLIENTE
-        </h2>
+      <section className={CLASE_SECCION}>
+        <EncabezadoSeccion numero="02" titulo="Datos del cliente" detalle="Obligatorio" />
         <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
           <div className="sm:col-span-1">
-            <label className="text-[11px] font-semibold text-stone-500 uppercase block mb-1">
+            <label className={CLASE_ETIQUETA}>
               Nombre completo *
             </label>
             <input
@@ -1776,11 +1838,11 @@ export function PlanEspecial({
               value={clienteNombre}
               onChange={(e) => setClienteNombre(e.target.value)}
               placeholder="Juan Pérez"
-              className="w-full h-10 px-3 rounded-lg border border-stone-200 text-sm focus:border-amber-400 focus:ring-2 focus:ring-amber-100 outline-none"
+              className={CLASE_CAMPO}
             />
           </div>
           <div>
-            <label className="text-[11px] font-semibold text-stone-500 uppercase block mb-1">
+            <label className={CLASE_ETIQUETA}>
               Teléfono / WhatsApp
             </label>
             <input
@@ -1788,11 +1850,11 @@ export function PlanEspecial({
               value={clienteTelefono}
               onChange={(e) => setClienteTelefono(e.target.value)}
               placeholder="+595 981 000 000"
-              className="w-full h-10 px-3 rounded-lg border border-stone-200 text-sm focus:border-amber-400 focus:ring-2 focus:ring-amber-100 outline-none"
+              className={CLASE_CAMPO}
             />
           </div>
           <div>
-            <label className="text-[11px] font-semibold text-stone-500 uppercase block mb-1">
+            <label className={CLASE_ETIQUETA}>
               Documento / CI / RUC
             </label>
             <input
@@ -1800,11 +1862,11 @@ export function PlanEspecial({
               value={clienteDocumento}
               onChange={(e) => setClienteDocumento(e.target.value)}
               placeholder="4.123.456"
-              className="w-full h-10 px-3 rounded-lg border border-stone-200 text-sm focus:border-amber-400 focus:ring-2 focus:ring-amber-100 outline-none"
+              className={CLASE_CAMPO}
             />
           </div>
           <div className="sm:col-span-3">
-            <label className="text-[11px] font-semibold text-stone-500 uppercase block mb-1">
+            <label className={CLASE_ETIQUETA}>
               Observaciones
             </label>
             <textarea
@@ -1812,37 +1874,37 @@ export function PlanEspecial({
               onChange={(e) => setClienteObservaciones(e.target.value)}
               placeholder="Referencias, dirección, condiciones especiales…"
               rows={2}
-              className="w-full px-3 py-2 rounded-lg border border-stone-200 text-sm focus:border-amber-400 focus:ring-2 focus:ring-amber-100 outline-none resize-y"
+              className={CLASE_TEXTAREA}
             />
           </div>
         </div>
       </section>
 
       {/* === B. TIPO DE PLAN — TODOS los planes de VIZA (v2, pedido del dueño) === */}
-      <section className="bg-white rounded-2xl border border-stone-200 p-5 shadow-sm">
-        <h2
-          className="text-xs font-bold uppercase tracking-wide flex items-center gap-2 mb-3"
-          style={{ color: AZUL }}
-        >
-          <Calculator className="h-4 w-4" />
-          TIPO DE PLAN
-        </h2>
+      <section className={CLASE_SECCION}>
+        <EncabezadoSeccion numero="03" titulo="Tipo de plan" detalle="Condiciones VIZA" />
         <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
           {PLANES.map(botonPlan)}
         </div>
 
         {/* Parámetros del plan elegido */}
-        <div className="mt-4 space-y-3">
+        <div
+          className={
+            plan === "contado" || plan === "mayorista"
+              ? "hidden"
+              : "mt-4 space-y-3 rounded-[12px] border border-[#e3ded2] bg-[#fbfaf7] p-4"
+          }
+        >
           {(plan === "cuotas_con_entrega" || plan === "cuotas_sin_entrega") && (
             <div className="flex flex-wrap items-center gap-3">
               <div className="flex items-center gap-2">
-                <label className="text-[11px] font-semibold text-stone-500 uppercase whitespace-nowrap">
+                <label className="text-[10px] font-extrabold uppercase tracking-[0.12em] text-[#746c5e] whitespace-nowrap">
                   Cantidad:
                 </label>
                 <select
                   value={cuotas}
                   onChange={(e) => setCuotas(Number(e.target.value))}
-                  className="h-10 px-3 rounded-lg border border-stone-300 text-sm bg-white focus:border-amber-400 focus:ring-2 focus:ring-amber-100 outline-none"
+                  className={CLASE_CAMPO_AUTO}
                 >
                   {Array.from({ length: 30 }, (_, i) => i + 1).map((n) => (
                     <option key={n} value={n}>
@@ -1853,7 +1915,7 @@ export function PlanEspecial({
               </div>
               {plan === "cuotas_con_entrega" && (
                 <div className="flex items-center gap-2">
-                  <label className="text-[11px] font-semibold text-stone-500 uppercase whitespace-nowrap flex items-center gap-1">
+                  <label className="text-[10px] font-extrabold uppercase tracking-[0.12em] text-[#746c5e] whitespace-nowrap flex items-center gap-1">
                     <Landmark className="h-3 w-3" />
                     Entrega (Gs):
                   </label>
@@ -1861,14 +1923,14 @@ export function PlanEspecial({
                     value={entregaStr}
                     onChange={setEntregaStr}
                     placeholder="0 = la 1ª cuota"
-                    className="w-40 h-10 px-3 rounded-lg border border-stone-300 text-sm font-semibold focus:border-amber-400 focus:ring-2 focus:ring-amber-100 outline-none"
+                    className={`w-40 ${CLASE_CAMPO_AUTO}`}
                   />
                 </div>
               )}
               {plan === "cuotas_sin_entrega" && (
                 <>
                   <div className="flex items-center gap-2">
-                    <label className="text-[11px] font-semibold text-stone-500 uppercase whitespace-nowrap flex items-center gap-1">
+                    <label className="text-[10px] font-extrabold uppercase tracking-[0.12em] text-[#746c5e] whitespace-nowrap flex items-center gap-1">
                       <Calendar className="h-3 w-3" />
                       Inicio de pago:
                     </label>
@@ -1877,7 +1939,7 @@ export function PlanEspecial({
                       value={fechaInicioPago}
                       min={hoy}
                       onChange={(e) => setFechaInicioPago(e.target.value)}
-                      className="h-10 px-3 rounded-lg border border-stone-300 text-sm bg-white focus:border-amber-400 focus:ring-2 focus:ring-amber-100 outline-none"
+                      className={CLASE_CAMPO_AUTO}
                     />
                   </div>
                   {plan === "cuotas_sin_entrega" && (
@@ -1912,7 +1974,7 @@ export function PlanEspecial({
             <div className="space-y-3">
               <div className="flex flex-wrap items-end gap-3">
                 <div className="flex items-center gap-2">
-                  <label className="text-[11px] font-semibold text-stone-500 uppercase whitespace-nowrap flex items-center gap-1">
+                  <label className="text-[10px] font-extrabold uppercase tracking-[0.12em] text-[#746c5e] whitespace-nowrap flex items-center gap-1">
                     <Landmark className="h-3 w-3" />
                     Entrada / pago inicial (Gs):
                   </label>
@@ -1920,7 +1982,7 @@ export function PlanEspecial({
                     value={safraEntradaStr}
                     onChange={setSafraEntradaStr}
                     placeholder="0 = sin entrada"
-                    className="w-36 h-10 px-3 rounded-lg border border-stone-300 text-sm font-semibold focus:border-amber-400 focus:ring-2 focus:ring-amber-100 outline-none"
+                    className={`w-36 ${CLASE_CAMPO_AUTO}`}
                   />
                 </div>
                 {resultado && resultado.valorContado > 0 && (
@@ -1934,8 +1996,8 @@ export function PlanEspecial({
 
               {/* REFUERZOS / PAGOS EXTRA — igual que el plan SAFRA del panel:
                   cada refuerzo tiene su FECHA de pago (no un número de meses). */}
-              <div className="rounded-xl border border-stone-200 overflow-hidden">
-                <div className="flex flex-wrap items-center justify-between gap-2 px-3 py-2 bg-stone-50 border-b border-stone-200">
+              <div className="rounded-[12px] border border-[#ded9ce] bg-white overflow-hidden">
+                <div className="flex flex-wrap items-center justify-between gap-2 px-4 py-3 bg-[#f7f4ec] border-b border-[#e3ded2]">
                   <p
                     className="text-[11px] font-bold uppercase tracking-wide flex items-center gap-1.5"
                     style={{ color: AZUL }}
@@ -1947,7 +2009,7 @@ export function PlanEspecial({
                     {safraFechas.length === 0 && (
                       <button
                         onClick={() => setSafraFechas(generarFechasRefuerzos(6, hoy))}
-                        className="h-8 px-3 rounded-lg font-bold text-[11px] flex items-center gap-1.5 border border-stone-300 bg-white text-stone-600 hover:bg-stone-100 transition-colors"
+                        className="h-9 px-3 rounded-[8px] font-extrabold text-[11px] flex items-center gap-1.5 border border-[#d7d2c7] bg-white text-stone-600 hover:border-[#155789] hover:text-[#155789] transition-colors"
                       >
                         <RefreshCw className="h-3 w-3" />
                         GENERAR 6 MENSUALES
@@ -1956,7 +2018,7 @@ export function PlanEspecial({
                     <button
                       onClick={addSafraRefuerzo}
                       disabled={safraFechas.length >= MAX_MESES_SAFRA}
-                      className="h-8 px-3 rounded-lg font-bold text-[11px] flex items-center gap-1.5 border transition-colors hover:brightness-105 disabled:opacity-40 disabled:cursor-not-allowed"
+                      className="h-9 px-3 rounded-[8px] font-extrabold text-[11px] flex items-center gap-1.5 border transition-colors hover:brightness-105 disabled:opacity-40 disabled:cursor-not-allowed"
                       style={{
                         backgroundColor: DORADO_CLARO,
                         color: AZUL_OSCURO,
@@ -1996,7 +2058,7 @@ export function PlanEspecial({
                               value={fechaRefuerzo}
                               min={hoy}
                               onChange={(e) => setFechaRefuerzo(i, e.target.value)}
-                              className={`h-10 px-3 rounded-lg border text-sm font-semibold outline-none ${
+                              className={`h-11 px-3 rounded-[9px] border text-sm font-semibold outline-none ${
                                 fuera
                                   ? "border-red-300 bg-red-50 text-red-700"
                                   : "border-stone-300 bg-white focus:border-amber-400 focus:ring-2 focus:ring-amber-100"
@@ -2032,13 +2094,13 @@ export function PlanEspecial({
             <div className="space-y-3">
               <div className="flex flex-wrap items-center gap-3">
                 <div className="flex items-center gap-2">
-                  <label className="text-[11px] font-semibold text-stone-500 uppercase whitespace-nowrap">
+                  <label className="text-[10px] font-extrabold uppercase tracking-[0.12em] text-[#746c5e] whitespace-nowrap">
                     Cantidad de cheques:
                   </label>
                   <select
                     value={chequesCantidad}
                     onChange={(e) => setChequesCantidad(Number(e.target.value))}
-                    className="h-10 px-3 rounded-lg border border-stone-300 text-sm bg-white focus:border-amber-400 focus:ring-2 focus:ring-amber-100 outline-none"
+                    className={CLASE_CAMPO_AUTO}
                   >
                     {Array.from({ length: 20 }, (_, i) => i + 1).map((n) => (
                       <option key={n} value={n}>
@@ -2049,7 +2111,7 @@ export function PlanEspecial({
                 </div>
                 <button
                   onClick={handleGenerarFechasCheques}
-                  className="h-10 px-4 rounded-lg font-bold text-xs flex items-center gap-1.5 border transition-colors hover:brightness-105"
+                  className="h-11 px-4 rounded-[9px] font-extrabold text-xs flex items-center gap-1.5 border transition-colors hover:brightness-105"
                   style={{ backgroundColor: DORADO_CLARO, color: AZUL_OSCURO, borderColor: DORADO }}
                 >
                   <Calendar className="h-3.5 w-3.5" />
@@ -2071,7 +2133,7 @@ export function PlanEspecial({
                           value={f}
                           min={hoy}
                           onChange={(e) => setFechaCheque(i, e.target.value)}
-                          className={`h-9 px-2 rounded-md border-2 bg-white text-xs font-semibold outline-none w-full ${
+                          className={`h-10 px-2.5 rounded-[8px] border bg-[#fbfaf7] text-xs font-semibold outline-none w-full ${
                             fuera ? "border-rose-400" : "border-stone-200 focus:border-amber-400"
                           }`}
                         />
@@ -2086,32 +2148,37 @@ export function PlanEspecial({
       </section>
 
       {/* === C. RESULTADO (solo cálculo en pantalla, como pidió el dueño) === */}
-      <section className="bg-white rounded-2xl border-2 p-5 shadow-sm" style={{ borderColor: DORADO }}>
-        <div className="flex items-center justify-between gap-3 mb-3">
-          <h2
-            className="text-xs font-bold uppercase tracking-wide flex items-center gap-2"
-            style={{ color: AZUL }}
-          >
-            <FileText className="h-4 w-4" />
-            RESULTADO
-          </h2>
-          <button
-            onClick={handleLimpiar}
-            className="text-[11px] font-semibold text-stone-500 hover:text-rose-600 transition-colors flex items-center gap-1"
-          >
-            <Trash2 className="h-3 w-3" />
-            Limpiar
-          </button>
-        </div>
+      <section className={CLASE_SECCION} style={{ borderColor: "rgba(217,184,107,0.85)" }}>
+        <EncabezadoSeccion
+          numero="04"
+          titulo="Resultado"
+          detalle={NOMBRE_PLAN[plan]}
+          accion={
+            <button
+              onClick={handleLimpiar}
+              className="h-8 px-3 rounded-[8px] border border-[#d7d2c7] bg-white text-[11px] font-bold text-stone-600 hover:border-rose-300 hover:text-rose-600 transition-colors flex items-center gap-1.5"
+            >
+              <Trash2 className="h-3.5 w-3.5" />
+              Limpiar
+            </button>
+          }
+        />
 
         {resultadoOk ? (
           <div className="space-y-4">
             {/* Número grande del plan elegido */}
             <div
-              className="rounded-xl p-5 text-center"
-              style={{ background: "linear-gradient(135deg, #f8fafc 0%, #fffbeb 100%)" }}
+              className="rounded-[13px] border px-5 py-5 sm:px-6"
+              style={{
+                backgroundColor: AZUL_OSCURO,
+                borderColor: "rgba(217,184,107,0.75)",
+                boxShadow: "inset 0 -3px 0 #d9b86b",
+              }}
             >
-              <p className="text-[11px] font-bold uppercase tracking-wide text-stone-500 mb-1">
+              <p
+                className="text-[10px] font-extrabold uppercase tracking-[0.18em] mb-1.5"
+                style={{ color: DORADO_CLARO }}
+              >
                 {plan === "contado" && "VALOR AL CONTADO"}
                 {plan === "cuotas_con_entrega" && (
                   <>VALOR DE CADA CUOTA ({resultadoOk.cuotas} {resultadoOk.cuotas === 1 ? "CUOTA" : "CUOTAS"})</>
@@ -2129,10 +2196,7 @@ export function PlanEspecial({
                   <>VALOR DE CADA CHEQUE ({resultadoOk.cheques.length})</>
                 )}
               </p>
-              <p
-                className="text-3xl sm:text-4xl font-extrabold tracking-tight"
-                style={{ color: AZUL_OSCURO }}
-              >
+              <p className="text-4xl sm:text-[42px] leading-none font-extrabold tracking-tight text-white tabular-nums">
                 {formatPYG(
                   plan === "contado"
                     ? resultadoOk.valorContado
@@ -2146,7 +2210,7 @@ export function PlanEspecial({
                 )}
               </p>
               {(plan === "cuotas_con_entrega" || plan === "cuotas_sin_entrega") && (
-                <p className="text-sm font-semibold mt-2" style={{ color: AZUL }}>
+                <p className="text-sm font-semibold mt-3 text-sky-100/90">
                   Total del plan: {formatPYG(resultadoOk.total)}{" "}
                   {plan === "cuotas_con_entrega" && resultadoOk.entrega > 0 ? (
                     <>
@@ -2163,7 +2227,7 @@ export function PlanEspecial({
                 </p>
               )}
               {plan === "cuotas_sin_entrega" && fechaInicioPago && (
-                <p className="text-sm font-semibold mt-1" style={{ color: AZUL }}>
+                <p className="text-sm font-semibold mt-1.5 text-sky-100/90">
                   1ª cuota: {fechaCorta(fechaInicioPago)} ·{" "}
                   {resultadoOk.recargoSinEntregaPct > 0
                     ? "recargo 3% (31-60 días)"
@@ -2171,14 +2235,14 @@ export function PlanEspecial({
                 </p>
               )}
               {plan === "safra" && (
-                <p className="text-sm font-semibold mt-2" style={{ color: AZUL }}>
+                <p className="text-sm font-semibold mt-3 text-sky-100/90">
                   Intereses totales: {formatPYG(resultadoOk.totalIntereses)}
                   {safraEntrada > 0 && <> · Entrada: {formatPYG(safraEntrada)}</>} ·{" "}
                   {resultadoOk.cuotas} refuerzo{resultadoOk.cuotas === 1 ? "" : "s"}
                 </p>
               )}
               {plan === "cheque" && (
-                <p className="text-sm font-semibold mt-2" style={{ color: AZUL }}>
+                <p className="text-sm font-semibold mt-3 text-sky-100/90">
                   Total a pagar: {formatPYG(resultadoOk.total)} ({resultadoOk.cheques.length} ×{" "}
                   {formatPYG(resultadoOk.cheques[0]?.valor || 0)})
                 </p>
@@ -2204,20 +2268,20 @@ export function PlanEspecial({
                       return (
                         <div
                           key={i}
-                          className={`flex items-center justify-between gap-3 p-3 rounded-lg border ${
+                          className={`flex items-center justify-between gap-3 px-4 py-3 rounded-[10px] border ${
                             esEntrada
-                              ? "bg-emerald-50 border-emerald-200"
+                              ? "bg-emerald-50/70 border-emerald-200"
                               : esPagoFinal
-                                ? "bg-amber-50 border-amber-200"
-                                : "bg-stone-50 border-stone-200"
+                                ? "bg-[#faf6ed] border-[#d9b86b]"
+                                : "bg-white border-[#e3ded2]"
                           }`}
                         >
                           <div className="flex items-center gap-3 min-w-0">
                             <div
-                              className={`h-8 w-8 rounded-full flex items-center justify-center text-xs font-bold shrink-0 ${
+                              className={`h-8 w-8 rounded-[8px] flex items-center justify-center text-xs font-extrabold shrink-0 ${
                                 esEntrada
                                   ? "bg-emerald-500 text-white"
-                                  : "bg-stone-700 text-white"
+                                  : "bg-[#155789] text-white"
                               }`}
                             >
                               {esEntrada ? "0" : f.mes}
@@ -2238,16 +2302,20 @@ export function PlanEspecial({
                       );
                     })}
                   <div
-                    className="flex items-center justify-between gap-3 p-3 rounded-lg border-2"
-                    style={{ backgroundColor: CREMA, borderColor: DORADO }}
+                    className="flex items-center justify-between gap-3 px-4 py-3.5 rounded-[10px] border"
+                    style={{
+                      backgroundColor: AZUL_OSCURO,
+                      borderColor: "rgba(217,184,107,0.75)",
+                      boxShadow: "inset 0 -3px 0 #d9b86b",
+                    }}
                   >
-                    <p className="text-sm font-bold uppercase text-stone-700">
+                    <p
+                      className="text-[11px] font-extrabold uppercase tracking-[0.14em]"
+                      style={{ color: DORADO_CLARO }}
+                    >
                       Total del Plan
                     </p>
-                    <p
-                      className="text-lg font-extrabold tabular-nums"
-                      style={{ color: AZUL }}
-                    >
+                    <p className="text-xl font-extrabold tabular-nums text-white">
                       {formatPYG(resultadoOk.total)}
                     </p>
                   </div>
@@ -2256,10 +2324,10 @@ export function PlanEspecial({
 
             {/* Tabla de cheques (misma estructura del plan real) */}
             {plan === "cheque" && resultadoOk.cheques.length > 0 && (
-              <div className="rounded-xl border border-stone-200 overflow-x-auto">
+              <div className="rounded-[12px] border border-[#ded9ce] overflow-x-auto">
                 <table className="w-full text-xs">
                   <thead>
-                    <tr className="bg-stone-100 text-stone-600 uppercase text-[10px]">
+                    <tr className="bg-[#0d3d5e] text-white uppercase text-[10px] tracking-[0.1em]">
                       <th className="text-center px-3 py-2 font-bold">N° CHEQUE</th>
                       <th className="text-center px-3 py-2 font-bold">VENCIMIENTO</th>
                       <th className="text-right px-3 py-2 font-bold">VALOR</th>
@@ -2286,7 +2354,7 @@ export function PlanEspecial({
 
             {/* Desglose de lo que el vendedor ingresó (solo sus datos:
                 Task 113 v4 — fuera los % / tasas / plazos internos) */}
-            <div className="rounded-xl border border-stone-200 divide-y divide-stone-100 text-sm">
+            <div className="rounded-[12px] border border-[#ded9ce] bg-white divide-y divide-[#ece7dc] text-sm overflow-hidden">
               {fila(
                 "Costo ingresado",
                 modoCosto === "usd" ? fmtUS(costo || 0) : formatPYG(costo || 0)
@@ -2319,20 +2387,13 @@ export function PlanEspecial({
             {/* ── GUARDAR + IMPRIMIR (Task 113 v3/v4, pedidos del dueño) ──
                 Guardar → queda GENERADO con número ESPECIAL-XX; después
                 el botón IMPRIMIR saca el PDF del presupuesto guardado. */}
-            <div
-              className="flex flex-wrap items-center justify-end gap-3 rounded-xl border border-dashed px-4 py-3"
-              style={{ borderColor: DORADO, background: "rgba(217,184,107,0.07)" }}
-            >
+            <div className="flex flex-wrap items-center justify-end gap-2.5 rounded-[12px] border border-[#ded9ce] bg-[#fbfaf7] px-4 py-3">
               {/* CALCULAR — igual que el plan SAFRA del panel */}
               <button
                 onClick={handleCalcular}
                 disabled={calculando}
-                className="h-10 px-5 rounded-xl font-bold text-xs flex items-center gap-2 border transition-all hover:brightness-95 disabled:opacity-50 disabled:cursor-not-allowed shrink-0"
-                style={{
-                  backgroundImage: `linear-gradient(to right, ${DORADO}, ${DORADO_OSCURO})`,
-                  color: AZUL_OSCURO,
-                  borderColor: DORADO,
-                }}
+                className="h-11 px-5 rounded-[9px] font-extrabold text-xs flex items-center gap-2 border transition-colors hover:border-[#155789] hover:text-[#155789] disabled:opacity-50 disabled:cursor-not-allowed shrink-0 bg-white"
+                style={{ color: AZUL, borderColor: "#cfd8df" }}
                 title="Recalcular el plan con los % vigentes (BASE)"
               >
                 <Calculator
@@ -2344,7 +2405,7 @@ export function PlanEspecial({
                 <button
                   onClick={() => imprimirPresupuesto(ultimoGuardado.id)}
                   disabled={imprimiendoId === ultimoGuardado.id}
-                  className="h-10 px-5 rounded-xl font-bold text-xs flex items-center gap-2 border transition-all hover:brightness-105 disabled:opacity-50 disabled:cursor-not-allowed shrink-0 bg-white"
+                  className="h-11 px-5 rounded-[9px] font-extrabold text-xs flex items-center gap-2 border transition-colors hover:brightness-105 disabled:opacity-50 disabled:cursor-not-allowed shrink-0 bg-white"
                   style={{ color: AZUL, borderColor: DORADO }}
                   title={`Imprimir el presupuesto ${ultimoGuardado.numero} que acabás de guardar`}
                 >
@@ -2359,7 +2420,7 @@ export function PlanEspecial({
               <button
                 onClick={guardarPresupuesto}
                 disabled={!resultadoOk || guardando || faltantes.length > 0}
-                className="h-10 px-5 rounded-xl font-bold text-xs flex items-center gap-2 border transition-all hover:brightness-105 disabled:opacity-50 disabled:cursor-not-allowed shrink-0"
+                className="h-11 px-5 rounded-[9px] font-extrabold text-xs flex items-center gap-2 border transition-colors hover:brightness-105 disabled:opacity-50 disabled:cursor-not-allowed shrink-0"
                 style={{ backgroundColor: DORADO, color: AZUL_OSCURO, borderColor: DORADO }}
                 title="Guardar este presupuesto en el historial"
               >
@@ -2369,20 +2430,28 @@ export function PlanEspecial({
             </div>
           </div>
         ) : (
-          <div className="py-6 text-center">
-            <Calculator className="h-10 w-10 text-stone-300 mx-auto mb-2" />
+          <div className="rounded-[12px] border border-dashed border-[#cfc8b8] bg-[#fbfaf7] px-5 py-8 text-center">
+            <div
+              className="h-11 w-11 rounded-[10px] mx-auto mb-3 flex items-center justify-center"
+              style={{ backgroundColor: AZUL_OSCURO, boxShadow: "inset 0 -3px 0 #d9b86b" }}
+            >
+              <Calculator className="h-5 w-5" style={{ color: DORADO_CLARO }} />
+            </div>
             {faltantes.length > 0 ? (
-              <p className="text-sm font-medium text-stone-500">
-                Completá <span className="font-bold text-stone-700">{faltantes.join(", ")}</span> para
-                ver el plan
+              <p className="text-sm font-semibold text-stone-600 max-w-xl mx-auto leading-relaxed">
+                Completá{" "}
+                <span className="font-extrabold" style={{ color: AZUL_OSCURO }}>
+                  {faltantes.join(", ")}
+                </span>{" "}
+                para ver el plan
               </p>
             ) : (
-              <p className="text-sm font-medium text-stone-500">
+              <p className="text-sm font-semibold text-stone-600">
                 Elegí el tipo de plan para ver el resultado
               </p>
             )}
-            <p className="text-xs text-stone-400 mt-1">
-              El resultado aparece solo en cuanto completás los datos
+            <p className="text-xs text-stone-400 mt-1.5">
+              El resultado aparece automáticamente al completar los datos
             </p>
           </div>
         )}
@@ -2403,12 +2472,12 @@ export function PlanEspecial({
           onClick={() => !aprobandoId && setModalAprobacion(null)}
         >
           <div
-            className="bg-white rounded-2xl shadow-xl border-2 w-full max-w-sm p-5"
-            style={{ borderColor: DORADO }}
+            className="bg-white rounded-[14px] shadow-2xl border w-full max-w-sm p-5"
+            style={{ borderColor: "rgba(217,184,107,0.85)", boxShadow: "inset 0 3px 0 #d9b86b, 0 24px 48px rgba(7,38,61,0.28)" }}
             onClick={(e) => e.stopPropagation()}
           >
             <h3
-              className="text-sm font-extrabold uppercase tracking-wide flex items-center gap-2 mb-1"
+              className="text-sm font-extrabold uppercase tracking-[0.1em] flex items-center gap-2 mb-1.5"
               style={{ color: AZUL }}
             >
               <CheckCircle2 className="h-4 w-4" />
@@ -2426,7 +2495,7 @@ export function PlanEspecial({
 
             <label
               htmlFor="id-ctr-input"
-              className="text-[11px] font-semibold text-stone-500 uppercase block mb-1"
+              className={CLASE_ETIQUETA}
             >
               ID CTR (n° de crédito) *
             </label>
@@ -2443,21 +2512,21 @@ export function PlanEspecial({
                 }
               }}
               placeholder="Ej: 12345"
-              className="w-full h-10 px-3 rounded-lg border-2 border-stone-300 text-sm font-semibold focus:border-amber-400 focus:ring-2 focus:ring-amber-100 outline-none"
+              className={CLASE_CAMPO}
             />
 
             <div className="flex items-center justify-end gap-2 mt-4">
               <button
                 onClick={() => setModalAprobacion(null)}
                 disabled={aprobandoId === modalAprobacion.id}
-                className="h-9 px-4 rounded-lg font-bold text-[11px] border border-stone-300 text-stone-600 hover:bg-stone-50 transition-colors disabled:opacity-50"
+                className="h-10 px-4 rounded-[9px] font-extrabold text-[11px] border border-[#d7d2c7] bg-white text-stone-600 hover:border-[#155789] hover:text-[#155789] transition-colors disabled:opacity-50"
               >
                 CANCELAR
               </button>
               <button
                 onClick={() => aprobarPresupuesto(modalAprobacion.id, idCtrStr)}
                 disabled={!idCtrStr.trim() || aprobandoId === modalAprobacion.id}
-                className="h-9 px-4 rounded-lg font-bold text-[11px] flex items-center gap-1.5 border transition-all hover:brightness-95 disabled:opacity-40 disabled:cursor-not-allowed"
+                className="h-10 px-4 rounded-[9px] font-extrabold text-[11px] flex items-center gap-1.5 border transition-colors hover:brightness-95 disabled:opacity-40 disabled:cursor-not-allowed"
                 style={{
                   backgroundColor: "#16a34a",
                   color: "#fff",
@@ -2484,12 +2553,12 @@ export function PlanEspecial({
           onClick={() => !creandoTipo && setModalCrearTipo(false)}
         >
           <div
-            className="bg-white rounded-2xl shadow-xl border-2 w-full max-w-sm p-5"
-            style={{ borderColor: DORADO }}
+            className="bg-white rounded-[14px] shadow-2xl border w-full max-w-sm p-5"
+            style={{ borderColor: "rgba(217,184,107,0.85)", boxShadow: "inset 0 3px 0 #d9b86b, 0 24px 48px rgba(7,38,61,0.28)" }}
             onClick={(e) => e.stopPropagation()}
           >
             <h3
-              className="text-sm font-extrabold uppercase tracking-wide flex items-center gap-2 mb-1"
+              className="text-sm font-extrabold uppercase tracking-[0.1em] flex items-center gap-2 mb-1.5"
               style={{ color: AZUL }}
             >
               <Plus className="h-4 w-4" />
@@ -2502,7 +2571,7 @@ export function PlanEspecial({
 
             <label
               htmlFor="nuevo-tipo-input"
-              className="text-[11px] font-semibold text-stone-500 uppercase block mb-1"
+              className={CLASE_ETIQUETA}
             >
               Nombre del tipo *
             </label>
@@ -2519,21 +2588,21 @@ export function PlanEspecial({
                 }
               }}
               placeholder="Ej: HELADERAS"
-              className="w-full h-10 px-3 rounded-lg border-2 border-stone-300 text-sm font-semibold uppercase focus:border-amber-400 focus:ring-2 focus:ring-amber-100 outline-none"
+              className={`${CLASE_CAMPO} uppercase`}
             />
 
             <div className="flex items-center justify-end gap-2 mt-4">
               <button
                 onClick={() => setModalCrearTipo(false)}
                 disabled={creandoTipo}
-                className="h-9 px-4 rounded-lg font-bold text-[11px] border border-stone-300 text-stone-600 hover:bg-stone-50 transition-colors disabled:opacity-50"
+                className="h-10 px-4 rounded-[9px] font-extrabold text-[11px] border border-[#d7d2c7] bg-white text-stone-600 hover:border-[#155789] hover:text-[#155789] transition-colors disabled:opacity-50"
               >
                 CANCELAR
               </button>
               <button
                 onClick={crearTipoProducto}
                 disabled={!nuevoTipoStr.trim() || creandoTipo}
-                className="h-9 px-4 rounded-lg font-bold text-[11px] flex items-center gap-1.5 border transition-all hover:brightness-95 disabled:opacity-40 disabled:cursor-not-allowed"
+                className="h-10 px-4 rounded-[9px] font-extrabold text-[11px] flex items-center gap-1.5 border transition-colors hover:brightness-95 disabled:opacity-40 disabled:cursor-not-allowed"
                 style={{
                   backgroundColor: AZUL,
                   color: "#fff",
