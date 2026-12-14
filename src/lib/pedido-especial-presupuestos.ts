@@ -37,7 +37,7 @@ import { db } from "@/lib/db";
 import {
   calcularPedidoEspecial,
   diasHastaFecha,
-  esTipoMoto,
+  esMotoCheque,
   type PlanPedidoEspecial,
   type FilaCronogramaEspecial,
   type ChequeEspecial,
@@ -47,6 +47,7 @@ import { porcentajesDeLaBase } from "@/lib/pedido-especial-porcentajes";
 import { getTasasCambio } from "@/lib/tasas-cambio";
 import { nextSequentialQuoteNumber } from "@/lib/quote-number";
 import { leerMapaSucursales } from "@/lib/sucursal-usuario";
+import { esProductoAire } from "@/lib/margen-mayorista";
 
 // Largo máximo de la descripción del producto.
 export const DESCRIPCION_MAX = 200;
@@ -616,7 +617,12 @@ export async function crearPresupuesto(
       safraFechas: datos.safraFechas,
       chequesCantidad: datos.chequesCantidad,
       chequesFechas: datos.chequesFechas,
-      esMoto: esTipoMoto(datos.tipoProducto),
+      esMoto: esMotoCheque(datos.proveedor, datos.descripcion),
+      esAire: esProductoAire({
+        categoria: datos.grupo,
+        tipo: datos.tipoProducto,
+        name: datos.descripcion,
+      }),
       fechaEmision: datos.fechaEmision || hoyRef.toISOString().slice(0, 10),
     });
     if (!resultado) {
@@ -651,7 +657,7 @@ export async function crearPresupuesto(
       safraEntrada: datos.plan === "safra" ? datos.safraEntrada : 0,
       safraMeses: datos.plan === "safra" ? datos.safraMeses : 0,
       safraFechas: datos.plan === "safra" ? datos.safraFechas : [],
-      esMoto: esTipoMoto(datos.tipoProducto),
+      esMoto: esMotoCheque(datos.proveedor, datos.descripcion),
       tasaChequePct: resultado.tasaChequePct,
       plazoPromedioMeses: resultado.plazoPromedioMeses,
       cronograma: resultado.cronograma,

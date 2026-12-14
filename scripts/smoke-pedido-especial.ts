@@ -17,7 +17,7 @@
 import {
   calcularPedidoEspecial,
   margenParaCuota,
-  esTipoMoto,
+  esMotoCheque,
   generarFechasCheques,
   diasDesdeEmision,
   diasHastaFecha,
@@ -95,13 +95,13 @@ check("SE 60 días válido", calcularPedidoEspecial({ ...base1, plan: "cuotas_si
 check("SE 61 días → null", calcularPedidoEspecial({ ...base1, plan: "cuotas_sin_entrega", cuotas: 10, diasSinEntrega: 61, safraEntrada: 0, safraMeses: 6, chequesCantidad: 0, chequesFechas: [], esMoto: false }), null);
 check("SE fecha pasada → null", calcularPedidoEspecial({ ...base1, plan: "cuotas_sin_entrega", cuotas: 10, diasSinEntrega: -3, safraEntrada: 0, safraMeses: 6, chequesCantidad: 0, chequesFechas: [], esMoto: false }), null);
 
-// === MAYORISTA (col CV de la BASE: Costo Gs × (1 + % técnico)) ===
-// 6.000.000 × 1.05 = 6.300.000
+// === MAYORISTA (col CV de la BASE: base × (1 + % técnico)) ===
+// Producto común: base COSTO PROD. 6.000.000 × 1.05 = 6.300.000
 const rm = calcularPedidoEspecial({ ...base1, plan: "mayorista", cuotas: 0, diasSinEntrega: null, safraEntrada: 0, safraMeses: 6, chequesCantidad: 0, chequesFechas: [], esMoto: false });
 check("MAYORISTA 5%", rm?.valorTecnico, 6_300_000);
 check("MAYORISTA total", rm?.total, 6_300_000);
-// Usa el Costo GS directo (col G), SIN redondear a miles (igual que la BASE):
-// 1.500.500 × 1.05 = 1.575.525
+// Producto común con costo no redondo: la base es COSTO PROD.
+// 1.501.000 × 1.05 = 1.576.050 (igual que la BASE para no-aires).
 const rm2 = calcularPedidoEspecial({
   costo: 1_500_500, modoCosto: "gs", cambioUS: 6000,
   pctContado: 10, pct1A6: 2, pct7A13: 1.5, pct14A30: 1,
@@ -110,7 +110,7 @@ const rm2 = calcularPedidoEspecial({
   chequesCantidad: 0, chequesFechas: [], esMoto: false,
   fechaEmision: "2026-11-03",
 });
-check("MAYORISTA costo GS sin redondear", rm2?.valorTecnico, 1_575_525);
+check("MAYORISTA demás usa COSTO PROD", rm2?.valorTecnico, 1_576_050);
 
 // === SAFRA sin entrada (base = valor contado 6.600.000, tasa 7% mensual,
 // 3 refuerzos mensuales) — a mano con el algoritmo de plan-safra.ts: ===
@@ -170,9 +170,70 @@ check("CHEQUE cantidad", rc?.cheques.length, 3);
 const rcm = calcularPedidoEspecial({ ...base1, plan: "cheque", cuotas: 0, diasSinEntrega: null, safraEntrada: 0, safraMeses: 6, chequesCantidad: 3, chequesFechas: fechas3, esMoto: true });
 check("CHEQUE moto valor", rcm?.cheques[0]?.valor, 2_266_000);
 check("CHEQUE moto tasa", rcm?.tasaChequePct, 1.5);
-// Sin fechas → sin cheques (la pantalla pide generarlas)
+// Sin fechas → plan inválido (la pantalla pide generarlas)
 const rc0 = calcularPedidoEspecial({ ...base1, plan: "cheque", cuotas: 0, diasSinEntrega: null, safraEntrada: 0, safraMeses: 6, chequesCantidad: 3, chequesFechas: [], esMoto: false });
-check("CHEQUE sin fechas → vacío", rc0?.cheques, []);
+check("CHEQUE sin fechas → null", rc0, null);
+
+// === AUDITORÍA v11: entrega personalizada = misma cuenta del cotizador ===
+// Plan estándar 12 cuotas de 995.000 (total 11.940.000). Con entrega de
+// 1.000.000, aplicarEntregaInicial baja la cuota a 994.000 y el total a
+// 11.934.000 (caso límite reportado por ventas).
+const baseEntrega = {
+  costo: 9_950_000, modoCosto: "gs" as const, cambioUS: 6000,
+  pctContado: 20, pct1A6: 0, pct7A13: 0, pct14A30: 0,
+  pctTecnico: 0, pctSafra: 0, fechaEmision: "2026-11-03",
+};
+const rEntrega = calcularPedidoEspecial({
+  ...baseEntrega, plan: "cuotas_con_entrega", cuotas: 12, entrega: 1_000_000,
+  diasSinEntrega: null, safraEntrada: 0, safraMeses: 6,
+  chequesCantidad: 0, chequesFechas: [], esMoto: false,
+});
+check("ENTREGA personalizada cuota", rEntrega?.cuotaValor, 994_000);
+check("ENTREGA personalizada total", rEntrega?.total, 11_934_000);
+check("ENTREGA 1 cuota → null", calcularPedidoEspecial({
+  ...baseEntrega, plan: "cuotas_con_entrega", cuotas: 1, entrega: 1_000_000,
+  diasSinEntrega: null, safraEntrada: 0, safraMeses: 6,
+  chequesCantidad: 0, chequesFechas: [], esMoto: false,
+}), null);
+
+// MAYORISTA AIRE: base COSTO GS directo, sin redondear a miles.
+const rmAire = calcularPedidoEspecial({
+  costo: 1_500_500, modoCosto: "gs", cambioUS: 6000,
+  pctContado: 10, pct1A6: 2, pct7A13: 1.5, pct14A30: 1,
+  pctTecnico: 5, pctSafra: 7, plan: "mayorista", cuotas: 0,
+  diasSinEntrega: null, safraEntrada: 0, safraMeses: 6,
+  chequesCantidad: 0, chequesFechas: [], esMoto: false, esAire: true,
+  fechaEmision: "2026-11-03",
+});
+check("MAYORISTA aire usa COSTO GS", rmAire?.valorTecnico, 1_575_525);
+// MARGEN MAYORISTA vacía = mitad del % CONTADO (10% → 5%).
+const rmMitad = calcularPedidoEspecial({
+  ...base1, pctTecnico: 0, plan: "mayorista", cuotas: 0,
+  diasSinEntrega: null, safraEntrada: 0, safraMeses: 6,
+  chequesCantidad: 0, chequesFechas: [], esMoto: false,
+});
+check("MAYORISTA vacía = mitad contado", rmMitad?.valorTecnico, 6_300_000);
+
+// CHEQUE: más de 6 fechas se reparten dentro de los 180 días y las
+// fechas pasadas/fuera de plazo invalidan el plan.
+const fechas12 = generarFechasCheques(12, "2026-11-03");
+check("CHEQUE 12 fechas dentro de 180 días", diasDesdeEmision(fechas12[11], "2026-11-03"), 180);
+check("CHEQUE fecha pasada → null", calcularPedidoEspecial({
+  ...base1, plan: "cheque", cuotas: 0, diasSinEntrega: null,
+  safraEntrada: 0, safraMeses: 6, chequesCantidad: 1,
+  chequesFechas: ["2026-11-02"], esMoto: false,
+}), null);
+check("CHEQUE fecha >180 → null", calcularPedidoEspecial({
+  ...base1, plan: "cheque", cuotas: 0, diasSinEntrega: null,
+  safraEntrada: 0, safraMeses: 6, chequesCantidad: 1,
+  chequesFechas: ["2027-05-03"], esMoto: false,
+}), null);
+// SAFRA: fecha fuera de los 18 meses invalida (no se descarta en silencio).
+check("SAFRA fecha fuera de plazo → null", calcularPedidoEspecial({
+  ...base1, plan: "safra", cuotas: 0, diasSinEntrega: null,
+  safraEntrada: 0, safraMeses: 6, safraFechas: ["2028-06-03"],
+  chequesCantidad: 0, chequesFechas: [], esMoto: false,
+}), null);
 
 // === CASO 2: costo GS no redondo 1.500.500 → costoProd = 1.501.000 ===
 const r2 = calcularPedidoEspecial({
@@ -198,10 +259,10 @@ check("costo negativo → null", calcularPedidoEspecial({ ...base1, costo: -5, p
 // === HELPERS ===
 check("redondeoComercial 4.295.147", redondeoComercial(4_295_147), 4_296_000);
 check("redondeoComercial exacto", redondeoComercial(1_548_000), 1_548_000);
-check("esTipoMoto MOTOS", esTipoMoto("MOTOS"), true);
-check("esTipoMoto MOTO", esTipoMoto("MOTO"), true);
-check("esTipoMoto HELADERA", esTipoMoto("HELADERA"), false);
-check("esTipoMoto vacío", esTipoMoto(""), false);
+check("esMotoCheque KENTON", esMotoCheque("KENTON", "Moto 110"), true);
+check("esMotoCheque SUZUKI descripción", esMotoCheque("OTRO", "SUZUKI GN 125"), true);
+check("esMotoCheque otra moto", esMotoCheque("ZANELLA", "Moto 110"), false);
+check("esMotoCheque bici moto", esMotoCheque("GENERICO", "BICI MOTO"), false);
 check("diasDesdeEmision 30d", diasDesdeEmision("2026-12-03", "2026-11-03"), 30);
 check("diasDesdeEmision 181d", diasDesdeEmision("2027-05-03", "2026-11-03"), 181);
 check("diasHastaFecha ISO mal", diasHastaFecha("03/11/2026"), null);

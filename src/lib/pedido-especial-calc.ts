@@ -23,9 +23,10 @@
 //                          (redondeo comercial al millar superior);
 //                          0-30 días = mismo valor, sin recargo.
 //   · MAYORISTA          → igual que el plan MAYORISTA: valor
-//                          TÉCNICO = Costo Gs × (1 + %técnico), la
-//                          MISMA fórmula de la col CV de la BASE
-//                          ("Margen P/Tecnico" col CW). Sin cuotas.
+//                          TÉCNICO = base × (1 + %técnico), la MISMA
+//                          fórmula de la col CV de la BASE. La base es
+//                          COSTO GS solo para AIRES y COSTO PROD. para
+//                          los demás productos (regla de la casa).
 //   · SAFRA              → igual que el plan SAFRA: interés MENSUAL
 //                          sobre el SALDO RESTANTE con la tasa % de la
 //                          combinación (como la col SAFRA de la BASE),
@@ -34,9 +35,8 @@
 //                          último refuerzo ajusta para que CUADRE.
 //                          "Menos meses = menos intereses".
 //   · CHEQUE             → igual que el plan CON CHEQUE: tasa mensual
-//                          1.5% si el tipo es MOTO / MOTOS y 3% para
-//                          el resto (misma regla de KENTON/SUZUKI vs
-//                          general), interés = base × tasa × plazo
+//                          1.5% solo para KENTON/SUZUKI y 3% para el
+//                          resto, interés = base × tasa × plazo
 //                          promedio en meses (días/30), todos los
 //                          cheques con el MISMO valor redondeado al
 //                          millar superior. Plazo máximo 180 días.
@@ -45,11 +45,21 @@
 // pedido (costo × (1 + %contado)), exactamente como esos planes
 // financian el precioContado de la BASE en el cotizador de siempre.
 //
+// Task 113 v11 (auditoría pedida por el dueño): los 6 planes se
+// contrastaron uno a uno contra el cotizador/BASE y se corrigieron las
+// divergencias de entrega personalizada, base MAYORISTA, detección
+// KENTON/SUZUKI del CHEQUE, fechas generadas y validaciones de fechas.
+//
 // UNIDADES: en la config del PEDIDO ESPECIAL los % se guardan como
 // NÚMEROS LEGIBLES (10 = 10%, 2.5 = 2.5%) — lo que el admin escribe
 // es lo que se aplica (se divide por 100 acá). Ojo: en Product los
 // márgenes van como FRACCIÓN (0.10 = 10%) — unidades distintas.
 // ============================================================
+
+import {
+  aplicarEntregaInicial,
+  valorBasePlanEstandar,
+} from "./entrega-inicial";
 
 // Tipo de plan elegido — TODOS los planes que tiene VIZA (el dueño:
 // "hay que agregar todos los planes que tenemos incluso si es con
@@ -88,6 +98,16 @@ export function redondeoComercial(v: number): number {
   return Math.ceil(Math.max(0, v) / 1000) * 1000;
 }
 
+// Fecha ISO real de calendario (no alcanza el formato: 2026-02-31 no
+// existe y JavaScript la correría a marzo si se la parsea sin control).
+export function fechaISOValida(fecha: string | null | undefined): boolean {
+  const texto = String(fecha || "");
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(texto)) return false;
+  const [y, m, d] = texto.split("-").map(Number);
+  const f = new Date(y, m - 1, d);
+  return f.getFullYear() === y && f.getMonth() === m - 1 && f.getDate() === d;
+}
+
 // ─── SAFRA: horizonte y fechas (MISMO plan SAFRA del panel) ───
 // El panel SAFRA es de hasta 18 meses desde la EMISIÓN; el vendedor carga
 // las FECHAS de cada refuerzo (no un número de meses). El mes de cada pago
@@ -96,7 +116,7 @@ export const MAX_MESES_SAFRA = 18;
 
 // Suma N meses a una fecha ISO (YYYY-MM-DD). Devuelve YYYY-MM-DD.
 export function sumarMesesISO(isoDate: string, months: number): string {
-  if (!isoDate) return "";
+  if (!fechaISOValida(isoDate)) return "";
   const d = new Date(isoDate + "T00:00:00");
   if (isNaN(d.getTime())) return "";
   d.setMonth(d.getMonth() + months);
@@ -109,7 +129,7 @@ export function sumarMesesISO(isoDate: string, months: number): string {
 // Mes de una fecha contado desde la emisión (misma regla del plan SAFRA:
 // diferencia de meses de calendario, sin ajuste por día).
 export function mesDeFecha(emisionISO: string, fecha?: string | null): number | null {
-  if (!fecha) return null;
+  if (!fechaISOValida(emisionISO) || !fechaISOValida(fecha)) return null;
   const dBase = new Date(emisionISO + "T00:00:00");
   const dRef = new Date(fecha + "T00:00:00");
   if (isNaN(dBase.getTime()) || isNaN(dRef.getTime())) return null;
@@ -207,8 +227,11 @@ export interface ParamsPedidoEspecial {
   // (la pantalla las genera a 30 días y deja editarlas).
   chequesCantidad: number;
   chequesFechas: string[];
-  // CHEQUE: ¿el tipo de producto es MOTO/MOTOS? (tasa 1.5% vs 3%)
+  // CHEQUE: ¿es KENTON/SUZUKI? (tasa 1.5% vs 3%, igual que el plan real)
   esMoto: boolean;
+  // MAYORISTA: ¿es AIRE acondicionado? La base es COSTO GS solo para
+  // aires; para los demás productos es COSTO PROD. (regla de la BASE).
+  esAire?: boolean;
   // CHEQUE: fecha de emisión ISO (hoy en el dispositivo del vendedor).
   fechaEmision: string;
 }
@@ -451,8 +474,7 @@ function calcularSafraInterna(
 
 // ─── CHEQUE: valor de cada cheque (puerto de store/cheque.ts) ───
 // La MISMA lógica del plan CON CHEQUE del sistema:
-//   1. Tasa mensual: 1.5% si es MOTO (acá por el TIPO: "MOTO"/"MOTOS"),
-//      3% para el resto (en el plan real: marcas KENTON/SUZUKI vs general).
+//   1. Tasa mensual: 1.5% solo si es KENTON/SUZUKI, 3% para el resto.
 //   2. Plazo promedio en meses = promedio de (días hasta cada cheque / 30).
 //   3. Interés total = base × tasa × plazo promedio.
 //   4. Valor de cada cheque = (base + interés) / cantidad, redondeado AL
@@ -465,7 +487,7 @@ function calcularChequeInterna(
 ): { cheques: ChequeEspecial[]; total: number; tasaPct: number; plazoPromedioMeses: number } {
   const tasa = esMoto ? 0.015 : 0.03;
   const fechasValidas = fechas
-    .filter((f) => /^\d{4}-\d{2}-\d{2}$/.test(String(f || "")))
+    .filter((f) => fechaISOValida(f))
     .sort((a, b) => a.localeCompare(b));
   const cantidad = fechasValidas.length;
   if (baseContado <= 0 || cantidad === 0) {
@@ -481,6 +503,9 @@ function calcularChequeInterna(
     const [cy, cm, cd] = f.split("-").map(Number);
     const fc = new Date(cy, cm - 1, cd);
     const dias = Math.ceil((fc.getTime() - emision.getTime()) / (1000 * 60 * 60 * 24));
+    if (dias < 0 || dias > 180) {
+      return { cheques: [], total: 0, tasaPct: tasa * 100, plazoPromedioMeses: 0 };
+    }
     totalMeses += dias / 30;
   }
   const plazoPromedio = totalMeses / cantidad;
@@ -506,14 +531,17 @@ export function calcularPedidoEspecial(
   const costo = Number(p.costo);
   if (!Number.isFinite(costo) || costo <= 0) return null;
 
-  const cambioUS = Number(p.cambioUS);
-  if (!Number.isFinite(cambioUS) || cambioUS <= 0) return null;
+  const cambioUSCrudo = Number(p.cambioUS);
+  const cambioUS =
+    Number.isFinite(cambioUSCrudo) && cambioUSCrudo > 0 ? cambioUSCrudo : 0;
+  if (p.modoCosto === "usd" && cambioUS <= 0) return null;
 
   // 1) Costo a Gs (US$ × tasa activa, o directo en Gs).
   const costoGs = p.modoCosto === "usd" ? costo * cambioUS : costo;
 
   // 2) COSTO PROD. de la BASE: redondeo a miles (col T).
   const costoProd = redondearMiles(costoGs);
+  if (costoProd <= 0) return null;
 
   // 3) VALOR AL CONTADO del pedido (col BG): costoProd × (1 + %contado).
   //    Es la base de financiamiento de SAFRA y CHEQUE (como priceContado).
@@ -576,29 +604,29 @@ export function calcularPedidoEspecial(
       };
     }
 
-    // CON ENTREGA: la entrega inicial es OPCIONAL (cuadrito del pedido
-    // especial, igual que el plan CUOTA CON ENTREGA del presupuesto).
-    //   · Sin entrega cargada: todo queda como siempre (cada cuota = el
-    //     valor de la tabla y la 1ª cuota hace de entrega).
-    //   · Con entrega cargada: la entrega pasa a ser ese monto y el resto
-    //     del total del plan se reparte entre las cuotas restantes, con
-    //     redondeo comercial al millar superior (el margen nunca baja).
+    // CON ENTREGA: la entrega inicial es OPCIONAL. Sin entrega cargada,
+    // cada cuota vale lo de la tabla y la 1ª cuota hace de entrega. Con
+    // entrega personalizada se usa EXACTAMENTE la misma cuenta del
+    // cotizador (entrega-inicial.ts): la entrega se descuenta del valor
+    // base y el 1,5% por cuota financiada se aplica solo al saldo. Así,
+    // entregar más baja cuota y total; entregar menos los sube.
     const entrega = Math.max(0, Math.round(Number(p.entrega) || 0));
     if (entrega > 0) {
-      const totalPlan = cuotaBase * n;
-      // La entrega no puede pagar todo el plan: si es igual o mayor,
-      // el plan no cierra (la pantalla lo avisa antes de guardar).
-      if (entrega >= totalPlan) return null;
-      const cuotasRestantes = Math.max(1, n - 1);
-      const cuotaAjustada = redondeoComercial(
-        (totalPlan - entrega) / cuotasRestantes
-      );
+      const planEstandar = {
+        cuotas: n,
+        valorPorCuota: cuotaBase,
+        total: cuotaBase * n,
+      };
+      // Con 1 solo pago no hay saldo financiado que recalcular, y una
+      // entrega que cubre todo el valor base tampoco deja plan.
+      if (n <= 1 || entrega >= valorBasePlanEstandar(planEstandar)) return null;
+      const ajustado = aplicarEntregaInicial(planEstandar, entrega);
       return {
         ...base,
         cuotas: n,
         margenAplicado: margenBase,
-        cuotaValor: cuotaAjustada,
-        total: entrega + cuotaAjustada * cuotasRestantes,
+        cuotaValor: ajustado.valorPorCuota,
+        total: ajustado.total,
         entrega,
       };
     }
@@ -613,12 +641,19 @@ export function calcularPedidoEspecial(
   }
 
   // ═══ MAYORISTA ═══
-  // MISMA fórmula de la col CV de la BASE: Valor Técnico =
-  // Costo Gs × (1 + Margen P/Técnico). Sin cuotas, sin redondeo a miles
-  // (la BASE tampoco lo redondea; el plan MAYORISTA suma tal cual).
+  // MISMA fórmula y base de la col CV de la BASE: Valor Técnico =
+  // base × (1 + Margen P/Técnico), sin redondeo. La base es COSTO GS
+  // solo para AIRES y COSTO PROD. para los demás productos. Si la
+  // MARGEN MAYORISTA viene vacía, la regla de la casa es mitad del
+  // % CONTADO.
   if (p.plan === "mayorista") {
-    const pctTecnico = Number(p.pctTecnico) || 0;
-    const valorTecnico = Math.round(costoGs * (1 + pctTecnico / 100));
+    const pctTecnicoCargado = Number(p.pctTecnico) || 0;
+    const pctTecnico =
+      pctTecnicoCargado > 0 ? pctTecnicoCargado : Math.max(0, pctContado) / 2;
+    const baseMayorista = p.esAire ? costoGs : costoProd;
+    const valorTecnico = Number(
+      (baseMayorista * (1 + pctTecnico / 100)).toPrecision(12)
+    );
     return { ...base, margenAplicado: pctTecnico, valorTecnico, total: valorTecnico };
   }
 
@@ -638,6 +673,15 @@ export function calcularPedidoEspecial(
       Array.isArray(p.safraFechas) && p.safraFechas.length > 0
         ? p.safraFechas
         : generarFechasRefuerzos(Number(p.safraMeses) || 6, emision);
+    // Igual que el panel: una fecha fuera de los 18 meses invalida el
+    // plan; nunca se la descarta en silencio.
+    if (
+      !fechaISOValida(emision) ||
+      fechas.length > MAX_MESES_SAFRA ||
+      fechas.some((f) => refuerzoFueraDePlazo(emision, f))
+    ) {
+      return null;
+    }
     const safra = calcularSafraInterna(
       valorContado,
       Number(p.pctSafra) || 0,
@@ -661,17 +705,34 @@ export function calcularPedidoEspecial(
   }
 
   // ═══ CHEQUE ═══
-  // Base financiable = VALOR AL CONTADO; tasa 1.5% mensual si el TIPO es
-  // MOTO/MOTOS, 3% resto; plazo promedio = promedio de días/30 de cada
-  // cheque; todos los cheques con el MISMO valor (al millar superior).
+  // Base financiable = VALOR AL CONTADO; tasa 1.5% mensual solo para
+  // KENTON/SUZUKI, 3% resto; plazo promedio = promedio de días/30 de
+  // cada cheque; todos con el MISMO valor (al millar superior).
   if (p.plan === "cheque") {
     if (valorContado <= 0) return null;
+    const emision = p.fechaEmision || new Date().toISOString().slice(0, 10);
+    const fechas = Array.isArray(p.chequesFechas) ? p.chequesFechas : [];
+    const cantidad = Math.max(
+      1,
+      Math.min(20, Math.floor(Number(p.chequesCantidad) || 1))
+    );
+    if (
+      !fechaISOValida(emision) ||
+      fechas.length !== cantidad ||
+      fechas.some((f) => {
+        const dias = diasDesdeEmision(f, emision);
+        return dias === null || dias < 0 || dias > 180;
+      })
+    ) {
+      return null;
+    }
     const cheque = calcularChequeInterna(
       valorContado,
       !!p.esMoto,
-      Array.isArray(p.chequesFechas) ? p.chequesFechas : [],
-      p.fechaEmision || new Date().toISOString().slice(0, 10)
+      fechas,
+      emision
     );
+    if (cheque.cheques.length !== cantidad) return null;
     return {
       ...base,
       margenAplicado: pctContado,
@@ -686,25 +747,31 @@ export function calcularPedidoEspecial(
   return null;
 }
 
-// ─── Detección de MOTO por el TIPO DE PRODUCTO (plan CHEQUE) ───
-// El plan CON CHEQUE real detecta motos por marca (KENTON / SUZUKI en el
-// nombre). En el pedido especial no hay producto de la BASE: se usa el
-// TIPO DE PRODUCTO elegido ("MOTO", "MOTOS") — misma intención de negocio.
-export function esTipoMoto(tipoProducto: string): boolean {
-  return String(tipoProducto || "").toUpperCase().includes("MOTO");
+// ─── Detección de la tasa MOTO del plan CHEQUE ───
+// El plan real detecta EXCLUSIVAMENTE las marcas KENTON y SUZUKI en el
+// nombre del producto (no la palabra MOTO: "BICI MOTO" no es una moto).
+// En el pedido especial el equivalente del nombre/marca es el
+// PROVEEDOR + la DESCRIPCIÓN escrita por el vendedor.
+export function esMotoCheque(proveedor: string, descripcion: string): boolean {
+  const texto = `${proveedor || ""} ${descripcion || ""}`.toUpperCase();
+  return texto.includes("KENTON") || texto.includes("SUZUKI");
 }
 
 // ─── Fechas por defecto del plan CHEQUE ───
-// Igual que generarCampos del plan CHEQUE: cheques a 30 días entre sí,
-// empezando por emisión + 30. Helper PURO (sin estado) para la pantalla.
+// Igual que generarCampos del plan CHEQUE: hasta 6 cheques, uno cada
+// 30 días; con más de 6 se reparten parejo dentro del tope de 180 días.
+// Helper PURO (sin estado) para la pantalla.
 export function generarFechasCheques(cantidad: number, fechaEmisionISO: string): string[] {
   const n = Math.max(1, Math.min(20, Math.floor(cantidad || 1)));
-  const [ey, em, ed] = (fechaEmisionISO || "").split("-").map(Number);
-  const base = new Date(ey || 2026, (em || 1) - 1, ed || 1);
+  if (!fechaISOValida(fechaEmisionISO)) return [];
+  const [ey, em, ed] = fechaEmisionISO.split("-").map(Number);
+  const base = new Date(ey, em - 1, ed);
+  const paso = n * 30 <= 180 ? 30 : 180 / n;
   const salida: string[] = [];
   for (let i = 1; i <= n; i++) {
+    const dias = Math.min(180, Math.round(paso * i));
     const d = new Date(base.getFullYear(), base.getMonth(), base.getDate());
-    d.setDate(d.getDate() + 30 * i);
+    d.setDate(d.getDate() + dias);
     salida.push(
       `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`
     );
@@ -715,11 +782,11 @@ export function generarFechasCheques(cantidad: number, fechaEmisionISO: string):
 // Límite del plan CHEQUE: plazo máximo de 180 días desde la emisión
 // (la misma regla que valida plan-cheque.tsx).
 export function diasDesdeEmision(fechaISO: string, fechaEmisionISO: string): number | null {
-  if (!/^\d{4}-\d{2}-\d{2}$/.test(String(fechaISO || ""))) return null;
+  if (!fechaISOValida(fechaISO) || !fechaISOValida(fechaEmisionISO)) return null;
   const [y, m, d] = fechaISO.split("-").map(Number);
   const [ey, em, ed] = fechaEmisionISO.split("-").map(Number);
   const f = new Date(y, m - 1, d);
-  const e = new Date(ey || 2026, (em || 1) - 1, ed || 1);
+  const e = new Date(ey, em - 1, ed);
   return Math.ceil((f.getTime() - e.getTime()) / (1000 * 60 * 60 * 24));
 }
 
@@ -727,7 +794,7 @@ export function diasDesdeEmision(fechaISO: string, fechaEmisionISO: string): num
 // Misma mecánica de calcularDiasDiferidos del sales-panel: parseo manual
 // LOCAL (nunca new Date(string), que interpreta UTC y mueve el día).
 export function diasHastaFecha(fechaISO: string, hoy = new Date()): number | null {
-  if (!/^\d{4}-\d{2}-\d{2}$/.test(String(fechaISO || ""))) return null;
+  if (!fechaISOValida(fechaISO)) return null;
   const [a, m, d] = fechaISO.split("-").map(Number);
   const inicio = new Date(a, m - 1, d);
   if (isNaN(inicio.getTime())) return null;

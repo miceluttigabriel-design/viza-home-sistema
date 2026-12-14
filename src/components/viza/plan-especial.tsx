@@ -25,7 +25,7 @@ import { toast } from "sonner";
 import { usePedidoEspecialStore } from "@/store/pedido-especial";
 import {
   calcularPedidoEspecial,
-  esTipoMoto,
+  esMotoCheque,
   generarFechasCheques,
   generarFechasRefuerzos,
   diasDesdeEmision,
@@ -40,6 +40,8 @@ import {
 import type { CombinacionPedidoEspecial } from "@/lib/pedido-especial";
 import type { PresupuestoPedidoEspecial } from "@/lib/pedido-especial-presupuestos";
 import { formatPYG } from "@/lib/format";
+import { esProductoAire } from "@/lib/margen-mayorista";
+import { valorBasePlanEstandar } from "@/lib/entrega-inicial";
 
 // === PEDIDO ESPECIAL (Task 113, pedido del dueño) ===
 // Pantalla del VENDEDOR dentro del panel del cotizador:
@@ -101,6 +103,9 @@ import { formatPYG } from "@/lib/format";
 // Task 113 v10: rediseño corporativo de toda la pantalla (encabezado
 // VIZA, secciones numeradas, campos consistentes, planes en azul marino
 // con detalle dorado y resultado como panel corporativo). Solo visual.
+// Task 113 v11: CUOTAS es una sola opción principal y adentro se elige
+// CON ENTREGA o SIN ENTREGA; auditoría de los 6 planes contra el
+// cotizador/BASE (ver pedido-especial-calc.ts).
 // El campo de costo (y la entrada del SAFRA) formatean SOLOS los miles
 // con puntito mientras se escribe: "15000000" → "15.000.000".
 
@@ -296,15 +301,15 @@ const CATALOGO_VACIO: CatalogoApi = {
   porcentajes: [],
 };
 
-// Los 6 planes, en el orden en que se muestran (todos los de VIZA).
-const PLANES: PlanPedidoEspecial[] = [
-  "contado",
-  "cuotas_con_entrega",
-  "cuotas_sin_entrega",
-  "mayorista",
-  "safra",
-  "cheque",
-];
+// Planes principales que se muestran. CUOTAS agrupa las dos
+// modalidades reales (con/sin entrega), que se eligen adentro.
+const PLANES_PRINCIPALES = [
+  { id: "contado", etiqueta: "CONTADO" },
+  { id: "cuotas", etiqueta: "CUOTAS" },
+  { id: "mayorista", etiqueta: "MAYORISTA" },
+  { id: "safra", etiqueta: "SAFRA" },
+  { id: "cheque", etiqueta: "CHEQUE" },
+] as const;
 
 // Parseo tolerante del costo (mismo espíritu que la TASA DE CAMBIO):
 //   "1500000" → 1500000 · "1.500.000" → 1500000 (miles)
@@ -470,6 +475,10 @@ export function PlanEspecial({
   const [nuevoTipoStr, setNuevoTipoStr] = useState("");
   const [creandoTipo, setCreandoTipo] = useState(false);
   const hoy = useMemo(() => hoyISO(), []);
+  const fechaMaximaCheque = useMemo(
+    () => generarFechasCheques(6, hoy)[5] || hoy,
+    [hoy]
+  );
 
   const cargarConfig = async () => {
     setCargandoConfig(true);
@@ -961,7 +970,19 @@ export function PlanEspecial({
   }, [catalogo, proveedor, grupo, tipoProducto, combinacionElegida]);
 
   // === Parámetros específicos del plan elegido ===
-  const esMoto = useMemo(() => esTipoMoto(tipoProducto), [tipoProducto]);
+  const esMoto = useMemo(
+    () => esMotoCheque(proveedor, descripcion),
+    [proveedor, descripcion]
+  );
+  const esAire = useMemo(
+    () =>
+      esProductoAire({
+        categoria: grupo,
+        tipo: tipoProducto,
+        name: descripcion,
+      }),
+    [grupo, tipoProducto, descripcion]
+  );
   const diasSinEntrega = useMemo(() => diasHastaFecha(fechaInicioPago), [fechaInicioPago]);
   const safraEntrada = useMemo(() => parseCosto(safraEntradaStr) || 0, [safraEntradaStr]);
   // Entrega inicial OPCIONAL del plan CUOTAS CON ENTREGA (0 = sin cargar).
@@ -991,6 +1012,7 @@ export function PlanEspecial({
       chequesCantidad,
       chequesFechas,
       esMoto,
+      esAire,
       fechaEmision: hoy,
     });
   }, [
@@ -1008,6 +1030,7 @@ export function PlanEspecial({
     chequesCantidad,
     chequesFechas,
     esMoto,
+    esAire,
     hoy,
   ]);
 
@@ -1037,6 +1060,7 @@ export function PlanEspecial({
           chequesCantidad,
           chequesFechas,
           esMoto,
+          esAire,
           fechaEmision: hoy,
         });
 
@@ -1054,6 +1078,35 @@ export function PlanEspecial({
     return resultado;
   }, [resultado, plan, safraFechas]);
 
+  // Valor contado de referencia para validar la ENTRADA SAFRA incluso
+  // cuando el resultado SAFRA ya es null por entrada excesiva.
+  const valorContadoReferencia =
+    resultado?.valorContado ??
+    (costo && plan === "safra"
+      ? calcularPedidoEspecial({
+          costo,
+          modoCosto,
+          cambioUS,
+          pctContado: porcentajesElegidos.pctContado,
+          pct1A6: porcentajesElegidos.pct1A6,
+          pct7A13: porcentajesElegidos.pct7A13,
+          pct14A30: porcentajesElegidos.pct14A30,
+          pctTecnico: porcentajesElegidos.pctTecnico,
+          pctSafra: porcentajesElegidos.pctSafra,
+          plan: "contado",
+          cuotas: 0,
+          diasSinEntrega: null,
+          safraEntrada: 0,
+          safraMeses: 0,
+          safraFechas: [],
+          chequesCantidad: 0,
+          chequesFechas: [],
+          esMoto,
+          esAire,
+          fechaEmision: hoy,
+        })?.valorContado
+      : undefined);
+
   // Qué falta para poder calcular (hint en pantalla, nada bloqueante).
   const faltantes: string[] = [];
   if (!costo) faltantes.push("el costo");
@@ -1061,14 +1114,27 @@ export function PlanEspecial({
   if (!grupo && !tipoProducto) faltantes.push("el GRUPO (o el tipo) de producto");
   if (!descripcion.trim()) faltantes.push("la descripción");
   if (!clienteNombre.trim()) faltantes.push("el nombre del cliente");
-  if (
+  if (plan === "cuotas_con_entrega" && entregaConEntrega > 0 && cuotas <= 1) {
+    faltantes.push("más de 1 cuota para cargar una entrega personalizada");
+  } else if (
     plan === "cuotas_con_entrega" &&
     entregaConEntrega > 0 &&
     resultadoEstandarConEntrega &&
-    entregaConEntrega >= resultadoEstandarConEntrega.total
+    entregaConEntrega >=
+      valorBasePlanEstandar({
+        cuotas: resultadoEstandarConEntrega.cuotas,
+        valorPorCuota: resultadoEstandarConEntrega.cuotaValor,
+        total: resultadoEstandarConEntrega.total,
+      })
   ) {
     faltantes.push(
-      `una entrega menor al total del plan (${formatPYG(resultadoEstandarConEntrega.total)})`
+      `una entrega menor al valor base del plan (${formatPYG(
+        valorBasePlanEstandar({
+          cuotas: resultadoEstandarConEntrega.cuotas,
+          valorPorCuota: resultadoEstandarConEntrega.cuotaValor,
+          total: resultadoEstandarConEntrega.total,
+        })
+      )})`
     );
   }
   if (plan === "cuotas_sin_entrega") {
@@ -1078,7 +1144,7 @@ export function PlanEspecial({
     else if (diasSinEntrega !== null && diasSinEntrega > 60)
       faltantes.push(`una fecha de inicio dentro de los 60 días (elegiste ${diasSinEntrega} días)`);
   }
-  if (plan === "safra" && safraEntrada > 0 && resultado && resultado.valorContado > 0 && safraEntrada >= resultado.valorContado) {
+  if (plan === "safra" && safraEntrada > 0 && valorContadoReferencia && safraEntrada >= valorContadoReferencia) {
     faltantes.push("una ENTRADA menor al valor al contado del plan");
   }
   if (plan === "safra") {
@@ -1100,7 +1166,7 @@ export function PlanEspecial({
     else {
       const fuera = chequesFechas.some((f) => {
         const d = diasDesdeEmision(f, hoy);
-        return d === null || d > 180;
+        return d === null || d < 0 || d > 180;
       });
       if (fuera) faltantes.push("fechas de cheques dentro de los 180 días desde hoy");
     }
@@ -1131,7 +1197,11 @@ export function PlanEspecial({
   const handleGenerarFechasCheques = () => {
     const fechas = generarFechasCheques(chequesCantidad, hoy);
     setChequesFechas(fechas);
-    toast.success(`Fechas generadas: ${chequesCantidad} cheques a 30 días entre sí`);
+    toast.success(
+      chequesCantidad <= 6
+        ? `Fechas generadas: ${chequesCantidad} cheques a 30 días entre sí`
+        : `Fechas generadas: ${chequesCantidad} cheques repartidos dentro de los 180 días`
+    );
   };
 
   // CALCULAR (igual que el plan SAFRA del panel: el vendedor aprieta y
@@ -1603,31 +1673,76 @@ export function PlanEspecial({
     </div>
   ) : null;
 
-  // Botón de TIPO DE PLAN (los 6 del sistema, mismo estilo de siempre).
-  const botonPlan = (p: PlanPedidoEspecial) => (
-    <button
-      key={p}
-      onClick={() => setPlan(p)}
-      aria-pressed={plan === p}
-      className="h-11 px-4 rounded-[9px] font-extrabold text-[12px] uppercase tracking-[0.04em] transition-colors border"
-      style={
-        plan === p
-          ? {
-              backgroundColor: AZUL_OSCURO,
-              color: "#fff",
-              borderColor: AZUL_OSCURO,
-              boxShadow: "inset 0 -3px 0 #d9b86b",
-            }
-          : {
-              backgroundColor: "#fff",
-              color: AZUL,
-              borderColor: "#cfd8df",
-            }
-      }
-    >
-      {NOMBRE_PLAN[p]}
-    </button>
-  );
+  // Botón principal de TIPO DE PLAN. CUOTAS es una sola opción y
+  // adentro se elige CON ENTREGA o SIN ENTREGA.
+  const esPlanCuotas =
+    plan === "cuotas_con_entrega" || plan === "cuotas_sin_entrega";
+  const botonPlanPrincipal = (
+    p: (typeof PLANES_PRINCIPALES)[number]
+  ) => {
+    const seleccionado = p.id === "cuotas" ? esPlanCuotas : plan === p.id;
+    return (
+      <button
+        key={p.id}
+        onClick={() => {
+          if (p.id === "cuotas") {
+            if (!esPlanCuotas) setPlan("cuotas_con_entrega");
+          } else {
+            setPlan(p.id);
+          }
+        }}
+        aria-pressed={seleccionado}
+        className="h-11 px-4 rounded-[9px] font-extrabold text-[12px] uppercase tracking-[0.04em] transition-colors border"
+        style={
+          seleccionado
+            ? {
+                backgroundColor: AZUL_OSCURO,
+                color: "#fff",
+                borderColor: AZUL_OSCURO,
+                boxShadow: "inset 0 -3px 0 #d9b86b",
+              }
+            : {
+                backgroundColor: "#fff",
+                color: AZUL,
+                borderColor: "#cfd8df",
+              }
+        }
+      >
+        {p.etiqueta}
+      </button>
+    );
+  };
+
+  const botonModalidadCuotas = (
+    modalidad: "cuotas_con_entrega" | "cuotas_sin_entrega",
+    etiqueta: string
+  ) => {
+    const seleccionado = plan === modalidad;
+    return (
+      <button
+        key={modalidad}
+        onClick={() => setPlan(modalidad)}
+        aria-pressed={seleccionado}
+        className="h-10 flex-1 rounded-[8px] px-4 text-[11px] font-extrabold uppercase tracking-[0.06em] transition-colors border"
+        style={
+          seleccionado
+            ? {
+                backgroundColor: AZUL,
+                color: "#fff",
+                borderColor: AZUL,
+                boxShadow: "inset 0 -3px 0 #d9b86b",
+              }
+            : {
+                backgroundColor: "#fff",
+                color: AZUL,
+                borderColor: "#cfd8df",
+              }
+        }
+      >
+        {etiqueta}
+      </button>
+    );
+  };
 
   // Fila simple del desglose interno.
   const fila = (etiqueta: string, valor: React.ReactNode) => (
@@ -1883,8 +1998,8 @@ export function PlanEspecial({
       {/* === B. TIPO DE PLAN — TODOS los planes de VIZA (v2, pedido del dueño) === */}
       <section className={CLASE_SECCION}>
         <EncabezadoSeccion numero="03" titulo="Tipo de plan" detalle="Condiciones VIZA" />
-        <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
-          {PLANES.map(botonPlan)}
+        <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-2">
+          {PLANES_PRINCIPALES.map(botonPlanPrincipal)}
         </div>
 
         {/* Parámetros del plan elegido */}
@@ -1896,7 +2011,17 @@ export function PlanEspecial({
           }
         >
           {(plan === "cuotas_con_entrega" || plan === "cuotas_sin_entrega") && (
-            <div className="flex flex-wrap items-center gap-3">
+            <div className="space-y-4">
+              <div>
+                <p className="text-[10px] font-extrabold uppercase tracking-[0.12em] text-[#746c5e] mb-1.5">
+                  Modalidad de cuotas
+                </p>
+                <div className="flex flex-col sm:flex-row gap-2">
+                  {botonModalidadCuotas("cuotas_con_entrega", "Con entrega")}
+                  {botonModalidadCuotas("cuotas_sin_entrega", "Sin entrega")}
+                </div>
+              </div>
+              <div className="flex flex-wrap items-center gap-3">
               <div className="flex items-center gap-2">
                 <label className="text-[10px] font-extrabold uppercase tracking-[0.12em] text-[#746c5e] whitespace-nowrap">
                   Cantidad:
@@ -1967,6 +2092,7 @@ export function PlanEspecial({
                     {formatPYG(resultado.cuotaValor)}.
                   </p>
                 )}
+              </div>
             </div>
           )}
 
@@ -2122,7 +2248,7 @@ export function PlanEspecial({
                 <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
                   {chequesFechas.map((f, i) => {
                     const d = diasDesdeEmision(f, hoy);
-                    const fuera = d === null || d > 180;
+                    const fuera = d === null || d < 0 || d > 180;
                     return (
                       <div key={i} className="flex items-center gap-2">
                         <span className="text-[10px] font-bold text-stone-500 w-14">
@@ -2132,6 +2258,7 @@ export function PlanEspecial({
                           type="date"
                           value={f}
                           min={hoy}
+                          max={fechaMaximaCheque}
                           onChange={(e) => setFechaCheque(i, e.target.value)}
                           className={`h-10 px-2.5 rounded-[8px] border bg-[#fbfaf7] text-xs font-semibold outline-none w-full ${
                             fuera ? "border-rose-400" : "border-stone-200 focus:border-amber-400"
