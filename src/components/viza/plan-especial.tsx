@@ -380,7 +380,6 @@ const PLANES_PRINCIPALES = [
 // Sucursales oficiales del filtro del historial. Siempre aparecen todas,
 // aunque todavía no haya presupuestos guardados de alguna (ej. LA PALOMA).
 const SUCURSALES_HISTORIAL = [
-  "CENTRAL",
   "KATUETE",
   "LA PALOMA",
   "NUEVA ESPERANZA",
@@ -1346,12 +1345,17 @@ export function PlanEspecial({
     const extras = new Set<string>();
     for (const p of historial) {
       const sucursal = String(p.sucursal || "").trim();
-      if (sucursal && !(oficiales as string[]).includes(sucursal)) {
+      if (
+        sucursal &&
+        sucursal.toUpperCase() !== "CENTRAL" &&
+        !(oficiales as string[]).includes(sucursal)
+      ) {
         extras.add(sucursal);
       }
     }
     if (
       sucursalEncargado &&
+      sucursalEncargado.toUpperCase() !== "CENTRAL" &&
       !(oficiales as string[]).includes(sucursalEncargado)
     ) {
       extras.add(sucursalEncargado);
