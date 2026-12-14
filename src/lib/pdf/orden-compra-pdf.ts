@@ -75,6 +75,7 @@ export interface FilaOrdenCompraPdf {
   verificadoPorNombre: string;
   verificadoPorEmail: string; // correo del encargado que verificó (v7)
   fechaVerificado: string | null;
+  ordenObservacion?: string; // observación opcional de quien genera la orden
   createdAt: Date | string;
 }
 
@@ -262,6 +263,26 @@ export function buildOrdenCompraPdf(fila: FilaOrdenCompraPdf): jsPDF {
 
   // (Sin nota de conversión: la orden muestra el costo TAL CUAL lo cargó
   //  el vendedor — en US$ o en Gs — y no aplica cambio.)
+
+  // ═══ OBSERVACIÓN (opcional, de quien genera la orden) ═══
+  const observacionOrden = String(fila.ordenObservacion || "").trim();
+  if (observacionOrden) {
+    drawSectionTitle(doc, "OBSERVACIÓN", margin, y, contentW);
+    y += 12;
+    const obsLines = (
+      doc.splitTextToSize(observacionOrden, contentW - 28) as string[]
+    ).slice(0, 8);
+    const obsBoxH = 18 + obsLines.length * 11;
+    doc.setFillColor(...LIGHT);
+    doc.roundedRect(margin, y, contentW, obsBoxH, 6, 6, "F");
+    doc.setFillColor(...GOLD);
+    doc.rect(margin, y + 6, 3, obsBoxH - 12, "F");
+    doc.setFont("helvetica", "normal");
+    doc.setFontSize(9.5);
+    doc.setTextColor(...DARK);
+    doc.text(obsLines, margin + 14, y + 17);
+    y += obsBoxH + 16;
+  }
 
   // ═══ 4) FIRMA (v7: SOLO el encargado que verificó — "Firma del
   //     Provedor no hace falta") ═══

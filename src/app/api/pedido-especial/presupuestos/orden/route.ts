@@ -38,6 +38,9 @@ export async function POST(req: Request) {
 
     const body = await req.json().catch(() => null);
     const id = String((body as any)?.id || "").trim();
+    const observacion = String((body as any)?.observacion || "")
+      .trim()
+      .slice(0, 500);
     if (!id) {
       return NextResponse.json({ error: "Falta el presupuesto." }, { status: 400 });
     }
@@ -48,6 +51,7 @@ export async function POST(req: Request) {
       id: String((session.user as any)?.id || ""),
       email,
       puedeGestionar,
+      observacion,
     });
     if (!r.ok) {
       return NextResponse.json({ error: r.error }, { status: r.status });
@@ -74,6 +78,7 @@ export async function POST(req: Request) {
       verificadoPorNombre: p.verificadoPorNombre,
       verificadoPorEmail: p.verificadoPorEmail,
       fechaVerificado: p.fechaVerificado,
+      ordenObservacion: p.ordenObservacion,
       createdAt: p.createdAt,
     });
 

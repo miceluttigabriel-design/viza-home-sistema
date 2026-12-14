@@ -734,6 +734,7 @@ model PedidoEspecialPresupuesto {
   ordenGenerada       Boolean   @default(false)
   ordenNumero         String    @default("") // "OC-01", "OC-02"… (QuoteSequence plan "OC")
   ordenFecha          DateTime?
+  ordenObservacion    String    @default("") // observación opcional de quien genera la orden
   createdAt      DateTime  @default(now())
   updatedAt      DateTime  @updatedAt
 

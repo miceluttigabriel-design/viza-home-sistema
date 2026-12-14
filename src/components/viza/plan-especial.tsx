@@ -658,6 +658,14 @@ export function PlanEspecial({
   // de sucursal lo verifica después en el historial.
   const [modalAprobacion, setModalAprobacion] = useState<{ id: string; numero: string } | null>(null);
   const [idCtrStr, setIdCtrStr] = useState("");
+  // Observación OPCIONAL de quien genera la orden de compra: se carga
+  // antes de generar y sale impresa en la orden.
+  const [modalOrden, setModalOrden] = useState<{
+    id: string;
+    numero: string;
+    ordenNumero: string;
+  } | null>(null);
+  const [observacionOrdenStr, setObservacionOrdenStr] = useState("");
 
   // Área del historial a pantalla completa: bloquea el scroll de atrás
   // y se cierra con Escape (salvo que el modal de aprobación esté abierto).
@@ -666,14 +674,15 @@ export function PlanEspecial({
     const overflowAnterior = document.body.style.overflow;
     document.body.style.overflow = "hidden";
     const cerrarConEscape = (e: KeyboardEvent) => {
-      if (e.key === "Escape" && !modalAprobacion) setHistorialAbierto(false);
+      if (e.key === "Escape" && !modalAprobacion && !modalOrden)
+        setHistorialAbierto(false);
     };
     window.addEventListener("keydown", cerrarConEscape);
     return () => {
       document.body.style.overflow = overflowAnterior;
       window.removeEventListener("keydown", cerrarConEscape);
     };
-  }, [historialAbierto, modalAprobacion]);
+  }, [historialAbierto, modalAprobacion, modalOrden]);
 
   // Carga el historial. Task 113 v6: con FILTRO de sucursal opcional
   // (?sucursal=XXX) — el encargado/admin puede ver todas o una sola.
@@ -809,7 +818,7 @@ export function PlanEspecial({
       const res = await fetch("/api/pedido-especial/presupuestos/pdf", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ id }),
+        body: JSON.stringify({ id, observacion: observacion.trim() }),
       });
       if (!res.ok) {
         const data = await res.json().catch(() => ({}));
@@ -911,7 +920,7 @@ export function PlanEspecial({
   // GENERAR ORDEN DE COMPRA (encargado/admin) — PDF nueva numerada
   // OC-01, OC-02… de ESE presupuesto. Sale del SERVIDOR con los valores
   // congelados; si ya tenía orden, re-descarga la misma.
-  const generarOrdenCompra = async (id: string) => {
+  const generarOrdenCompra = async (id: string, observacion = "") => {
     if (ordenId) return;
     setOrdenId(id);
     try {
@@ -937,6 +946,7 @@ export function PlanEspecial({
       }
       setTimeout(() => URL.revokeObjectURL(url), 60_000);
       toast.success("Orden de compra lista");
+      setModalOrden(null);
       cargarHistorial();
     } catch (error) {
       toast.error(`No se pudo generar la orden: ${(error as Error).message}`);
@@ -1624,7 +1634,14 @@ export function PlanEspecial({
                               orden, re-abre la misma (mismo n° OC-XX). */}
                           {puedeGenerarOrdenFila(p) ? (
                             <button
-                              onClick={() => generarOrdenCompra(p.id)}
+                              onClick={() => {
+                                setObservacionOrdenStr(p.ordenObservacion || "");
+                                setModalOrden({
+                                  id: p.id,
+                                  numero: p.numero,
+                                  ordenNumero: p.ordenNumero || "",
+                                });
+                              }}
                               disabled={ordenId === p.id}
                               className="h-7 px-3 rounded-lg font-bold text-[10px] flex items-center gap-1 border transition-colors hover:brightness-95 disabled:opacity-50 whitespace-nowrap"
                               style={{
@@ -2829,6 +2846,88 @@ export function PlanEspecial({
               >
                 <CheckCircle2 className={`h-3.5 w-3.5 ${aprobandoId === modalAprobacion.id ? "animate-pulse" : ""}`} />
                 {aprobandoId === modalAprobacion.id ? "APROBANDO…" : "APROBAR"}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* ═══ MODAL ORDEN DE COMPRA: observación opcional ═══
+          Antes de generar la orden, quien la genera puede cargar una
+          observación (opcional) que sale impresa en la orden. */}
+      {modalOrden && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4"
+          onClick={() => !ordenId && setModalOrden(null)}
+        >
+          <div
+            className="bg-white rounded-[14px] shadow-2xl border w-full max-w-md p-5"
+            style={{ borderColor: "rgba(217,184,107,0.85)", boxShadow: "inset 0 3px 0 #d9b86b, 0 24px 48px rgba(7,38,61,0.28)" }}
+            onClick={(e) => e.stopPropagation()}
+          >
+            <h3
+              className="text-sm font-extrabold uppercase tracking-[0.1em] flex items-center gap-2 mb-1.5"
+              style={{ color: AZUL }}
+            >
+              <ShoppingCart className="h-4 w-4" />
+              {modalOrden.ordenNumero
+                ? `ORDEN DE COMPRA ${modalOrden.ordenNumero}`
+                : "GENERAR ORDEN DE COMPRA"}
+            </h3>
+            <p className="text-xs text-stone-500 mb-4 leading-relaxed">
+              Presupuesto{" "}
+              <span className="font-bold" style={{ color: AZUL_OSCURO }}>
+                {modalOrden.numero}
+              </span>
+              . Podés cargar una observación (opcional): sale impresa en la
+              orden de compra.
+            </p>
+
+            <label htmlFor="observacion-orden" className={CLASE_ETIQUETA}>
+              Observación (opcional)
+            </label>
+            <textarea
+              id="observacion-orden"
+              autoFocus
+              value={observacionOrdenStr}
+              maxLength={500}
+              rows={4}
+              onChange={(e) => setObservacionOrdenStr(e.target.value)}
+              placeholder="Ej: entregar en sucursal destino, coordinar con el encargado…"
+              className="w-full px-3 py-2.5 rounded-[9px] border border-[#d7d2c7] bg-[#fbfaf7] text-sm font-semibold text-stone-800 shadow-[inset_0_1px_2px_rgba(13,61,94,0.03)] focus:border-[#155789] focus:bg-white focus:ring-2 focus:ring-[#d9b86b]/35 outline-none transition-colors resize-none"
+            />
+            <p className="mt-1.5 text-[11px] font-semibold text-stone-500">
+              {observacionOrdenStr.length}/500 · Si la dejás vacía, la orden
+              sale sin observación.
+            </p>
+
+            <div className="flex items-center justify-end gap-2 mt-4">
+              <button
+                onClick={() => setModalOrden(null)}
+                disabled={ordenId === modalOrden.id}
+                className="h-10 px-4 rounded-[9px] font-extrabold text-[11px] border border-[#d7d2c7] bg-white text-stone-600 hover:border-[#155789] hover:text-[#155789] transition-colors disabled:opacity-50"
+              >
+                CANCELAR
+              </button>
+              <button
+                onClick={() =>
+                  generarOrdenCompra(modalOrden.id, observacionOrdenStr)
+                }
+                disabled={ordenId === modalOrden.id}
+                className="h-10 px-4 rounded-[9px] font-extrabold text-[11px] flex items-center gap-1.5 border transition-colors hover:brightness-95 disabled:opacity-40"
+                style={{
+                  backgroundColor: AZUL_OSCURO,
+                  color: "#fff",
+                  borderColor: AZUL_OSCURO,
+                  boxShadow: "inset 0 -3px 0 #d9b86b",
+                }}
+              >
+                <ShoppingCart className={`h-3.5 w-3.5 ${ordenId === modalOrden.id ? "animate-pulse" : ""}`} />
+                {ordenId === modalOrden.id
+                  ? "GENERANDO…"
+                  : modalOrden.ordenNumero
+                    ? "VER ORDEN"
+                    : "GENERAR ORDEN"}
               </button>
             </div>
           </div>

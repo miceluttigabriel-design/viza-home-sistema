@@ -132,6 +132,7 @@ export async function ensureTablaPedidoEspecialPresupuestos(
          "ordenGenerada" BOOLEAN NOT NULL DEFAULT FALSE,
          "ordenNumero" TEXT NOT NULL DEFAULT '',
          "ordenFecha" TIMESTAMP(3),
+         "ordenObservacion" TEXT NOT NULL DEFAULT '',
          "createdAt" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
          "updatedAt" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
          CONSTRAINT "PedidoEspecialPresupuesto_pkey" PRIMARY KEY ("id")
@@ -166,6 +167,7 @@ export async function ensureTablaPedidoEspecialPresupuestos(
       `"ordenGenerada" BOOLEAN NOT NULL DEFAULT FALSE`,
       `"ordenNumero" TEXT NOT NULL DEFAULT ''`,
       `"ordenFecha" TIMESTAMP(3)`,
+      `"ordenObservacion" TEXT NOT NULL DEFAULT ''`,
     ];
     for (const columna of columnasNuevas) {
       await db.$executeRawUnsafe(
@@ -253,6 +255,7 @@ export interface PresupuestoPedidoEspecial {
   ordenGenerada: boolean;
   ordenNumero: string;
   ordenFecha: string | null;
+  ordenObservacion: string;
   createdAt: string;
 }
 
@@ -299,6 +302,7 @@ function aFila(f: {
   ordenGenerada: boolean;
   ordenNumero: string;
   ordenFecha: Date | null;
+  ordenObservacion?: string | null;
   createdAt: Date;
 }): PresupuestoPedidoEspecial {
   let detalle: DetallePresupuesto | null = null;
@@ -348,6 +352,7 @@ function aFila(f: {
     ordenGenerada: !!f.ordenGenerada,
     ordenNumero: f.ordenNumero ?? "",
     ordenFecha: f.ordenFecha ? new Date(f.ordenFecha).toISOString() : null,
+    ordenObservacion: f.ordenObservacion ?? "",
     createdAt: new Date(f.createdAt).toISOString(),
   };
 }
@@ -964,7 +969,12 @@ export type ResultadoOrden =
 
 export async function generarOrdenPresupuesto(
   id: string,
-  usuario: { id: string; email: string; puedeGestionar: boolean }
+  usuario: {
+    id: string;
+    email: string;
+    puedeGestionar: boolean;
+    observacion?: string;
+  }
 ): Promise<ResultadoOrden> {
   const idLimpio = String(id || "").trim();
   if (!idLimpio) return { ok: false, error: "Falta el presupuesto.", status: 400 };
@@ -981,8 +991,19 @@ export async function generarOrdenPresupuesto(
         status: 403,
       };
     }
-    // Ya tiene orden: se devuelve tal cual (misma orden, mismo número).
+    const observacion = String(usuario.observacion ?? "")
+      .trim()
+      .slice(0, 500);
+    // Ya tiene orden: misma orden/mismo número; la observación se
+    // actualiza si quien la genera la carga o la corrige.
     if (fila.ordenGenerada && fila.ordenNumero) {
+      if (observacion !== String(fila.ordenObservacion || "")) {
+        const f = await db.pedidoEspecialPresupuesto.update({
+          where: { id: idLimpio },
+          data: { ordenObservacion: observacion },
+        });
+        return { ok: true, presupuesto: aFila(f) };
+      }
       return { ok: true, presupuesto: aFila(fila) };
     }
     if (fila.estado !== "VERIFICADO") {
@@ -997,7 +1018,12 @@ export async function generarOrdenPresupuesto(
     const ahora = new Date();
     const f = await db.pedidoEspecialPresupuesto.update({
       where: { id: idLimpio },
-      data: { ordenGenerada: true, ordenNumero, ordenFecha: ahora },
+      data: {
+        ordenGenerada: true,
+        ordenNumero,
+        ordenFecha: ahora,
+        ordenObservacion: observacion,
+      },
     });
     return { ok: true, presupuesto: aFila(f) };
   };
