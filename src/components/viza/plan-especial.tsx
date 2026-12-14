@@ -19,6 +19,9 @@ import {
   ShoppingCart,
   Plus,
   Filter,
+  Maximize2,
+  ArrowLeft,
+  X,
 } from "lucide-react";
 import { toast } from "sonner";
 import { usePedidoEspecialStore } from "@/store/pedido-especial";
@@ -94,6 +97,9 @@ import { formatPYG } from "@/lib/format";
 //   5. El PDF del presupuesto muestra los cálculos de abajo (cronograma
 //      SAFRA) CONFORME EL PANEL: mismas columnas PAGO/INTERÉS/SALDO y
 //      misma fila de total del plan.
+// Task 113 v9: el historial tiene su propia área compacta a pantalla
+// completa dentro del Plan Pedido Especial (botón ABRIR HISTORIAL), y
+// un presupuesto VERIFICADO también cuenta/se marca como APROBADO.
 // El campo de costo (y la entrada del SAFRA) formatean SOLOS los miles
 // con puntito mientras se escribe: "15000000" → "15.000.000".
 
@@ -469,6 +475,10 @@ export function PlanEspecial({
   const [vistaHistorial, setVistaHistorial] = useState<string>("MIS");
   const [sucursalHistorial, setSucursalHistorial] = useState<string | null>(null);
   const [cargandoHistorial, setCargandoHistorial] = useState(true);
+  // El historial vive en su propia área a pantalla completa dentro del
+  // Plan Pedido Especial: en la pantalla del plan queda solo un acceso
+  // compacto con el botón ABRIR HISTORIAL.
+  const [historialAbierto, setHistorialAbierto] = useState(false);
   // Task 113 v6 (pedido del dueño): FILTRO POR SUCURSAL del historial.
   // El encargado/admin ve TODAS las sucursales; el filtro ("para que el
   // pueda ver apenas en su sucursal también para facilitar") arranca en
@@ -492,6 +502,22 @@ export function PlanEspecial({
   // de sucursal lo verifica después en el historial.
   const [modalAprobacion, setModalAprobacion] = useState<{ id: string; numero: string } | null>(null);
   const [idCtrStr, setIdCtrStr] = useState("");
+
+  // Área del historial a pantalla completa: bloquea el scroll de atrás
+  // y se cierra con Escape (salvo que el modal de aprobación esté abierto).
+  useEffect(() => {
+    if (!historialAbierto) return;
+    const overflowAnterior = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+    const cerrarConEscape = (e: KeyboardEvent) => {
+      if (e.key === "Escape" && !modalAprobacion) setHistorialAbierto(false);
+    };
+    window.addEventListener("keydown", cerrarConEscape);
+    return () => {
+      document.body.style.overflow = overflowAnterior;
+      window.removeEventListener("keydown", cerrarConEscape);
+    };
+  }, [historialAbierto, modalAprobacion]);
 
   // Carga el historial. Task 113 v6: con FILTRO de sucursal opcional
   // (?sucursal=XXX) — el encargado/admin puede ver todas o una sola.
@@ -1101,13 +1127,17 @@ export function PlanEspecial({
     return Array.from(set).sort((a, b) => a.localeCompare(b));
   }, [historial, sucursalEncargado]);
   const generados = historial.filter((p) => p.estado === "GENERADO").length;
-  const aprobados = historial.filter((p) => p.estado === "APROBADO").length;
+  // Un VERIFICADO ya pasó por APROBADO: también cuenta y se marca como
+  // aprobado (si hay 16 verificados, no puede decir 0 aprobados).
+  const aprobados = historial.filter(
+    (p) => p.estado === "APROBADO" || p.estado === "VERIFICADO"
+  ).length;
   const verificados = historial.filter((p) => p.estado === "VERIFICADO").length;
   const ordenes = historial.filter((p) => p.ordenGenerada).length;
 
   const seccionHistorial = (
-    <section className="bg-white rounded-2xl border-2 p-5 shadow-sm" style={{ borderColor: DORADO }}>
-      <div className="flex items-center justify-between gap-3 mb-3">
+    <section className="bg-white rounded-2xl border-2 p-4 shadow-sm" style={{ borderColor: DORADO }}>
+      <div className="flex flex-wrap items-center justify-between gap-3 mb-3">
         <h2
           className="text-xs font-bold uppercase tracking-wide flex items-center gap-2"
           style={{ color: AZUL }}
@@ -1191,7 +1221,10 @@ export function PlanEspecial({
             <span className="px-2.5 py-1 rounded-full bg-amber-100 text-amber-800">
               {generados} generado{generados !== 1 ? "s" : ""}
             </span>
-            <span className="px-2.5 py-1 rounded-full bg-green-100 text-green-800">
+            <span
+              className="px-2.5 py-1 rounded-full bg-green-100 text-green-800"
+              title="Incluye los verificados: para verificarse primero tuvieron que estar aprobados"
+            >
               {aprobados} aprobado{aprobados !== 1 ? "s" : ""}
             </span>
             <span className="px-2.5 py-1 rounded-full bg-sky-100 text-sky-800">
@@ -1269,24 +1302,27 @@ export function PlanEspecial({
                         )}
                       </td>
                       <td className="px-3 py-2.5 text-center">
-                        {p.estado === "APROBADO" ? (
-                          <span
-                            className="px-2 py-1 rounded-full text-[10px] font-bold bg-green-100 text-green-800 border border-green-300 whitespace-nowrap"
-                            title={p.fechaAprobado ? `Aprobado el ${fmtFechaHora(p.fechaAprobado)}` : "Aprobado"}
-                          >
-                            APROBADO
-                          </span>
-                        ) : p.estado === "VERIFICADO" ? (
-                          <span
-                            className="px-2 py-1 rounded-full text-[10px] font-bold bg-sky-100 text-sky-800 border border-sky-300 whitespace-nowrap"
-                            title={
-                              p.fechaVerificado
-                                ? `Verificado el ${fmtFechaHora(p.fechaVerificado)}${p.verificadoPorNombre ? ` por ${p.verificadoPorNombre}` : ""}`
-                                : "Verificado por el encargado"
-                            }
-                          >
-                            VERIFICADO
-                          </span>
+                        {p.estado === "APROBADO" || p.estado === "VERIFICADO" ? (
+                          <div className="flex flex-wrap items-center justify-center gap-1">
+                            <span
+                              className="px-2 py-1 rounded-full text-[10px] font-bold bg-green-100 text-green-800 border border-green-300 whitespace-nowrap"
+                              title={p.fechaAprobado ? `Aprobado el ${fmtFechaHora(p.fechaAprobado)}` : "Aprobado"}
+                            >
+                              APROBADO
+                            </span>
+                            {p.estado === "VERIFICADO" && (
+                              <span
+                                className="px-2 py-1 rounded-full text-[10px] font-bold bg-sky-100 text-sky-800 border border-sky-300 whitespace-nowrap"
+                                title={
+                                  p.fechaVerificado
+                                    ? `Verificado el ${fmtFechaHora(p.fechaVerificado)}${p.verificadoPorNombre ? ` por ${p.verificadoPorNombre}` : ""}`
+                                    : "Verificado por el encargado"
+                                }
+                              >
+                                VERIFICADO
+                              </span>
+                            )}
+                          </div>
                         ) : (
                           <span className="px-2 py-1 rounded-full text-[10px] font-bold bg-amber-100 text-amber-800 border border-amber-300 whitespace-nowrap">
                             GENERADO
@@ -1425,6 +1461,92 @@ export function PlanEspecial({
     </section>
   );
 
+  // Acceso compacto al historial dentro del Plan Pedido Especial. La
+  // tabla completa ya no ocupa la pantalla del plan: se abre en su
+  // propia área a pantalla completa, como un módulo aparte.
+  const accesoHistorial = (
+    <section
+      className="rounded-2xl border-2 px-4 py-3 shadow-sm flex flex-wrap items-center justify-between gap-3"
+      style={{
+        borderColor: DORADO,
+        backgroundImage: `linear-gradient(135deg, ${AZUL_OSCURO}, ${AZUL})`,
+      }}
+    >
+      <div className="flex items-center gap-3 min-w-0">
+        <div className="h-10 w-10 rounded-xl border border-white/25 bg-white/10 flex items-center justify-center shrink-0">
+          <History className="h-5 w-5" style={{ color: DORADO_CLARO }} />
+        </div>
+        <div className="min-w-0">
+          <h2 className="text-xs font-extrabold uppercase tracking-wide text-white">
+            HISTORIAL · PEDIDOS ESPECIALES{tituloHistorial}
+          </h2>
+          <p className="text-[11px] font-semibold text-sky-100/85">
+            {cargandoHistorial
+              ? "Cargando historial…"
+              : `${historial.length} presupuesto${historial.length !== 1 ? "s" : ""} · ${aprobados} aprobado${aprobados !== 1 ? "s" : ""} · ${verificados} verificado${verificados !== 1 ? "s" : ""}`}
+          </p>
+        </div>
+      </div>
+      <button
+        onClick={() => setHistorialAbierto(true)}
+        className="h-10 px-5 rounded-xl font-extrabold text-xs flex items-center gap-2 border transition-all hover:brightness-105 shrink-0"
+        style={{ backgroundColor: DORADO, color: AZUL_OSCURO, borderColor: DORADO }}
+        title="Abrir el historial de pedidos especiales a pantalla completa"
+      >
+        <Maximize2 className="h-4 w-4" />
+        ABRIR HISTORIAL
+      </button>
+    </section>
+  );
+
+  // Área propia del historial a pantalla completa (compacta, colores de
+  // la casa). El modal de aprobación queda por encima (z-50).
+  const historialPantallaCompleta = historialAbierto ? (
+    <div
+      className="fixed inset-0 z-40 overflow-y-auto bg-[#f5f1e8] p-3 sm:p-5"
+      role="dialog"
+      aria-modal="true"
+      aria-label="Historial de pedidos especiales"
+    >
+      <div className="mx-auto w-full max-w-[1600px] space-y-3">
+        <div
+          className="sticky top-0 z-10 rounded-2xl border-2 px-3 py-2.5 shadow-md flex flex-wrap items-center justify-between gap-3"
+          style={{
+            borderColor: DORADO,
+            backgroundImage: `linear-gradient(135deg, ${AZUL_OSCURO}, ${AZUL})`,
+          }}
+        >
+          <button
+            onClick={() => setHistorialAbierto(false)}
+            className="h-9 px-4 rounded-xl font-extrabold text-[11px] flex items-center gap-2 border border-white/30 bg-white/10 text-white transition-colors hover:bg-white/20"
+            title="Volver al Plan Pedido Especial"
+          >
+            <ArrowLeft className="h-4 w-4" />
+            VOLVER AL PLAN
+          </button>
+          <div className="text-center">
+            <h2 className="text-sm font-extrabold uppercase tracking-wide text-white flex items-center gap-2">
+              <History className="h-4 w-4" style={{ color: DORADO_CLARO }} />
+              HISTORIAL · PEDIDO ESPECIAL
+            </h2>
+            <p className="text-[11px] font-semibold text-sky-100/85">
+              {historial.length} presupuestos · {aprobados} aprobados · {verificados} verificados
+            </p>
+          </div>
+          <button
+            onClick={() => setHistorialAbierto(false)}
+            className="h-9 w-9 rounded-xl border border-white/30 bg-white/10 text-white flex items-center justify-center transition-colors hover:bg-white/20"
+            title="Cerrar el historial"
+            aria-label="Cerrar el historial"
+          >
+            <X className="h-4 w-4" />
+          </button>
+        </div>
+        {seccionHistorial}
+      </div>
+    </div>
+  ) : null;
+
   // Botón de TIPO DE PLAN (los 6 del sistema, mismo estilo de siempre).
   const botonPlan = (p: PlanPedidoEspecial) => (
     <button
@@ -1451,10 +1573,9 @@ export function PlanEspecial({
 
   return (
     <div className="space-y-5">
-      {/* HISTORIAL ARRIBA para encargado/admin: es lo que busca al entrar
-          (el dueño: "los encargados de sucursales… ver el histórico… y la
-          situación de los mismos"). Para el vendedor va al final. */}
-      {puedeVerTodo && seccionHistorial}
+      {/* Acceso compacto al historial: la tabla completa se abre en su
+          propia área a pantalla completa con ABRIR HISTORIAL. */}
+      {accesoHistorial}
 
       {/* === A. DATOS DEL PEDIDO (costo + proveedor + tipo + descripción) === */}
       <section className="bg-white rounded-2xl border border-stone-200 p-5 shadow-sm">
@@ -2267,14 +2388,9 @@ export function PlanEspecial({
         )}
       </section>
 
-      {/* ═══ HISTORIAL · PRESUPUESTOS PEDIDO ESPECIAL (Task 113 v3) ═══
-          El vendedor ve los SUYOS con el botón MARCAR APROBADO; el
-          encargado de sucursal ve los de SU sucursal con la situación de
-          cada uno (GENERADO / APROBADO) — solo lectura; el admin ve todos.
-          Para el encargado/admin el historial va ARRIBA (es lo que busca
-          cuando entra); para el vendedor va ABAJO (calcula → guarda →
-          ve lo suyo). */}
-      {!puedeVerTodo && seccionHistorial}
+      {/* ═══ HISTORIAL A PANTALLA COMPLETA ═══
+          Área propia y compacta dentro del Plan Pedido Especial. */}
+      {historialPantallaCompleta}
 
       {/* ═══ MODAL ID CTR (Task 113 v5, pedido del dueño) ═══
           "para marcar como aprobado quiero que agregue un campo
