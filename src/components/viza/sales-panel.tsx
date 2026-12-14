@@ -1494,7 +1494,7 @@ export function SalesPanel({ user, onGoAdmin, onGoGestion, isSupremo, onGoBase, 
                       { id: "cotizador", label: "PLAN CUOTA" },
                       { id: "bodas", label: "LISTA DE BODAS" },
                       { id: "cheque", label: "PLAN CHEQUE" },
-                      { id: "especial", label: "PLAN PEDIDO ESPECIAL" },
+                      { id: "especial", label: "PEDIDO ESPECIAL" },
                       { id: "mayorista", label: "PRECIO MAYORISTA" },
                     ] as const
                   ).map((plan) => {
