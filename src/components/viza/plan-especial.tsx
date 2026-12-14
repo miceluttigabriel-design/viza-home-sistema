@@ -377,6 +377,16 @@ const PLANES_PRINCIPALES = [
   { id: "cheque", etiqueta: "CHEQUE" },
 ] as const;
 
+// Sucursales oficiales del filtro del historial. Siempre aparecen todas,
+// aunque todavía no haya presupuestos guardados de alguna (ej. LA PALOMA).
+const SUCURSALES_HISTORIAL = [
+  "CENTRAL",
+  "KATUETE",
+  "LA PALOMA",
+  "NUEVA ESPERANZA",
+  "SALTOS DEL GUAIRA",
+] as const;
+
 // Parseo tolerante del costo (mismo espíritu que la TASA DE CAMBIO):
 //   "1500000" → 1500000 · "1.500.000" → 1500000 (miles)
 //   "2500,5"  → 2500.5  · "1.500,50"  → 1500.5
@@ -1329,13 +1339,28 @@ export function PlanEspecial({
       : vistaHistorial === "TODAS"
         ? " · TODAS LAS SUCURSALES"
         : "";
-  // Opciones del filtro: TODAS + las sucursales que aparecen en el
-  // historial (incluida la propia del encargado, que la API le informa).
+  // Opciones del filtro: TODAS + sucursales oficiales siempre (incluida
+  // LA PALOMA aunque no tenga presupuestos todavía) + cualquier otra
+  // sucursal que aparezca en el historial o sea la del encargado.
   const sucursalesFiltro = useMemo(() => {
-    const set = new Set<string>();
-    for (const p of historial) if (p.sucursal) set.add(p.sucursal);
-    if (sucursalEncargado) set.add(sucursalEncargado);
-    return Array.from(set).sort((a, b) => a.localeCompare(b));
+    const oficiales = [...SUCURSALES_HISTORIAL];
+    const extras = new Set<string>();
+    for (const p of historial) {
+      const sucursal = String(p.sucursal || "").trim();
+      if (sucursal && !(oficiales as string[]).includes(sucursal)) {
+        extras.add(sucursal);
+      }
+    }
+    if (
+      sucursalEncargado &&
+      !(oficiales as string[]).includes(sucursalEncargado)
+    ) {
+      extras.add(sucursalEncargado);
+    }
+    return [
+      ...oficiales,
+      ...Array.from(extras).sort((a, b) => a.localeCompare(b)),
+    ];
   }, [historial, sucursalEncargado]);
   const generados = historial.filter((p) => p.estado === "GENERADO").length;
   // Un VERIFICADO ya pasó por APROBADO: también cuenta y se marca como
