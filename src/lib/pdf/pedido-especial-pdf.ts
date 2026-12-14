@@ -203,6 +203,24 @@ export function buildPedidoEspecialPdf(fila: FilaPedidoEspecialPdf): jsPDF {
     y += boxH + 14;
   }
 
+  // SUCURSAL DESTINO: a dónde va el producto (elegida por el vendedor,
+  // puede ser distinta a su sucursal). Sin "sucursal que pide".
+  if (fila.sucursal) {
+    ensureSpace(34);
+    doc.setFillColor(...BLUE);
+    doc.roundedRect(margin, y, contentW, 24, 4, 4, "F");
+    doc.setFillColor(...GOLD);
+    doc.rect(margin, y + 21, contentW, 3, "F");
+    doc.setFont("helvetica", "bold");
+    doc.setFontSize(7);
+    doc.setTextColor(217, 184, 107);
+    doc.text("SUCURSAL DESTINO", margin + 12, y + 15);
+    doc.setFontSize(11);
+    doc.setTextColor(255, 255, 255);
+    doc.text(String(fila.sucursal).toUpperCase(), margin + 118, y + 15.5);
+    y += 24 + 14;
+  }
+
   // ═══ 1) PRODUCTOS DE LA COTIZACIÓN (igual que el presupuesto) ═══
   drawSectionTitle(doc, "PRODUCTOS DE LA COTIZACIÓN", margin, y, contentW);
   y += 14;
@@ -694,7 +712,6 @@ export function buildPedidoEspecialPdf(fila: FilaPedidoEspecialPdf): jsPDF {
   // su "Página i de n".
   drawVendedor(doc, margin, yVend, contentW, {
     nombre: fila.vendedorNombre || fila.vendedorEmail,
-    sucursal: fila.sucursal || undefined,
   });
 
   const totalPages = doc.getNumberOfPages();

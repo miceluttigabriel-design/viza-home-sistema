@@ -39,6 +39,7 @@ export interface PedidoEspecialState {
   grupo: string; // GRUPO de la BASE (categoria) — selector principal
   tipoProducto: string; // "" = sin elegir (TIPO es OPCIONAL)
   descripcion: string; // descripción libre del producto pedido
+  sucursalDestino: string; // OBLIGATORIA: sucursal destino del producto
 
   // === DATOS DEL CLIENTE (v8, pedido del dueño) ===
   clienteNombre: string;
@@ -81,6 +82,7 @@ export interface PedidoEspecialState {
   setGrupo: (g: string) => void;
   setTipoProducto: (t: string) => void;
   setDescripcion: (d: string) => void;
+  setSucursalDestino: (s: string) => void;
   setClienteNombre: (s: string) => void;
   setClienteTelefono: (s: string) => void;
   setClienteDocumento: (s: string) => void;
@@ -116,6 +118,7 @@ const initial = {
   grupo: "",
   tipoProducto: "",
   descripcion: "",
+  sucursalDestino: "",
   clienteNombre: "",
   clienteTelefono: "",
   clienteDocumento: "",
@@ -142,6 +145,7 @@ type PedidoEspecialPersistedState = Pick<
   | "grupo"
   | "tipoProducto"
   | "descripcion"
+  | "sucursalDestino"
   | "clienteNombre"
   | "clienteTelefono"
   | "clienteDocumento"
@@ -179,6 +183,7 @@ function migrarV1(persisted: unknown): PedidoEspecialPersistedState {
   if (!Array.isArray(p.chequesFechas)) p.chequesFechas = [];
   // v2: GRUPO + datos del cliente (defaults para no perder nada).
   if (typeof p.grupo !== "string") p.grupo = "";
+  if (typeof p.sucursalDestino !== "string") p.sucursalDestino = "";
   if (typeof p.clienteNombre !== "string") p.clienteNombre = "";
   if (typeof p.clienteTelefono !== "string") p.clienteTelefono = "";
   if (typeof p.clienteDocumento !== "string") p.clienteDocumento = "";
@@ -203,6 +208,7 @@ export const usePedidoEspecialStore = create<PedidoEspecialState>()(
       setGrupo: (g) => set({ grupo: g }),
       setTipoProducto: (t) => set({ tipoProducto: t }),
       setDescripcion: (d) => set({ descripcion: d }),
+      setSucursalDestino: (s) => set({ sucursalDestino: String(s ?? "") }),
       setClienteNombre: (s) => set({ clienteNombre: String(s ?? "") }),
       setClienteTelefono: (s) => set({ clienteTelefono: String(s ?? "") }),
       setClienteDocumento: (s) => set({ clienteDocumento: String(s ?? "") }),
@@ -265,6 +271,7 @@ export const usePedidoEspecialStore = create<PedidoEspecialState>()(
         grupo: state.grupo,
         tipoProducto: state.tipoProducto,
         descripcion: state.descripcion,
+        sucursalDestino: state.sucursalDestino,
         clienteNombre: state.clienteNombre,
         clienteTelefono: state.clienteTelefono,
         clienteDocumento: state.clienteDocumento,

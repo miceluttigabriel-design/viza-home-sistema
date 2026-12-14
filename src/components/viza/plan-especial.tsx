@@ -504,6 +504,7 @@ export function PlanEspecial({
     grupo,
     tipoProducto,
     descripcion,
+    sucursalDestino,
     clienteNombre,
     clienteTelefono,
     clienteDocumento,
@@ -523,6 +524,7 @@ export function PlanEspecial({
     setGrupo,
     setTipoProducto,
     setDescripcion,
+    setSucursalDestino,
     setClienteNombre,
     setClienteTelefono,
     setClienteDocumento,
@@ -764,6 +766,7 @@ export function PlanEspecial({
           grupo,
           tipoProducto,
           descripcion: descripcion.trim(),
+          sucursalDestino,
           clienteNombre: clienteNombre.trim(),
           clienteTelefono: clienteTelefono.trim(),
           clienteDocumento: clienteDocumento.trim(),
@@ -1212,6 +1215,7 @@ export function PlanEspecial({
   if (!proveedor) faltantes.push("el proveedor");
   if (!grupo && !tipoProducto) faltantes.push("el GRUPO (o el tipo) de producto");
   if (!descripcion.trim()) faltantes.push("la descripción");
+  if (!sucursalDestino) faltantes.push("la SUCURSAL DESTINO");
   if (!clienteNombre.trim()) faltantes.push("el nombre del cliente");
   if (plan === "cuotas_con_entrega" && entregaConEntrega > 0 && cuotas <= 1) {
     faltantes.push("más de 1 cuota para cargar una entrega personalizada");
@@ -1524,7 +1528,7 @@ export function PlanEspecial({
                             {p.vendedorNombre || p.vendedorEmail}
                           </div>
                           {p.sucursal && (
-                            <div className="text-[10px] text-stone-400">{p.sucursal}</div>
+                            <div className="text-[10px] font-bold text-stone-400">DESTINO: {p.sucursal}</div>
                           )}
                         </td>
                       )}
@@ -1877,6 +1881,28 @@ export function PlanEspecial({
           titulo="Datos del pedido"
           detalle="Base VIZA"
         />
+
+        {/* SUCURSAL DESTINO obligatoria: el vendedor puede ser de una
+            sucursal y vender para un cliente de otra; el producto va
+            a la sucursal destino elegida acá. */}
+        <div className="mb-4">
+          <label className={CLASE_ETIQUETA}>
+            Sucursal destino * <span className="normal-case text-stone-400">(a dónde va el producto)</span>
+          </label>
+          <select
+            value={sucursalDestino}
+            onChange={(e) => setSucursalDestino(e.target.value)}
+            className={CLASE_SELECT}
+            required
+          >
+            <option value="">Elegir sucursal destino…</option>
+            {SUCURSALES_HISTORIAL.map((sucursal) => (
+              <option key={sucursal} value={sucursal}>
+                {sucursal}
+              </option>
+            ))}
+          </select>
+        </div>
 
         {/* COSTO: moneda + monto directo — Task 113 v3: el input separa
             SOLO los miles con puntito mientras se escribe (pedido del

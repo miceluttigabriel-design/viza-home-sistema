@@ -50,7 +50,6 @@ import { listarCombinaciones } from "@/lib/pedido-especial";
 import { porcentajesDeLaBase } from "@/lib/pedido-especial-porcentajes";
 import { getTasasCambio } from "@/lib/tasas-cambio";
 import { nextSequentialQuoteNumber } from "@/lib/quote-number";
-import { leerMapaSucursales } from "@/lib/sucursal-usuario";
 import { esProductoAire } from "@/lib/margen-mayorista";
 
 // Largo máximo de la descripción del producto.
@@ -402,6 +401,9 @@ export interface DatosPresupuestoEntrada {
   // TIPO de producto: OPCIONAL (el dueño pidió GRUPO como principal).
   tipoProducto: string;
   descripcion: string;
+  // SUCURSAL DESTINO obligatoria: a qué sucursal va el producto (puede
+  // ser distinta a la del vendedor). Se guarda en la columna sucursal.
+  sucursalDestino: string;
   // DATOS DEL CLIENTE (obligatorio el nombre, como en el cotizador).
   clienteNombre: string;
   clienteTelefono: string;
@@ -432,6 +434,21 @@ export function validarDatosPresupuestoConError(body: any): {
   const grupo = String(body?.grupo ?? "").trim().slice(0, 120);
   const tipoProducto = String(body?.tipoProducto ?? "").trim().slice(0, 80);
   const descripcion = String(body?.descripcion ?? "").trim().slice(0, DESCRIPCION_MAX);
+  const sucursalDestino = String(body?.sucursalDestino ?? "")
+    .trim()
+    .replace(/\s+/g, " ")
+    .toUpperCase();
+  const SUCURSALES_DESTINO = [
+    "KATUETE",
+    "LA PALOMA",
+    "NUEVA ESPERANZA",
+    "SALTOS DEL GUAIRA",
+  ];
+  if (!SUCURSALES_DESTINO.includes(sucursalDestino))
+    return {
+      datos: null,
+      error: "Elegí la SUCURSAL DESTINO del pedido (es obligatoria).",
+    };
   const clienteNombre = String(body?.clienteNombre ?? "").trim().slice(0, 120);
   const clienteTelefono = String(body?.clienteTelefono ?? "").trim().slice(0, 60);
   const clienteDocumento = String(body?.clienteDocumento ?? "").trim().slice(0, 60);
@@ -518,6 +535,7 @@ export function validarDatosPresupuestoConError(body: any): {
     grupo,
     tipoProducto,
     descripcion,
+    sucursalDestino,
     clienteNombre,
     clienteTelefono,
     clienteDocumento,
@@ -558,24 +576,23 @@ export type ResultadoCreacion =
 // 2. Toma la tasa US$→Gs ACTIVA de la Base (no confía en la del cliente).
 // 3. RECALCULA en el servidor con la MISMA función de la pantalla, así
 //    lo guardado es exactamente lo que el vendedor vio.
-// 4. Saca el número ESPECIAL-XX de QuoteSequence y la sucursal del
-//    vendedor (tabla UsuarioSucursal, la misma del CRM).
+// 4. Saca el número ESPECIAL-XX de QuoteSequence y guarda la SUCURSAL
+//    DESTINO elegida por el vendedor (columna sucursal).
 export async function crearPresupuesto(
   datos: DatosPresupuestoEntrada,
   usuario: { id: string; email: string; nombre: string }
 ): Promise<ResultadoCreacion> {
   try {
-    // 1) % de la BASE + respaldo del panel + tasa + sucursal, en
+    // 1) % de la BASE + respaldo del panel + tasa, en
     // paralelo para que guardar sea fluido. Antes el servidor NO pasaba
     // el respaldo de la config: si un % no salía de la BASE, la pantalla
     // calculaba con el respaldo y el servidor recalculaba distinto
     // (o directamente rechazaba el guardado).
     const normalizar = (v: string) =>
       String(v || "").trim().replace(/\s+/g, " ").toUpperCase();
-    const [combinaciones, tasas, mapaSucursales] = await Promise.all([
+    const [combinaciones, tasas] = await Promise.all([
       listarCombinaciones().catch(() => []),
       getTasasCambio(),
-      leerMapaSucursales().catch(() => new Map<string, string>()),
     ]);
     const combRespaldo =
       combinaciones.find(
@@ -603,8 +620,9 @@ export async function crearPresupuesto(
       respaldo
     );
     const cambioUS = Number(tasas?.cambioUS) > 0 ? Number(tasas.cambioUS) : 6000;
-    const sucursal =
-      mapaSucursales.get(usuario.email.trim().toLowerCase()) || "";
+    // La columna sucursal guarda el DESTINO elegido, no la sucursal
+    // del vendedor: el historial/filtro trabaja por destino.
+    const sucursal = datos.sucursalDestino;
 
     // 3) Recálculo del servidor con la MISMA fórmula de la pantalla.
     //    "Hoy" = la fecha de emisión del dispositivo del vendedor (así

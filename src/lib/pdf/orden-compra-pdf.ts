@@ -24,7 +24,7 @@
 //   · Encabezado con el MISMO drawHeader (título ORDEN DE COMPRA y caja
 //     "N° ORDEN" con el número OC-01…).
 //   · DATOS DEL PEDIDO: proveedor al que se le compra, tipo de producto,
-//     sucursal que pide, vendedor (nombre + correo), encargado que
+//     sucursal destino, vendedor (nombre + correo), encargado que
 //     verificó (nombre + correo), presupuesto de referencia y el ID CTR
 //     (el n° de crédito que el encargado verificó) en fila completa.
 //   · PRODUCTOS A COMPRAR: tabla con DESCRIPCIÓN / CANT. / COSTO UNIT. /
@@ -131,7 +131,7 @@ export function buildOrdenCompraPdf(fila: FilaOrdenCompraPdf): jsPDF {
       "GRUPO / TIPO DE PRODUCTO",
       [fila.grupo, fila.tipoProducto].filter(Boolean).join(" · ").toUpperCase() || "—",
     ],
-    ["SUCURSAL QUE PIDE", (fila.sucursal || "—").toUpperCase()],
+    ["SUCURSAL DESTINO", (fila.sucursal || "—").toUpperCase()],
     ["PRESUPUESTO", fila.numero || "—"],
     ["VENDEDOR", (fila.vendedorNombre || fila.vendedorEmail || "—").toUpperCase()],
     ["CORREO DEL VENDEDOR", fila.vendedorEmail || "—"],
