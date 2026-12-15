@@ -2,7 +2,6 @@
 
 import { useEffect, useState } from "react";
 import {
-  ShoppingCart,
   Search,
   KeyRound,
   Eye,
@@ -81,8 +80,8 @@ interface HistorialItem {
 
 interface GestionAccesosProps {
   user: AppUser;
-  onGoSales: () => void;
-  onGoAdmin: () => void;
+  // Sin botones BASE ni carrito en el header (pedido del dueño): desde
+  // GESTION OPERATIVA se vuelve por el botón ORQUESTADOR.
   // Task 91 (mudanza visual): SOLO llega al supremo (gestión es solo suya).
   // Botón para volver al Orquestador (los 4 cuadros).
   onGoOrquestador?: () => void;
@@ -357,7 +356,7 @@ function sectorDe(u: Usuario): string {
   return MAPA_SECTOR_EXCEL[u.email.trim().toLowerCase()] || SECTOR_GENERAL;
 }
 
-export function GestionAccesos({ user, onGoSales, onGoAdmin, onGoOrquestador }: GestionAccesosProps) {
+export function GestionAccesos({ user, onGoOrquestador }: GestionAccesosProps) {
   const [usuarios, setUsuarios] = useState<Usuario[]>([]);
   const [loading, setLoading] = useState(true);
   const [search, setSearch] = useState("");
@@ -1032,26 +1031,6 @@ export function GestionAccesos({ user, onGoSales, onGoAdmin, onGoOrquestador }: 
                 ORQUESTADOR
               </button>
             )}
-            {/* BASE (antes VOLVER A ADMIN): compacto, dorado, sin icono. */}
-            <button
-              onClick={onGoAdmin}
-              className="h-9 px-3 rounded-xl font-bold text-xs flex items-center justify-center transition-all shadow-sm hover:brightness-110"
-              style={{ background: "linear-gradient(135deg, #b89853 0%, #D9B86B 100%)", color: "#0d3d5e" }}
-              title="Ir a la BASE (Panel Admin)"
-            >
-              BASE
-            </button>
-            {/* IR A VENTAS: solo el carrito, compacto y dorado (Task 73). */}
-            <button
-              onClick={onGoSales}
-              className="h-9 w-9 rounded-xl flex items-center justify-center transition-all shadow-sm hover:brightness-110"
-              style={{ background: "linear-gradient(135deg, #b89853 0%, #D9B86B 100%)", color: "#0d3d5e" }}
-              title="Ir a Ventas"
-              aria-label="Ir a Ventas"
-            >
-              <ShoppingCart className="h-4 w-4" />
-            </button>
-
             <div className="hidden sm:flex flex-col items-end text-right">
               <span className="text-xs font-semibold text-white leading-none">{user.name || user.email}</span>
               <span className="text-[10px] uppercase tracking-wide font-bold" style={{ color: "#D9B86B" }}>SUPREMO ADMIN</span>

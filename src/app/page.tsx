@@ -176,8 +176,6 @@ export default function Home() {
     return (
       <GestionAccesos
         user={user}
-        onGoSales={() => irA("sales")}
-        onGoAdmin={() => irA("base")}
         onGoOrquestador={() => irA("orquestador")}
       />
     );
