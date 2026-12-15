@@ -761,6 +761,27 @@ model PedidoEspecialTipo {
   updatedAt DateTime @updatedAt
 }
 
+// BASE DE PROVEEDORES del PEDIDO ESPECIAL (pedido del dueño): la planilla
+// de proveedores (ID Entidad, Proveedor, Vendedor, Teléfono, E-mail,
+// Correo Adm) editable SOLO por el supremo y los admins Vilmar
+// (viza@viza.com.py) y Baltazar (baltazar@viza.com.py) — ver
+// src/lib/permisos-proveedores.ts. La tabla se auto-gestiona y se siembra
+// sola con los 78 proveedores de la planilla (src/lib/proveedores-base.ts)
+// la primera vez que se abre la base.
+model ProveedorPedidoEspecial {
+  id         String   @id @default(cuid())
+  idEntidad  String   @default("") // ID de la entidad en el sistema de gestión
+  proveedor  String
+  vendedor   String   @default("")
+  telefono   String   @default("") // solo dígitos, con código de país
+  email      String   @default("")
+  correoAdm  String   @default("")
+  createdBy  String   @default("") // email de quien lo creó
+  updatedBy  String   @default("") // email de quien lo editó por última vez
+  createdAt  DateTime @default(now())
+  updatedAt  DateTime @updatedAt
+}
+
 // ============================================================
 // STOCK AUTOMATICO (pedido del duenio): el robot que exporta el
 // inventario del CtrCredito e importa la planilla en STOCK GENERAL.
