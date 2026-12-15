@@ -1891,10 +1891,86 @@ export function PlanEspecial({
           pantalla completa. */}
       {accesoHistorial}
 
-      {/* === A. DATOS DEL PEDIDO (costo + proveedor + tipo + descripción) === */}
+      {/* === A. DATOS DEL CLIENTE (primero, pedido del dueño) (v8, pedido del dueño: "el cuadro para
+          completar del cliente es muy importante en el plan pedido
+          especial") — nombre obligatorio, igual que el cotizador. === */}
+      <section className={CLASE_SECCION}>
+        <EncabezadoSeccion numero="01" titulo="Datos del cliente" detalle="Obligatorio" />
+        <ClientePicker
+          onSelect={(c) => {
+            setClienteNombre(c.nombre);
+            setClienteTelefono(c.telefono);
+            setClienteDocumento(c.documento);
+            const extras = [
+              c.direccion ? `Dirección: ${c.direccion}` : "",
+              c.email ? `Email: ${c.email}` : "",
+            ].filter(Boolean);
+            if (extras.length > 0 && !clienteObservaciones.trim()) {
+              setClienteObservaciones(extras.join(" · "));
+            }
+          }}
+          onClear={() => {
+            setClienteNombre("");
+            setClienteTelefono("");
+            setClienteDocumento("");
+          }}
+        />
+        <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+          <div className="sm:col-span-1">
+            <label className={CLASE_ETIQUETA}>
+              Nombre completo *
+            </label>
+            <input
+              type="text"
+              value={clienteNombre}
+              onChange={(e) => setClienteNombre(e.target.value)}
+              placeholder="Juan Pérez"
+              className={CLASE_CAMPO}
+            />
+          </div>
+          <div>
+            <label className={CLASE_ETIQUETA}>
+              Teléfono / WhatsApp
+            </label>
+            <input
+              type="text"
+              value={clienteTelefono}
+              onChange={(e) => setClienteTelefono(e.target.value)}
+              placeholder="+595 981 000 000"
+              className={CLASE_CAMPO}
+            />
+          </div>
+          <div>
+            <label className={CLASE_ETIQUETA}>
+              Documento / CI / RUC
+            </label>
+            <input
+              type="text"
+              value={clienteDocumento}
+              onChange={(e) => setClienteDocumento(e.target.value)}
+              placeholder="4.123.456"
+              className={CLASE_CAMPO}
+            />
+          </div>
+          <div className="sm:col-span-3">
+            <label className={CLASE_ETIQUETA}>
+              Observaciones
+            </label>
+            <textarea
+              value={clienteObservaciones}
+              onChange={(e) => setClienteObservaciones(e.target.value)}
+              placeholder="Referencias, dirección, condiciones especiales…"
+              rows={2}
+              className={CLASE_TEXTAREA}
+            />
+          </div>
+        </div>
+      </section>
+
+      {/* === A2. DATOS DEL PEDIDO (segundo, pedido del dueño) (costo + proveedor + tipo + descripción) === */}
       <section className={CLASE_SECCION}>
         <EncabezadoSeccion
-          numero="01"
+          numero="02"
           titulo="Datos del pedido"
           detalle="Base VIZA"
         />
@@ -2075,82 +2151,6 @@ export function PlanEspecial({
             placeholder="Ej: Moto Zanella 110 Z1 Base 2025 roja"
             className={CLASE_CAMPO}
           />
-        </div>
-      </section>
-
-      {/* === A2. DATOS DEL CLIENTE (v8, pedido del dueño: "el cuadro para
-          completar del cliente es muy importante en el plan pedido
-          especial") — nombre obligatorio, igual que el cotizador. === */}
-      <section className={CLASE_SECCION}>
-        <EncabezadoSeccion numero="02" titulo="Datos del cliente" detalle="Obligatorio" />
-        <ClientePicker
-          onSelect={(c) => {
-            setClienteNombre(c.nombre);
-            setClienteTelefono(c.telefono);
-            setClienteDocumento(c.documento);
-            const extras = [
-              c.direccion ? `Dirección: ${c.direccion}` : "",
-              c.email ? `Email: ${c.email}` : "",
-            ].filter(Boolean);
-            if (extras.length > 0 && !clienteObservaciones.trim()) {
-              setClienteObservaciones(extras.join(" · "));
-            }
-          }}
-          onClear={() => {
-            setClienteNombre("");
-            setClienteTelefono("");
-            setClienteDocumento("");
-          }}
-        />
-        <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-          <div className="sm:col-span-1">
-            <label className={CLASE_ETIQUETA}>
-              Nombre completo *
-            </label>
-            <input
-              type="text"
-              value={clienteNombre}
-              onChange={(e) => setClienteNombre(e.target.value)}
-              placeholder="Juan Pérez"
-              className={CLASE_CAMPO}
-            />
-          </div>
-          <div>
-            <label className={CLASE_ETIQUETA}>
-              Teléfono / WhatsApp
-            </label>
-            <input
-              type="text"
-              value={clienteTelefono}
-              onChange={(e) => setClienteTelefono(e.target.value)}
-              placeholder="+595 981 000 000"
-              className={CLASE_CAMPO}
-            />
-          </div>
-          <div>
-            <label className={CLASE_ETIQUETA}>
-              Documento / CI / RUC
-            </label>
-            <input
-              type="text"
-              value={clienteDocumento}
-              onChange={(e) => setClienteDocumento(e.target.value)}
-              placeholder="4.123.456"
-              className={CLASE_CAMPO}
-            />
-          </div>
-          <div className="sm:col-span-3">
-            <label className={CLASE_ETIQUETA}>
-              Observaciones
-            </label>
-            <textarea
-              value={clienteObservaciones}
-              onChange={(e) => setClienteObservaciones(e.target.value)}
-              placeholder="Referencias, dirección, condiciones especiales…"
-              rows={2}
-              className={CLASE_TEXTAREA}
-            />
-          </div>
         </div>
       </section>
 
