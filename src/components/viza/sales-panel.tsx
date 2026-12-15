@@ -298,8 +298,6 @@ interface AppUser {
 
 interface SalesPanelProps {
   user: AppUser;
-  onGoAdmin?: () => void;
-  onGoGestion?: () => void;
   isSupremo?: boolean;
   // Task 78 + 82 (pedido del dueño): SOLO llega para los usuarios de consulta
   // (viza.compras@viza.com.py y filipe.campos@viza.com.py — lista en
@@ -313,7 +311,7 @@ interface SalesPanelProps {
   onGoOrquestador?: () => void;
 }
 
-export function SalesPanel({ user, onGoAdmin, onGoGestion, isSupremo, onGoBase, onGoOrquestador }: SalesPanelProps) {
+export function SalesPanel({ user, isSupremo, onGoBase, onGoOrquestador }: SalesPanelProps) {
   // El rol define qué botones de navegación se muestran, NO la vista actual.
   // REGLA DE ORO: el menú depende del ROL del usuario, no de la pantalla.
   // El supremo admin es supremo admin en TODAS las pantallas (admin, ventas, gestión).
@@ -1354,30 +1352,41 @@ export function SalesPanel({ user, onGoAdmin, onGoGestion, isSupremo, onGoBase, 
               Task 111: también con flex-wrap SIEMPRE (antes lg:flex-nowrap
               era la causa del encimiento sobre el cuadrito CAMBIO). */}
           <div className="flex items-center gap-2 flex-wrap">
-            {/* Reloj en tiempo real - PRIMERO EN EL HEADER, EXTREMO IZQUIERDO - FONDO BLANCO TEXTO NEGRO */}
+            {/* Reloj en tiempo real — PRIMERO EN EL HEADER, EXTREMO
+                IZQUIERDO. Panel corporativo azul marino/dorado (pedido
+                del dueño), mismo lenguaje que el panel de stock y el
+                PanelBaseInfo de la Base. */}
             <div
-              className="hidden md:flex flex-col items-start text-left px-3 py-1.5 rounded-xl border shrink-0"
+              className="hidden md:flex items-center gap-2.5 text-left pl-1.5 pr-3.5 py-1.5 rounded-xl shrink-0"
               style={{
-                backgroundColor: "#FFFFFF",
-                borderColor: "#000000",
-                color: "#000000",
+                background:
+                  "linear-gradient(135deg, #0d3d5e 0%, #155789 55%, #1e6ba8 100%)",
+                border: "1px solid rgba(217,184,107,0.75)",
+                boxShadow:
+                  "0 2px 8px rgba(13,61,94,0.35), inset 0 1px 0 rgba(217,184,107,0.45), inset 0 -2px 0 rgba(217,184,107,0.55)",
               }}
               title="Fecha y hora actual (se actualiza cada segundo)"
             >
-              <div className="flex items-center gap-1.5">
-                <Clock className="h-3 w-3" style={{ color: "#000000" }} />
-                <span
-                  className="text-xs font-bold tabular-nums tracking-tight"
-                  style={{ color: "#000000" }}
-                >
+              <span
+                className="inline-flex h-7 w-7 items-center justify-center rounded-full shrink-0"
+                style={{
+                  background: "linear-gradient(135deg, #b89853 0%, #D9B86B 100%)",
+                  color: "#0d3d5e",
+                  boxShadow: "inset 0 1px 0 rgba(255,255,255,0.45)",
+                }}
+              >
+                <Clock className="h-3.5 w-3.5" />
+              </span>
+              <span className="flex flex-col items-start leading-none">
+                <span className="text-[12px] font-black tabular-nums tracking-tight text-white whitespace-nowrap">
                   {formatearReloj(relojAhora)}
                 </span>
-              </div>
-              <span
-                className="text-[9px] uppercase tracking-wider mt-0.5"
-                style={{ color: "#000000" }}
-              >
-                Hora local
+                <span
+                  className="text-[8.5px] font-extrabold uppercase tracking-[0.22em] mt-1"
+                  style={{ color: "#D9B86B" }}
+                >
+                  Hora local
+                </span>
               </span>
             </div>
             {/* Task 105 (pedido del dueño): MINI CUADRITO "última actualización
@@ -1387,42 +1396,23 @@ export function SalesPanel({ user, onGoAdmin, onGoGestion, isSupremo, onGoBase, 
                 + cantidad de productos nuevos agregados. Solo lectura, no
                 toca nada del presupuesto. */}
             <StockImportInfoCard />
-            {/* REGLA DE ORO: los botones de navegación dependen del ROL, no de la pantalla.
-                El supremo admin es supremo en TODAS las pantallas (admin, ventas, gestión). */}
-            {isSupremoRole && onGoGestion && (
-              <button
-                onClick={onGoGestion}
-                className="h-9 px-3 rounded-xl font-bold text-[10px] sm:text-[11px] flex items-center justify-center whitespace-nowrap transition-colors shadow-sm hover:brightness-110 shrink-0 order-4"
-                style={{ background: `linear-gradient(135deg, ${DORADO_OSCURO} 0%, ${DORADO} 100%)`, color: AZUL_OSCURO }}
-                title="Gestion Operativa"
-                aria-label="Gestion Operativa"
-              >
-                GESTION OPERATIVA
-              </button>
-            )}
-            {/* Task 91 (mudanza visual): ORQUESTADOR — solo supremo (la prop
-                solo llega al supremo desde page.tsx). Vuelve a la pantalla de
-                los 4 cuadros: La Base · Stock General · Cotizador · Distribución.
-                Task 148 (pedido del dueño): dorado, texto azul oscuro y SIN
-                el icono de 4 cuadritos. */}
+            {/* Pedido del dueño: en el cotizador NO van los botones
+                GESTION OPERATIVA ni BASE — queda solo ORQUESTADOR, al
+                lado de LISTA DE CLASIFICADOS y con el MISMO formato
+                estético (dorado, font-black, sombra). A Gestion
+                Operativa y a la Base se entra desde el Orquestador. */}
             {onGoOrquestador && (
               <button
                 onClick={onGoOrquestador}
-                className="h-9 px-3 sm:px-4 rounded-xl font-bold text-xs flex items-center justify-center whitespace-nowrap transition-colors hover:brightness-110 shrink-0 order-4"
-                style={{ background: `linear-gradient(135deg, ${DORADO_OSCURO} 0%, ${DORADO} 100%)`, color: AZUL_OSCURO }}
-                title="Volver al Orquestador (los 4 cuadros del sistema)"
+                className="h-9 px-3 sm:px-4 rounded-xl font-black text-xs sm:text-sm flex items-center gap-2 transition-all border shadow-md hover:brightness-110 shrink-0 order-3"
+                style={{
+                  background: `linear-gradient(135deg, ${DORADO_OSCURO} 0%, ${DORADO} 55%, ${DORADO_CLARO} 100%)`,
+                  color: AZUL_OSCURO,
+                  borderColor: DORADO,
+                }}
+                title="Volver al Orquestador (los cuadros del sistema)"
               >
-                ORQUESTADOR
-              </button>
-            )}
-            {isAdmin && onGoAdmin && (
-              <button
-                onClick={onGoAdmin}
-                className="h-9 px-3 sm:px-4 rounded-xl font-bold text-xs sm:text-sm flex items-center gap-2 transition-colors border border-transparent hover:brightness-95 shrink-0 order-4"
-                style={{ backgroundColor: DORADO, color: AZUL_OSCURO }}
-                title="Volver al Panel Admin"
-              >
-                <span>BASE</span>
+                <span>ORQUESTADOR</span>
               </button>
             )}
             {/* Task 169 (pedido del dueño): el CRM dejó de ser un botón del
@@ -1435,7 +1425,7 @@ export function SalesPanel({ user, onGoAdmin, onGoGestion, isSupremo, onGoBase, 
             {onGoBase && (
               <button
                 onClick={onGoBase}
-                className="h-9 px-3 sm:px-4 rounded-xl font-bold text-xs sm:text-sm flex items-center gap-2 transition-colors border border-transparent hover:brightness-95 shrink-0 order-4"
+                className="h-9 px-3 sm:px-4 rounded-xl font-bold text-xs sm:text-sm flex items-center gap-2 transition-colors border border-transparent hover:brightness-95 shrink-0 order-5"
                 style={{ backgroundColor: DORADO, color: AZUL_OSCURO }}
                 title="Ver la BASE de productos (solo lectura, no se puede editar nada)"
               >
@@ -1544,11 +1534,10 @@ export function SalesPanel({ user, onGoAdmin, onGoGestion, isSupremo, onGoBase, 
               <span className="hidden sm:inline">LISTA DE CLASIFICADOS</span>
               <span className="sm:hidden">CLASIFICADOS</span>
             </button>
-            {/* Task 149 (pedido del dueño): separa el header en 2 filas.
-                FILA 1 → reloj + PRESUPUESTAR + LISTA DE CLASIFICADOS.
-                FILA 2 → GESTIÓN DE ACCESOS / ORQUESTADOR / BASE y demás
-                navegación (order en los botones de arriba). */}
-            <span aria-hidden="true" className="order-3 basis-full w-full h-0" />
+            {/* FILA 1 → reloj + stock + PRESUPUESTAR + LISTA DE
+                CLASIFICADOS + ORQUESTADOR. FILA 2 (si hace falta) →
+                navegación secundaria como VER BASE. */}
+            <span aria-hidden="true" className="order-4 basis-full w-full h-0" />
           </div>
 
           {/* LADO DERECHO: solo el Avatar. Pedido del dueño: CAMBIAR

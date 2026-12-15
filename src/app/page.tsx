@@ -145,13 +145,7 @@ export default function Home() {
         user={user}
         isSupremo={accesos.esSupremo}
         onGoOrquestador={() => irA("orquestador")}
-        onGoAdmin={
-          accesos.esSupremo || accesos.esAdmin ? () => irA("base") : undefined
-        }
         onGoBase={accesos.esVip ? () => irA("base") : undefined}
-        onGoGestion={
-          accesos.esSupremo ? () => irA("gestion") : undefined
-        }
       />
     );
   }

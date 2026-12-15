@@ -83,12 +83,17 @@ function useStockImportInfo(): ImportacionInfo | null {
 export function StockImportInfoCard() {
   const info = useStockImportInfo();
 
+  // Panel corporativo azul marino/dorado (pedido del dueño), mismo
+  // lenguaje que el reloj HORA LOCAL y el PanelBaseInfo de la Base.
   return (
     <div
-      className="flex flex-col items-start text-left px-3 py-1.5 rounded-xl border shrink-0"
+      className="flex items-center gap-2.5 text-left pl-1.5 pr-3.5 py-1.5 rounded-xl shrink-0"
       style={{
-        backgroundColor: "#FFFFFF",
-        borderColor: info ? "#10b981" : "#d6d3d1",
+        background:
+          "linear-gradient(135deg, #0d3d5e 0%, #155789 55%, #1e6ba8 100%)",
+        border: "1px solid rgba(217,184,107,0.75)",
+        boxShadow:
+          "0 2px 8px rgba(13,61,94,0.35), inset 0 1px 0 rgba(217,184,107,0.45), inset 0 -2px 0 rgba(217,184,107,0.55)",
       }}
       title={
         info
@@ -96,27 +101,48 @@ export function StockImportInfoCard() {
           : "Todavía no hay registros de actualización de stock. Aparecerá en cuanto se suba la planilla."
       }
     >
-      <div className="flex items-center gap-1.5">
-        <RefreshCcw className="h-3 w-3" style={{ color: info ? "#059669" : "#78716c" }} />
-        <span
-          className="text-[11px] font-bold tabular-nums tracking-tight whitespace-nowrap"
-          style={{ color: "#000000" }}
-        >
-          {info ? `STOCK · ${cuandoTexto(info.fecha)}` : "STOCK · sin registros"}
-        </span>
-      </div>
-      {info ? (
-        <span className="text-[9px] uppercase tracking-wider mt-0.5 whitespace-nowrap">
-          <span className="font-bold" style={{ color: "#059669" }}>
-            +{info.nuevos} nuevos
+      <span
+        className="relative inline-flex h-7 w-7 items-center justify-center rounded-full shrink-0"
+        style={{
+          background: "linear-gradient(135deg, #b89853 0%, #D9B86B 100%)",
+          color: "#0d3d5e",
+          boxShadow: "inset 0 1px 0 rgba(255,255,255,0.45)",
+        }}
+      >
+        <RefreshCcw className="h-3.5 w-3.5" />
+        {info && (
+          <span
+            className="absolute -top-0.5 -right-0.5 h-2 w-2 rounded-full border border-white"
+            style={{ backgroundColor: "#10b981" }}
+            aria-hidden="true"
+          />
+        )}
+      </span>
+      <span className="flex flex-col items-start leading-none">
+        <span className="text-[12px] font-black tabular-nums tracking-tight whitespace-nowrap">
+          <span style={{ color: "#D9B86B" }}>STOCK</span>
+          <span className="text-white">
+            {" · "}
+            {info ? cuandoTexto(info.fecha).toUpperCase() : "SIN REGISTROS"}
           </span>
-          <span style={{ color: "#57534e" }}> · {info.actualizados} actualizados</span>
         </span>
-      ) : (
-        <span className="text-[9px] uppercase tracking-wider mt-0.5" style={{ color: "#78716c" }}>
-          esperando 1ra. subida
-        </span>
-      )}
+        {info ? (
+          <span className="text-[8.5px] font-extrabold uppercase tracking-[0.14em] mt-1 whitespace-nowrap">
+            <span style={{ color: "#6ee7b7" }}>+{info.nuevos} nuevos</span>
+            <span className="text-white/55"> · </span>
+            <span className="text-white/85">
+              {info.actualizados.toLocaleString("es-PY")} actualizados
+            </span>
+          </span>
+        ) : (
+          <span
+            className="text-[8.5px] font-extrabold uppercase tracking-[0.14em] mt-1"
+            style={{ color: "#D9B86B" }}
+          >
+            Esperando 1ra. subida
+          </span>
+        )}
+      </span>
     </div>
   );
 }
