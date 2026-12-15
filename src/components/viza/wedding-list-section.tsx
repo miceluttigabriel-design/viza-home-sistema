@@ -10,7 +10,7 @@ import {
   RotateCcw,
   Loader2,
   Plus,
-  Sparkles,
+  ClipboardList,
   Copy,
 } from "lucide-react";
 import { toast } from "sonner";
@@ -879,7 +879,7 @@ export function WeddingListSection({
           {generatingListado ? (
             <Loader2 className="h-4 w-4 animate-spin" />
           ) : (
-            <Sparkles className="h-4 w-4" />
+            <ClipboardList className="h-4 w-4" />
           )}
           GENERAR LISTADO
         </button>
