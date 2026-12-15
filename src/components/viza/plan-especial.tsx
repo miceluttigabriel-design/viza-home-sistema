@@ -499,11 +499,10 @@ export function PlanEspecial({
 }) {
   const {
     modoCosto,
-    costoStr,
+    items,
     proveedor,
     grupo,
     tipoProducto,
-    descripcion,
     sucursalDestino,
     clienteNombre,
     clienteTelefono,
@@ -519,11 +518,14 @@ export function PlanEspecial({
     chequesCantidad,
     chequesFechas,
     setModoCosto,
-    setCostoStr,
+    setItemDescripcion,
+    setItemCantidad,
+    setItemCostoStr,
+    addItem,
+    removeItem,
     setProveedor,
     setGrupo,
     setTipoProducto,
-    setDescripcion,
     setSucursalDestino,
     setClienteNombre,
     setClienteTelefono,
@@ -774,7 +776,12 @@ export function PlanEspecial({
           proveedor,
           grupo,
           tipoProducto,
-          descripcion: descripcion.trim(),
+          descripcion: descripcionResumen,
+          items: items.map((it) => ({
+            descripcion: it.descripcion.trim(),
+            cantidad: it.cantidad,
+            costo: parseCosto(it.costoStr) || 0,
+          })),
           sucursalDestino,
           clienteNombre: clienteNombre.trim(),
           clienteTelefono: clienteTelefono.trim(),
@@ -818,7 +825,7 @@ export function PlanEspecial({
       const res = await fetch("/api/pedido-especial/presupuestos/pdf", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ id, observacion: observacion.trim() }),
+        body: JSON.stringify({ id }),
       });
       if (!res.ok) {
         const data = await res.json().catch(() => ({}));
@@ -1081,19 +1088,30 @@ export function PlanEspecial({
     };
   }, [catalogo, proveedor, grupo, tipoProducto, combinacionElegida]);
 
+  // === Ítems del pedido (varios, mismo proveedor) ===
+  // Descripción resumen para esMoto/esAire, resultado e historial:
+  // "2× Moto ... + 1× Casco ...".
+  const descripcionResumen = items
+    .map((it) => `${it.cantidad}× ${it.descripcion.trim()}`)
+    .filter((t) => t.length > 3)
+    .join(" + ");
+  const itemsCompletos = items.every(
+    (it) => it.descripcion.trim() && parseCosto(it.costoStr)
+  );
+
   // === Parámetros específicos del plan elegido ===
   const esMoto = useMemo(
-    () => esMotoCheque(proveedor, descripcion),
-    [proveedor, descripcion]
+    () => esMotoCheque(proveedor, descripcionResumen),
+    [proveedor, descripcionResumen]
   );
   const esAire = useMemo(
     () =>
       esProductoAire({
         categoria: grupo,
         tipo: tipoProducto,
-        name: descripcion,
+        name: descripcionResumen,
       }),
-    [grupo, tipoProducto, descripcion]
+    [grupo, tipoProducto, descripcionResumen]
   );
   const diasSinEntrega = useMemo(() => diasHastaFecha(fechaInicioPago), [fechaInicioPago]);
   const safraEntrada = useMemo(() => parseCosto(safraEntradaStr) || 0, [safraEntradaStr]);
@@ -1101,7 +1119,14 @@ export function PlanEspecial({
   const entregaConEntrega = parseCosto(entregaStr) || 0;
 
   // === Cálculo EN VIVO (recalcula solo si cambian los % de la BASE) ===
-  const costo = parseCosto(costoStr);
+  // Costo TOTAL del pedido = suma cantidad × costo unitario de cada
+  // ítem. El plan calcula sobre ese total con el % único de la
+  // combinación proveedor/grupo/tipo, igual que con un solo ítem.
+  const costoTotalItems = items.reduce(
+    (acc, it) => acc + it.cantidad * (parseCosto(it.costoStr) || 0),
+    0
+  );
+  const costo = costoTotalItems > 0 ? costoTotalItems : null;
   const resultado = useMemo(() => {
     if (!costo) return null;
     return calcularPedidoEspecial({
@@ -1221,10 +1246,11 @@ export function PlanEspecial({
 
   // Qué falta para poder calcular (hint en pantalla, nada bloqueante).
   const faltantes: string[] = [];
-  if (!costo) faltantes.push("el costo");
+  if (!costo) faltantes.push("el costo de los ítems");
   if (!proveedor) faltantes.push("el proveedor");
   if (!grupo && !tipoProducto) faltantes.push("el GRUPO (o el tipo) de producto");
-  if (!descripcion.trim()) faltantes.push("la descripción");
+  if (!itemsCompletos)
+    faltantes.push("la descripción y el costo de cada ítem");
   if (!sucursalDestino) faltantes.push("la SUCURSAL DESTINO");
   if (!clienteNombre.trim()) faltantes.push("el nombre del cliente");
   if (plan === "cuotas_con_entrega" && entregaConEntrega > 0 && cuotas <= 1) {
@@ -1287,11 +1313,10 @@ export function PlanEspecial({
 
   const handleLimpiar = () => {
     if (
-      !costoStr &&
+      items.every((it) => !it.descripcion && !it.costoStr) &&
       !proveedor &&
       !grupo &&
       !tipoProducto &&
-      !descripcion &&
       !clienteNombre &&
       !clienteTelefono &&
       !clienteDocumento &&
@@ -1324,7 +1349,7 @@ export function PlanEspecial({
   const handleCalcular = async () => {
     if (calculando) return;
     if (!costo) {
-      toast.error("Cargá el costo del producto antes de calcular.");
+      toast.error("Cargá el costo de los ítems antes de calcular.");
       return;
     }
     setCalculando(true);
@@ -1552,6 +1577,17 @@ export function PlanEspecial({
                         <div className="text-[11px] text-stone-500 max-w-[220px] truncate" title={p.descripcion}>
                           {p.descripcion}
                         </div>
+                        {(p.detalle?.items?.length || 0) > 1 && (
+                          <span
+                            className="mt-0.5 inline-flex items-center rounded-full px-1.5 py-0.5 text-[9px] font-extrabold uppercase tracking-wide"
+                            style={{ backgroundColor: "#0b2a4a", color: "#D9B86B" }}
+                            title={p.detalle!.items!
+                              .map((it) => `${it.cantidad}× ${it.descripcion}`)
+                              .join(" + ")}
+                          >
+                            {p.detalle!.items!.length} ítems
+                          </span>
+                        )}
                         {p.clienteNombre && (
                           <div className="text-[10px] text-stone-400 max-w-[220px] truncate" title={p.clienteNombre}>
                             Cliente: {p.clienteNombre}
@@ -1997,58 +2033,6 @@ export function PlanEspecial({
           </select>
         </div>
 
-        {/* COSTO: moneda + monto directo — Task 113 v3: el input separa
-            SOLO los miles con puntito mientras se escribe (pedido del
-            dueño: "puntito automático"). */}
-        <div className="mb-4">
-          <label className={CLASE_ETIQUETA}>
-            Costo del producto *
-          </label>
-          <div className="flex gap-2">
-            {/* Toggle de moneda: US$ / Gs */}
-            <div className="flex rounded-[9px] overflow-hidden border border-[#d7d2c7] shrink-0 shadow-[inset_0_1px_2px_rgba(13,61,94,0.03)]">
-              <button
-                onClick={() => setModoCosto("usd")}
-                className="h-11 px-4 text-xs font-extrabold flex items-center gap-1.5 transition-colors"
-                style={
-                  modoCosto === "usd"
-                    ? { backgroundColor: AZUL_OSCURO, color: "#fff", boxShadow: "inset 0 -3px 0 #d9b86b" }
-                    : { backgroundColor: "#fff", color: AZUL }
-                }
-                title="Costo en Dólares (se convierte con la tasa activa de la Base)"
-              >
-                <DollarSign className="h-3.5 w-3.5" />
-                US$
-              </button>
-              <button
-                onClick={() => setModoCosto("gs")}
-                className="h-11 px-4 text-xs font-extrabold flex items-center gap-1.5 transition-colors border-l border-[#d7d2c7]"
-                style={
-                  modoCosto === "gs"
-                    ? { backgroundColor: AZUL_OSCURO, color: "#fff", boxShadow: "inset 0 -3px 0 #d9b86b" }
-                    : { backgroundColor: "#fff", color: AZUL }
-                }
-                title="Costo directo en Guaraníes"
-              >
-                <Coins className="h-3.5 w-3.5" />
-                GS
-              </button>
-            </div>
-            <CampoMonto
-              value={costoStr}
-              onChange={setCostoStr}
-              placeholder={modoCosto === "usd" ? "Ej: 2.500" : "Ej: 15.000.000"}
-              className={`flex-1 ${CLASE_CAMPO}`}
-            />
-          </div>
-          {/* Hint de conversión con la tasa activa (US$ → Gs) */}
-          {modoCosto === "usd" && costo && (
-            <p className="text-[11px] font-semibold mt-1.5" style={{ color: AZUL }}>
-              = {formatPYG(costo * cambioUS)} (cambio activo: US$ 1 = Gs {cambioUS.toLocaleString("es-PY")})
-            </p>
-          )}
-        </div>
-
         {/* PROVEEDOR + GRUPO + TIPO — ESTIRADOS DE LA BASE (v8) */}
         <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 mb-4">
           <div>
@@ -2138,19 +2122,176 @@ export function PlanEspecial({
           </div>
         </div>
 
-        {/* DESCRIPCIÓN del producto (la escribe el vendedor) */}
+        {/* ÍTEMS DEL PEDIDO: varios ítems del MISMO proveedor, cada uno
+            con descripción, cantidad y costo unitario. La moneda es una
+            sola para todos y el plan calcula sobre el COSTO TOTAL. */}
         <div>
-          <label className={`${CLASE_ETIQUETA} flex items-center gap-1`}>
-            <Tag className="h-3 w-3" />
-            Descripción del producto *
-          </label>
-          <input
-            type="text"
-            value={descripcion}
-            onChange={(e) => setDescripcion(e.target.value)}
-            placeholder="Ej: Moto Zanella 110 Z1 Base 2025 roja"
-            className={CLASE_CAMPO}
-          />
+          <div className="flex flex-wrap items-center justify-between gap-2 mb-2">
+            <label className={`${CLASE_ETIQUETA} flex items-center gap-1 !mb-0`}>
+              <Tag className="h-3 w-3" />
+              Ítems del pedido *
+              <span className="normal-case text-stone-400">
+                (mismo proveedor · {items.length} {items.length === 1 ? "ítem" : "ítems"})
+              </span>
+            </label>
+            {/* Toggle de moneda de TODOS los ítems: US$ / Gs */}
+            <div className="flex rounded-[9px] overflow-hidden border border-[#d7d2c7] shrink-0 shadow-[inset_0_1px_2px_rgba(13,61,94,0.03)]">
+              <button
+                type="button"
+                onClick={() => setModoCosto("usd")}
+                className="h-9 px-3.5 text-xs font-extrabold flex items-center gap-1.5 transition-colors"
+                style={
+                  modoCosto === "usd"
+                    ? { backgroundColor: AZUL_OSCURO, color: "#fff", boxShadow: "inset 0 -3px 0 #d9b86b" }
+                    : { backgroundColor: "#fff", color: AZUL }
+                }
+                title="Costos en Dólares (se convierten con la tasa activa de la Base)"
+              >
+                <DollarSign className="h-3.5 w-3.5" />
+                US$
+              </button>
+              <button
+                type="button"
+                onClick={() => setModoCosto("gs")}
+                className="h-9 px-3.5 text-xs font-extrabold flex items-center gap-1.5 transition-colors border-l border-[#d7d2c7]"
+                style={
+                  modoCosto === "gs"
+                    ? { backgroundColor: AZUL_OSCURO, color: "#fff", boxShadow: "inset 0 -3px 0 #d9b86b" }
+                    : { backgroundColor: "#fff", color: AZUL }
+                }
+                title="Costos directos en Guaraníes"
+              >
+                <Coins className="h-3.5 w-3.5" />
+                GS
+              </button>
+            </div>
+          </div>
+
+          <div className="space-y-2.5">
+            {items.map((it, idx) => {
+              const costoUnit = parseCosto(it.costoStr) || 0;
+              const subtotal = it.cantidad * costoUnit;
+              return (
+                <div
+                  key={idx}
+                  className="rounded-[12px] border border-[#ded9ce] bg-[#fbfaf7] p-3 shadow-[inset_0_1px_2px_rgba(13,61,94,0.03)]"
+                >
+                  <div className="grid grid-cols-1 sm:grid-cols-[28px_1fr_84px_190px_auto] gap-2.5 items-end">
+                    <span
+                      className="hidden sm:flex h-11 w-7 items-center justify-center rounded-[8px] text-[11px] font-black"
+                      style={{ backgroundColor: AZUL_OSCURO, color: "#D9B86B" }}
+                    >
+                      {idx + 1}
+                    </span>
+                    <div>
+                      <label className={CLASE_ETIQUETA}>Descripción *</label>
+                      <input
+                        type="text"
+                        value={it.descripcion}
+                        onChange={(e) => setItemDescripcion(idx, e.target.value)}
+                        placeholder="Ej: Moto Zanella 110 Z1 Base 2025 roja"
+                        className={CLASE_CAMPO}
+                      />
+                    </div>
+                    <div>
+                      <label className={CLASE_ETIQUETA}>Cantidad *</label>
+                      <input
+                        type="number"
+                        min={1}
+                        max={999}
+                        step={1}
+                        value={it.cantidad}
+                        onChange={(e) =>
+                          setItemCantidad(idx, Number(e.target.value) || 1)
+                        }
+                        className={`${CLASE_CAMPO} text-center font-extrabold`}
+                      />
+                    </div>
+                    <div>
+                      <label className={CLASE_ETIQUETA}>
+                        Costo unitario {modoCosto === "usd" ? "US$" : "Gs"} *
+                      </label>
+                      <CampoMonto
+                        value={it.costoStr}
+                        onChange={(v) => setItemCostoStr(idx, v)}
+                        placeholder={modoCosto === "usd" ? "Ej: 2.500" : "Ej: 15.000.000"}
+                        className={CLASE_CAMPO}
+                      />
+                    </div>
+                    {items.length > 1 ? (
+                      <button
+                        type="button"
+                        onClick={() => removeItem(idx)}
+                        className="h-11 w-10 rounded-[9px] flex items-center justify-center border border-rose-200 bg-white text-rose-600 transition-colors hover:bg-rose-50"
+                        title={`Quitar el ítem ${idx + 1}`}
+                        aria-label={`Quitar el ítem ${idx + 1}`}
+                      >
+                        <Trash2 className="h-4 w-4" />
+                      </button>
+                    ) : (
+                      <span className="hidden sm:block w-10" aria-hidden="true" />
+                    )}
+                  </div>
+                  {subtotal > 0 && (
+                    <p className="mt-2 text-right text-[11px] font-bold text-stone-500">
+                      Subtotal:{" "}
+                      <span style={{ color: AZUL_OSCURO }}>
+                        {it.cantidad} ×{" "}
+                        {modoCosto === "usd"
+                          ? `US$ ${costoUnit.toLocaleString("es-PY")}`
+                          : formatPYG(costoUnit)}{" "}
+                        ={" "}
+                        {modoCosto === "usd"
+                          ? `US$ ${subtotal.toLocaleString("es-PY")}`
+                          : formatPYG(subtotal)}
+                      </span>
+                    </p>
+                  )}
+                </div>
+              );
+            })}
+          </div>
+
+          <button
+            type="button"
+            onClick={addItem}
+            disabled={items.length >= 20}
+            className="mt-2.5 w-full h-11 rounded-[9px] border-2 border-dashed font-extrabold text-xs flex items-center justify-center gap-1.5 transition-colors hover:bg-[#fbfaf7] disabled:opacity-40 disabled:cursor-not-allowed"
+            style={{ borderColor: DORADO, color: AZUL_OSCURO }}
+            title="Agregar otro ítem del mismo proveedor"
+          >
+            <Plus className="h-4 w-4" />
+            AGREGAR ÍTEM
+          </button>
+
+          {/* COSTO TOTAL del pedido (suma de los ítems) */}
+          <div
+            className="mt-3 flex flex-wrap items-center justify-between gap-2 rounded-[12px] px-4 py-3"
+            style={{
+              background: `linear-gradient(90deg, ${AZUL_OSCURO} 0%, ${AZUL} 100%)`,
+              boxShadow: "inset 0 -3px 0 #d9b86b",
+            }}
+          >
+            <span className="text-[11px] font-extrabold uppercase tracking-[0.14em] text-white">
+              Costo total del pedido
+              <span className="ml-2 font-bold normal-case tracking-normal text-white/60">
+                {items.length} {items.length === 1 ? "ítem" : "ítems"} · mismo proveedor
+              </span>
+            </span>
+            <span className="text-right">
+              <span className="block text-base font-black text-white leading-none">
+                {modoCosto === "usd"
+                  ? `US$ ${costoTotalItems.toLocaleString("es-PY")}`
+                  : formatPYG(costoTotalItems)}
+              </span>
+              {modoCosto === "usd" && costoTotalItems > 0 && (
+                <span className="block text-[10px] font-semibold mt-1" style={{ color: "#D9B86B" }}>
+                  = {formatPYG(costoTotalItems * cambioUS)} (cambio activo: US$ 1 = Gs{" "}
+                  {cambioUS.toLocaleString("es-PY")})
+                </span>
+              )}
+            </span>
+          </div>
         </div>
       </section>
 
@@ -2642,7 +2783,7 @@ export function PlanEspecial({
                 Task 113 v4 — fuera los % / tasas / plazos internos) */}
             <div className="rounded-[12px] border border-[#ded9ce] bg-white divide-y divide-[#ece7dc] text-sm overflow-hidden">
               {fila(
-                "Costo ingresado",
+                "Costo total ingresado",
                 modoCosto === "usd" ? fmtUS(costo || 0) : formatPYG(costo || 0)
               )}
               {modoCosto === "usd" &&
@@ -2663,9 +2804,9 @@ export function PlanEspecial({
                 clienteNombre + (clienteTelefono ? ` · ${clienteTelefono}` : "")
               )}
               {clienteDocumento && fila("Documento", clienteDocumento)}
-              {fila("Descripción", (
-                <span className="max-w-[60%] truncate inline-block align-bottom" title={descripcion}>
-                  {descripcion}
+              {fila(items.length > 1 ? `Ítems (${items.length})` : "Descripción", (
+                <span className="max-w-[60%] truncate inline-block align-bottom" title={descripcionResumen}>
+                  {descripcionResumen}
                 </span>
               ))}
             </div>

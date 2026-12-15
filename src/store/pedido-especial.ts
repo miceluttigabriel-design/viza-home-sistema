@@ -29,16 +29,27 @@ import {
 // los % vigentes de la Base (si el admin cambia un %, la pantalla
 // recalcula sola con el valor nuevo).
 
+// Ítem del pedido: varios ítems del MISMO proveedor/grupo/tipo, cada uno
+// con su descripción, cantidad y costo unitario (pedido del dueño). El
+// costo del plan es la SUMA cantidad × costo de todos los ítems y el %
+// de margen sigue siendo uno solo, el de la combinación elegida.
+export interface ItemPedidoEspecialForm {
+  descripcion: string;
+  cantidad: number; // entero >= 1
+  costoStr: string; // costo UNITARIO, texto crudo del input
+}
+
+export const MAX_ITEMS_PEDIDO_ESPECIAL = 20;
+
 export interface PedidoEspecialState {
   // === Costo (directo, como pidió el dueño) ===
-  modoCosto: "usd" | "gs";
-  costoStr: string; // texto crudo del input (se parsea al calcular)
+  modoCosto: "usd" | "gs"; // moneda de TODOS los ítems
+  items: ItemPedidoEspecialForm[];
 
   // === Selecciones ===
   proveedor: string; // "" = sin elegir
   grupo: string; // GRUPO de la BASE (categoria) — selector principal
   tipoProducto: string; // "" = sin elegir (TIPO es OPCIONAL)
-  descripcion: string; // descripción libre del producto pedido
   sucursalDestino: string; // OBLIGATORIA: sucursal destino del producto
 
   // === DATOS DEL CLIENTE (v8, pedido del dueño) ===
@@ -77,11 +88,14 @@ export interface PedidoEspecialState {
   chequesFechas: string[]; // ISO YYYY-MM-DD (generadas a 30 días, editables)
 
   setModoCosto: (m: "usd" | "gs") => void;
-  setCostoStr: (s: string) => void;
+  setItemDescripcion: (index: number, d: string) => void;
+  setItemCantidad: (index: number, n: number) => void;
+  setItemCostoStr: (index: number, s: string) => void;
+  addItem: () => void;
+  removeItem: (index: number) => void;
   setProveedor: (p: string) => void;
   setGrupo: (g: string) => void;
   setTipoProducto: (t: string) => void;
-  setDescripcion: (d: string) => void;
   setSucursalDestino: (s: string) => void;
   setClienteNombre: (s: string) => void;
   setClienteTelefono: (s: string) => void;
@@ -111,13 +125,18 @@ function hoyLocalISO(): string {
   return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}`;
 }
 
+const itemVacio = (): ItemPedidoEspecialForm => ({
+  descripcion: "",
+  cantidad: 1,
+  costoStr: "",
+});
+
 const initial = {
   modoCosto: "usd" as const,
-  costoStr: "",
+  items: [itemVacio()] as ItemPedidoEspecialForm[],
   proveedor: "",
   grupo: "",
   tipoProducto: "",
-  descripcion: "",
   sucursalDestino: "",
   clienteNombre: "",
   clienteTelefono: "",
@@ -140,11 +159,10 @@ const initial = {
 type PedidoEspecialPersistedState = Pick<
   PedidoEspecialState,
   | "modoCosto"
-  | "costoStr"
+  | "items"
   | "proveedor"
   | "grupo"
   | "tipoProducto"
-  | "descripcion"
   | "sucursalDestino"
   | "clienteNombre"
   | "clienteTelefono"
@@ -188,6 +206,31 @@ function migrarV1(persisted: unknown): PedidoEspecialPersistedState {
   if (typeof p.clienteTelefono !== "string") p.clienteTelefono = "";
   if (typeof p.clienteDocumento !== "string") p.clienteDocumento = "";
   if (typeof p.clienteObservaciones !== "string") p.clienteObservaciones = "";
+  // v4: varios ítems del mismo proveedor. El estado viejo guardaba UN
+  // costoStr + UNA descripcion: pasa a ser el primer (y único) ítem,
+  // sin perder lo que el vendedor tenía escrito.
+  const viejo = persisted as { costoStr?: unknown; descripcion?: unknown };
+  if (!Array.isArray(p.items) || p.items.length === 0) {
+    p.items = [
+      {
+        descripcion:
+          typeof viejo?.descripcion === "string" ? viejo.descripcion : "",
+        cantidad: 1,
+        costoStr: typeof viejo?.costoStr === "string" ? viejo.costoStr : "",
+      },
+    ];
+  } else {
+    p.items = p.items
+      .slice(0, MAX_ITEMS_PEDIDO_ESPECIAL)
+      .map((it) => ({
+        descripcion: String(it?.descripcion || ""),
+        cantidad: Math.max(
+          1,
+          Math.min(999, Math.floor(Number(it?.cantidad) || 1))
+        ),
+        costoStr: String(it?.costoStr || ""),
+      }));
+  }
   return p;
 }
 
@@ -196,7 +239,46 @@ export const usePedidoEspecialStore = create<PedidoEspecialState>()(
     (set) => ({
       ...initial,
       setModoCosto: (m) => set({ modoCosto: m }),
-      setCostoStr: (s) => set({ costoStr: s }),
+      setItemDescripcion: (index, d) =>
+        set((state) => ({
+          items: state.items.map((it, i) =>
+            i === index ? { ...it, descripcion: String(d ?? "") } : it
+          ),
+        })),
+      setItemCantidad: (index, n) =>
+        set((state) => ({
+          items: state.items.map((it, i) =>
+            i === index
+              ? {
+                  ...it,
+                  cantidad: Math.max(
+                    1,
+                    Math.min(999, Math.floor(Number(n) || 1))
+                  ),
+                }
+              : it
+          ),
+        })),
+      setItemCostoStr: (index, s) =>
+        set((state) => ({
+          items: state.items.map((it, i) =>
+            i === index ? { ...it, costoStr: String(s ?? "") } : it
+          ),
+        })),
+      addItem: () =>
+        set((state) =>
+          state.items.length >= MAX_ITEMS_PEDIDO_ESPECIAL
+            ? state
+            : { items: [...state.items, itemVacio()] }
+        ),
+      removeItem: (index) =>
+        set((state) => ({
+          // Nunca queda la lista vacía: siempre al menos 1 ítem.
+          items:
+            state.items.length <= 1
+              ? [itemVacio()]
+              : state.items.filter((_, i) => i !== index),
+        })),
       setProveedor: (p) =>
         // Si cambia el proveedor, el grupo/tipo elegidos pueden no existir
         // en la lista nueva → se limpian para obligar a re-elegir.
@@ -207,7 +289,6 @@ export const usePedidoEspecialStore = create<PedidoEspecialState>()(
         })),
       setGrupo: (g) => set({ grupo: g }),
       setTipoProducto: (t) => set({ tipoProducto: t }),
-      setDescripcion: (d) => set({ descripcion: d }),
       setSucursalDestino: (s) => set({ sucursalDestino: String(s ?? "") }),
       setClienteNombre: (s) => set({ clienteNombre: String(s ?? "") }),
       setClienteTelefono: (s) => set({ clienteTelefono: String(s ?? "") }),
@@ -262,15 +343,14 @@ export const usePedidoEspecialStore = create<PedidoEspecialState>()(
     {
       name: "viza-pedido-especial",
       storage: createUserScopedStorage<PedidoEspecialPersistedState>(),
-      version: 3,
+      version: 4,
       migrate: migrarV1,
       partialize: (state) => ({
         modoCosto: state.modoCosto,
-        costoStr: state.costoStr,
+        items: state.items,
         proveedor: state.proveedor,
         grupo: state.grupo,
         tipoProducto: state.tipoProducto,
-        descripcion: state.descripcion,
         sucursalDestino: state.sucursalDestino,
         clienteNombre: state.clienteNombre,
         clienteTelefono: state.clienteTelefono,

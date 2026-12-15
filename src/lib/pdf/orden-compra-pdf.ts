@@ -76,6 +76,10 @@ export interface FilaOrdenCompraPdf {
   verificadoPorEmail: string; // correo del encargado que verificó (v7)
   fechaVerificado: string | null;
   ordenObservacion?: string; // observación opcional de quien genera la orden
+  // Ítems del pedido (varios, mismo proveedor), congelados en detalle.
+  detalle?: {
+    items?: { descripcion: string; cantidad: number; costo: number }[];
+  } | null;
   createdAt: Date | string;
 }
 
@@ -108,6 +112,12 @@ export function buildOrdenCompraPdf(fila: FilaOrdenCompraPdf): jsPDF {
 
   const yLimite = pageH - FOOTER_RESERVE - 6;
   let y = headerBottom + 20;
+  const ensureSpace = (min: number) => {
+    if (y + min > yLimite) {
+      doc.addPage();
+      y = 56;
+    }
+  };
 
   // ═══ 1) DATOS DEL PEDIDO (mismo estilo de DATOS DEL CLIENTE) ═══
   // v7: arriba quedan el VENDEDOR (nombre completo + correo) y el
@@ -194,11 +204,6 @@ export function buildOrdenCompraPdf(fila: FilaOrdenCompraPdf): jsPDF {
   y += 22;
 
   const rowH = 26;
-  doc.setFillColor(...ZEBRA);
-  doc.rect(margin, y, contentW, rowH, "F");
-  doc.setDrawColor(...LINE);
-  doc.setLineWidth(0.5);
-  doc.line(margin, y + rowH, margin + contentW, y + rowH);
 
   // COSTO TAL CUAL LO CARGÓ EL VENDEDOR (pedido del dueño): si lo puso en
   // DÓLARES, la orden muestra DÓLARES; si lo puso en GUARANÍES, muestra
@@ -213,34 +218,57 @@ export function buildOrdenCompraPdf(fila: FilaOrdenCompraPdf): jsPDF {
       ? `US$ ${v.toLocaleString("es-PY", { maximumFractionDigits: 2 })}`
       : formatPYG(v);
 
-  let xxx = margin + 8;
-  doc.setTextColor(...GREY);
-  doc.setFont("helvetica", "normal");
-  doc.setFontSize(8);
-  doc.text("1", xxx, y + 11.5);
-  xxx += colN;
-  doc.setTextColor(...DARK);
-  doc.setFont("helvetica", "bold");
-  doc.setFontSize(8);
-  const nameLines = doc.splitTextToSize(
-    (fila.descripcion || "—").toUpperCase(),
-    colName - 6
-  ) as string[];
-  doc.text(nameLines.slice(0, 2), xxx, y + 11.5);
-  xxx += colName;
-  doc.setFont("helvetica", "normal");
-  doc.setFontSize(8.5);
-  doc.text("1", xxx + 6, y + 11.5);
-  xxx += colCant;
-  doc.setTextColor(...DARK);
-  doc.text(fmtCostoOrden(costoMostrado), xxx, y + 11.5);
-  xxx += colCosto;
-  doc.setFont("helvetica", "bold");
-  doc.setTextColor(...BLUE);
-  doc.text(fmtCostoOrden(costoMostrado), margin + contentW - 10, y + 11.5, {
-    align: "right",
+  // Una fila por ítem (varios ítems del mismo proveedor): cantidad ×
+  // costo unitario tal cual se cargó. Presupuestos viejos sin items:
+  // la fila única de siempre con el costo total.
+  const itemsOrden =
+    fila.detalle?.items && fila.detalle.items.length > 0
+      ? fila.detalle.items
+      : [{ descripcion: fila.descripcion, cantidad: 1, costo: costoMostrado }];
+  itemsOrden.forEach((it, idx) => {
+    const cantidad = Math.max(1, Math.floor(it.cantidad || 1));
+    // En Gs el costo guardado del ítem ya es Gs; en US$ es US$ unitario.
+    const costoUnit = Math.max(0, Number(it.costo) || 0);
+    const totalItem = cantidad * costoUnit;
+    ensureSpace(rowH + 4);
+    if (idx % 2 === 0) {
+      doc.setFillColor(...ZEBRA);
+      doc.rect(margin, y, contentW, rowH, "F");
+    }
+    doc.setDrawColor(...LINE);
+    doc.setLineWidth(0.5);
+    doc.line(margin, y + rowH, margin + contentW, y + rowH);
+
+    let xxx = margin + 8;
+    doc.setTextColor(...GREY);
+    doc.setFont("helvetica", "normal");
+    doc.setFontSize(8);
+    doc.text(String(idx + 1), xxx, y + 11.5);
+    xxx += colN;
+    doc.setTextColor(...DARK);
+    doc.setFont("helvetica", "bold");
+    doc.setFontSize(8);
+    const nameLines = doc.splitTextToSize(
+      (it.descripcion || "—").toUpperCase(),
+      colName - 6
+    ) as string[];
+    doc.text(nameLines.slice(0, 2), xxx, y + 11.5);
+    xxx += colName;
+    doc.setFont("helvetica", "normal");
+    doc.setFontSize(8.5);
+    doc.text(String(cantidad), xxx + 6, y + 11.5);
+    xxx += colCant;
+    doc.setTextColor(...DARK);
+    doc.text(fmtCostoOrden(costoUnit), xxx, y + 11.5);
+    xxx += colCosto;
+    doc.setFont("helvetica", "bold");
+    doc.setTextColor(...BLUE);
+    doc.text(fmtCostoOrden(totalItem), margin + contentW - 10, y + 11.5, {
+      align: "right",
+    });
+    y += rowH;
   });
-  y += rowH;
+  ensureSpace(70);
 
   // ═══ 3) TOTAL A COMPRAR (cuadro azul + banda dorada) ═══
   y += 8;

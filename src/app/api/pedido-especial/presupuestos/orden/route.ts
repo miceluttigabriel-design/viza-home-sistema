@@ -79,6 +79,7 @@ export async function POST(req: Request) {
       verificadoPorEmail: p.verificadoPorEmail,
       fechaVerificado: p.fechaVerificado,
       ordenObservacion: p.ordenObservacion,
+      detalle: p.detalle,
       createdAt: p.createdAt,
     });
 

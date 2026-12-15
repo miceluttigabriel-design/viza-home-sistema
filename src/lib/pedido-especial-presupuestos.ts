@@ -184,8 +184,21 @@ export async function ensureTablaPedidoEspecialPresupuestos(
 
 // ─── Fila tal como la recibe la UI (todo serializable) ───
 
+// Ítem del pedido especial: varios ítems del MISMO proveedor, cada uno
+// con descripción, cantidad y costo unitario (pedido del dueño). Van
+// congelados en el JSON de `detalle` — sin migración de tabla — y el
+// costo del plan es la suma cantidad × costo de todos los ítems.
+export interface ItemPedidoEspecial {
+  descripcion: string;
+  cantidad: number;
+  costo: number; // costo UNITARIO en la moneda de modoCosto
+}
+
+export const MAX_ITEMS_PEDIDO_ESPECIAL = 20;
+
 // Desglose congelado del cálculo (JSON en la columna `detalle`).
 export interface DetallePresupuesto {
+  items?: ItemPedidoEspecial[];
   modoCosto?: "usd" | "gs";
   costoOriginal?: number;
   costoProd?: number;
@@ -405,7 +418,9 @@ export interface DatosPresupuestoEntrada {
   grupo: string;
   // TIPO de producto: OPCIONAL (el dueño pidió GRUPO como principal).
   tipoProducto: string;
+  // Resumen "2× desc + 1× desc" (columna descripcion del historial).
   descripcion: string;
+  items: ItemPedidoEspecial[];
   // SUCURSAL DESTINO obligatoria: a qué sucursal va el producto (puede
   // ser distinta a la del vendedor). Se guarda en la columna sucursal.
   sucursalDestino: string;
@@ -438,7 +453,7 @@ export function validarDatosPresupuestoConError(body: any): {
   const proveedor = String(body?.proveedor ?? "").trim().slice(0, 80);
   const grupo = String(body?.grupo ?? "").trim().slice(0, 120);
   const tipoProducto = String(body?.tipoProducto ?? "").trim().slice(0, 80);
-  const descripcion = String(body?.descripcion ?? "").trim().slice(0, DESCRIPCION_MAX);
+  const descripcion = String(body?.descripcion ?? "").trim().slice(0, 500);
   const sucursalDestino = String(body?.sucursalDestino ?? "")
     .trim()
     .replace(/\s+/g, " ")
@@ -465,15 +480,65 @@ export function validarDatosPresupuestoConError(body: any): {
   if (!proveedor) return { datos: null, error: "Elegí el proveedor del pedido." };
   if (!grupo && !tipoProducto)
     return { datos: null, error: "Elegí el GRUPO o el tipo de producto." };
-  if (!descripcion)
-    return { datos: null, error: "Escribí la descripción del producto." };
   if (!clienteNombre)
     return { datos: null, error: "Escribí el nombre del cliente." };
 
   const modoCosto = body?.modoCosto === "usd" ? "usd" : "gs";
-  const costo = Number(body?.costo);
-  if (!Number.isFinite(costo) || costo <= 0)
-    return { datos: null, error: "Cargá un costo mayor a cero." };
+
+  // ÍTEMS del pedido (varios, mismo proveedor). Si el payload viejo no
+  // trae items, se arma el ítem único de siempre con descripcion+costo.
+  // El costo del plan se RECALCULA acá como suma cantidad × costo: no
+  // se confía en el total que manda la pantalla.
+  let items: ItemPedidoEspecial[];
+  if (Array.isArray(body?.items)) {
+    if (body.items.length === 0 || body.items.length > MAX_ITEMS_PEDIDO_ESPECIAL)
+      return {
+        datos: null,
+        error: `Cargá entre 1 y ${MAX_ITEMS_PEDIDO_ESPECIAL} ítems en el pedido.`,
+      };
+    items = [];
+    for (let i = 0; i < body.items.length; i++) {
+      const raw = body.items[i] || {};
+      const descItem = String(raw?.descripcion ?? "")
+        .trim()
+        .slice(0, DESCRIPCION_MAX);
+      const cantidad = Math.floor(Number(raw?.cantidad) || 0);
+      const costoItem = Number(raw?.costo);
+      if (!descItem)
+        return {
+          datos: null,
+          error: `Escribí la descripción del ítem ${i + 1}.`,
+        };
+      if (!Number.isFinite(cantidad) || cantidad < 1 || cantidad > 999)
+        return {
+          datos: null,
+          error: `La cantidad del ítem ${i + 1} debe ser entre 1 y 999.`,
+        };
+      if (!Number.isFinite(costoItem) || costoItem <= 0)
+        return {
+          datos: null,
+          error: `Cargá un costo mayor a cero en el ítem ${i + 1}.`,
+        };
+      items.push({ descripcion: descItem, cantidad, costo: costoItem });
+    }
+  } else {
+    const costoUnico = Number(body?.costo);
+    if (!descripcion)
+      return { datos: null, error: "Escribí la descripción del producto." };
+    if (!Number.isFinite(costoUnico) || costoUnico <= 0)
+      return { datos: null, error: "Cargá un costo mayor a cero." };
+    items = [{ descripcion, cantidad: 1, costo: costoUnico }];
+  }
+  const costo = items.reduce((acc, it) => acc + it.cantidad * it.costo, 0);
+  // Resumen para la columna descripcion (historial/PDF viejos): con un
+  // solo ítem queda la descripción tal cual, como siempre.
+  const descripcionResumen =
+    items.length === 1 && items[0].cantidad === 1
+      ? items[0].descripcion
+      : items
+          .map((it) => `${it.cantidad}× ${it.descripcion}`)
+          .join(" + ")
+          .slice(0, 500);
 
   const plan = String(body?.plan ?? "") as PlanPedidoEspecial;
   if (!PLANES_VALIDOS.has(plan))
@@ -539,7 +604,8 @@ export function validarDatosPresupuestoConError(body: any): {
     proveedor,
     grupo,
     tipoProducto,
-    descripcion,
+    descripcion: descripcionResumen,
+    items,
     sucursalDestino,
     clienteNombre,
     clienteTelefono,
@@ -695,6 +761,7 @@ export async function crearPresupuesto(
     }
 
     const detalle: DetallePresupuesto = {
+      items: datos.items,
       modoCosto: datos.modoCosto,
       costoOriginal: datos.costo,
       costoProd: resultado.costoProd,

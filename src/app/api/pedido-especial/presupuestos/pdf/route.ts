@@ -30,6 +30,7 @@ import type {
 } from "@/lib/pedido-especial-calc";
 
 interface DetallePdf {
+  items?: { descripcion: string; cantidad: number; costo: number }[];
   fechaInicioPago?: string;
   safraEntrada?: number;
   safraMeses?: number;

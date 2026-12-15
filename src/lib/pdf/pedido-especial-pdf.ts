@@ -81,6 +81,9 @@ export interface FilaPedidoEspecialPdf {
   totalIntereses: number;
   createdAt: Date | string;
   detalle: {
+    // Ítems del pedido (varios, mismo proveedor). Presupuestos viejos
+    // no lo traen: se dibuja la fila única de siempre.
+    items?: { descripcion: string; cantidad: number; costo: number }[];
     fechaInicioPago?: string;
     safraEntrada?: number;
     safraMeses?: number;
@@ -251,46 +254,77 @@ export function buildPedidoEspecialPdf(fila: FilaPedidoEspecialPdf): jsPDF {
   doc.text("SUBTOTAL", margin + contentW - 10, y + 14.5, { align: "right" });
   y += 22;
 
-  // UNA fila: el producto del pedido especial (sin SKU de la BASE:
-  // el COD es "PEDIDO" y la cantidad es 1).
+  // Filas de productos: un ítem por fila (varios ítems del mismo
+  // proveedor). El P. CONTADO de cada ítem reparte el valorContado
+  // total en proporción a su costo (cantidad × costo unitario), con
+  // redondeo al millar y el último ítem absorbiendo la diferencia,
+  // así la suma de SUBTOTALES es EXACTAMENTE el TOTAL CONTADO.
+  // Presupuestos viejos sin items: la fila única de siempre.
+  const itemsPdf =
+    fila.detalle?.items && fila.detalle.items.length > 0
+      ? fila.detalle.items
+      : [{ descripcion: fila.descripcion, cantidad: 1, costo: 0 }];
+  const costoTotalItems = itemsPdf.reduce(
+    (acc, it) => acc + Math.max(1, it.cantidad || 1) * Math.max(0, it.costo || 0),
+    0
+  );
+  let subtotalAcumulado = 0;
   const rowH = 26;
-  ensureSpace(rowH + 4);
-  doc.setFillColor(...ZEBRA);
-  doc.rect(margin, y, contentW, rowH, "F");
-  doc.setDrawColor(...LINE);
-  doc.setLineWidth(0.5);
-  doc.line(margin, y + rowH, margin + contentW, y + rowH);
+  itemsPdf.forEach((it, idx) => {
+    const cantidad = Math.max(1, Math.floor(it.cantidad || 1));
+    const esUltimo = idx === itemsPdf.length - 1;
+    const subtotal = esUltimo
+      ? Math.max(0, fila.valorContado - subtotalAcumulado)
+      : costoTotalItems > 0
+        ? Math.round(
+            (fila.valorContado * (cantidad * Math.max(0, it.costo || 0))) /
+              costoTotalItems /
+              1000
+          ) * 1000
+        : 0;
+    subtotalAcumulado += subtotal;
+    const precioUnitario = cantidad > 0 ? subtotal / cantidad : subtotal;
 
-  let xxx = margin + 8;
-  doc.setTextColor(...GREY);
-  doc.setFont("helvetica", "normal");
-  doc.setFontSize(8);
-  doc.text("1", xxx, y + 11.5);
-  xxx += colN;
-  doc.text("PEDIDO", xxx, y + 11.5);
-  xxx += colSku;
-  doc.setTextColor(...DARK);
-  doc.setFont("helvetica", "bold");
-  doc.setFontSize(8);
-  const nameLines = doc.splitTextToSize(
-    (fila.descripcion || "—").toUpperCase(),
-    colName - 6
-  ) as string[];
-  doc.text(nameLines.slice(0, 2), xxx, y + 11.5);
-  xxx += colName;
-  doc.setFont("helvetica", "normal");
-  doc.setFontSize(8.5);
-  doc.text("1", xxx + 6, y + 11.5);
-  xxx += colCant;
-  doc.setTextColor(...DARK);
-  doc.text(formatPYG(fila.valorContado), xxx, y + 11.5);
-  xxx += colPU;
-  doc.setFont("helvetica", "bold");
-  doc.setTextColor(...BLUE);
-  doc.text(formatPYG(fila.valorContado), margin + contentW - 10, y + 11.5, {
-    align: "right",
+    ensureSpace(rowH + 4);
+    if (idx % 2 === 0) {
+      doc.setFillColor(...ZEBRA);
+      doc.rect(margin, y, contentW, rowH, "F");
+    }
+    doc.setDrawColor(...LINE);
+    doc.setLineWidth(0.5);
+    doc.line(margin, y + rowH, margin + contentW, y + rowH);
+
+    let xxx = margin + 8;
+    doc.setTextColor(...GREY);
+    doc.setFont("helvetica", "normal");
+    doc.setFontSize(8);
+    doc.text(String(idx + 1), xxx, y + 11.5);
+    xxx += colN;
+    doc.text("PEDIDO", xxx, y + 11.5);
+    xxx += colSku;
+    doc.setTextColor(...DARK);
+    doc.setFont("helvetica", "bold");
+    doc.setFontSize(8);
+    const nameLines = doc.splitTextToSize(
+      (it.descripcion || "—").toUpperCase(),
+      colName - 6
+    ) as string[];
+    doc.text(nameLines.slice(0, 2), xxx, y + 11.5);
+    xxx += colName;
+    doc.setFont("helvetica", "normal");
+    doc.setFontSize(8.5);
+    doc.text(String(cantidad), xxx + 6, y + 11.5);
+    xxx += colCant;
+    doc.setTextColor(...DARK);
+    doc.text(formatPYG(precioUnitario), xxx, y + 11.5);
+    xxx += colPU;
+    doc.setFont("helvetica", "bold");
+    doc.setTextColor(...BLUE);
+    doc.text(formatPYG(subtotal), margin + contentW - 10, y + 11.5, {
+      align: "right",
+    });
+    y += rowH;
   });
-  y += rowH;
 
   // Cuadro TOTAL CONTADO (idéntico al del presupuesto: azul + banda
   // dorada abajo, valor a la derecha).
