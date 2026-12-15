@@ -10,7 +10,6 @@ import {
   RotateCcw,
   Loader2,
   Plus,
-  UserRound,
   Sparkles,
   Copy,
 } from "lucide-react";
@@ -75,6 +74,12 @@ interface SavedList {
 }
 
 interface WeddingListSectionProps {
+  // Orden del módulo (pedido del dueño): primero el cuadro de DATOS de
+  // la lista (01), abajo AGREGAR PRODUCTOS (02, en sales-panel) y por
+  // último la tabla de REGALOS Y ENTREGANTES con resumen y documentos
+  // (03). El estado vive en los stores, así que ambas partes comparten
+  // los mismos datos sin duplicar lógica.
+  parte?: "datos" | "regalos";
   pdfData: WeddingPdfData;
   /** Avisa al panel que los items cambiaron para invalidar cálculos previos. */
   onItemsLoaded: () => void;
@@ -83,11 +88,55 @@ interface WeddingListSectionProps {
 }
 
 const inputClass =
-  "w-full h-9 px-2.5 rounded-lg border border-stone-200 text-xs focus:border-rose-400 focus:ring-2 focus:ring-rose-100 outline-none";
+  "w-full h-10 px-3 rounded-[9px] border border-[#d7d2c7] bg-white text-xs font-semibold text-stone-800 outline-none transition-shadow focus:border-[#155789] focus:ring-2 focus:ring-[#155789]/20";
 const selectClass =
-  "h-9 px-2 rounded-lg border border-stone-200 text-xs bg-white focus:border-rose-400 focus:ring-2 focus:ring-rose-100 outline-none";
+  "h-10 px-2.5 rounded-[9px] border border-[#d7d2c7] text-xs font-semibold bg-white outline-none transition-shadow focus:border-[#155789] focus:ring-2 focus:ring-[#155789]/20";
+const labelClass =
+  "block text-[10px] font-extrabold uppercase tracking-[0.12em] text-stone-500 mb-1.5";
+const campoGrandeClass =
+  "w-full h-11 px-3 rounded-[9px] border border-[#d7d2c7] bg-white text-sm font-semibold text-stone-800 outline-none transition-shadow focus:border-[#155789] focus:ring-2 focus:ring-[#155789]/20";
+
+// Encabezado de sección numerada, mismo lenguaje corporativo del
+// Pedido Especial: chip azul marino con número dorado + regla dorada.
+function EncabezadoBodas({
+  numero,
+  titulo,
+  detalle,
+}: {
+  numero: string;
+  titulo: string;
+  detalle: string;
+}) {
+  return (
+    <div className="flex items-center gap-3 mb-4">
+      <span
+        className="inline-flex h-8 w-10 shrink-0 items-center justify-center rounded-[8px] text-[12px] font-black tracking-wider"
+        style={{ backgroundColor: AZUL_OSCURO, color: DORADO, boxShadow: "inset 0 -2px 0 #d9b86b" }}
+      >
+        {numero}
+      </span>
+      <div className="min-w-0">
+        <h3
+          className="text-[13px] font-black uppercase tracking-[0.08em] leading-none"
+          style={{ color: AZUL_OSCURO }}
+        >
+          {titulo}
+        </h3>
+        <p className="text-[10px] font-bold uppercase tracking-[0.14em] text-stone-400 mt-1">
+          {detalle}
+        </p>
+      </div>
+      <span
+        className="ml-2 hidden sm:block h-px flex-1"
+        style={{ background: "linear-gradient(to right, rgba(217,184,107,0.85), rgba(217,184,107,0.08))" }}
+        aria-hidden="true"
+      />
+    </div>
+  );
+}
 
 export function WeddingListSection({
+  parte = "regalos",
   pdfData,
   onItemsLoaded,
   onAddGift,
@@ -147,8 +196,9 @@ export function WeddingListSection({
   }, []);
 
   useEffect(() => {
-    void fetchLists();
-  }, [fetchLists]);
+    // Las guardadas solo se listan en la parte de regalos (03).
+    if (parte === "regalos") void fetchLists();
+  }, [fetchLists, parte]);
 
   const guardarLista = async (asNew: boolean) => {
     if (!title.trim()) {
@@ -403,84 +453,128 @@ export function WeddingListSection({
     onItemsLoaded();
   };
 
-  return (
-    <section className="bg-white rounded-2xl border border-stone-200 p-5 shadow-sm">
-      <div className="flex items-center justify-between gap-3 mb-3">
-        <h2
-          className="text-xs font-bold uppercase tracking-wide flex items-center gap-2"
-          style={{ color: AZUL }}
-        >
-          <Heart className="h-4 w-4" />
-          LISTA DE BODAS
-        </h2>
-        <span
-          className="text-[9px] font-bold uppercase tracking-wide px-2 py-1 rounded"
+  // ═══ 01 · DATOS DE LA LISTA DE BODAS (primero, pedido del dueño) ═══
+  if (parte === "datos") {
+    return (
+      <section className="rounded-[14px] border border-[#ded9ce] bg-white shadow-[0_2px_10px_rgba(13,61,94,0.06)] overflow-hidden">
+        {/* Banda corporativa del módulo */}
+        <div
+          className="px-5 py-4 flex flex-wrap items-center justify-between gap-3"
           style={{
-            backgroundColor: loadedListId ? "#fef3c7" : "#f5f5f4",
-            color: loadedListId ? "#b45309" : "#78716c",
+            background:
+              "linear-gradient(90deg, #0b2a4a 0%, #0d3d5e 55%, #155789 100%)",
+            boxShadow: "inset 0 -3px 0 #d9b86b",
           }}
         >
-          {loadedListId ? "Editando guardada" : "Nueva lista"}
-        </span>
-      </div>
-
-      <p className="text-[11px] text-stone-500 mb-3">
-        Agregá los productos con el buscador y completá quién entrega cada regalo. Podés
-        cotizar cada regalo <strong>solo contado</strong> o con <strong>cualquier plan</strong>{" "}
-        (cuotas, mayorista, safra, cheque o especial) y guardar todo junto con el título de
-        los novios.
-      </p>
-
-      <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-        <div>
-          <label className="text-[11px] font-semibold text-stone-500 uppercase block mb-1">
-            Título de los novios <span className="text-rose-500">*</span>
-          </label>
-          <input
-            type="text"
-            value={title}
-            onChange={(e) => setField("title", e.target.value)}
-            placeholder="Ej: Juan Pérez & María López"
-            className="w-full h-10 px-3 rounded-lg border border-stone-200 text-sm focus:border-rose-400 focus:ring-2 focus:ring-rose-100 outline-none"
-          />
+          <div className="flex items-center gap-3 min-w-0">
+            <span
+              className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-full"
+              style={{
+                background: "linear-gradient(135deg, #b89853 0%, #D9B86B 100%)",
+                color: AZUL_OSCURO,
+                boxShadow: "inset 0 1px 0 rgba(255,255,255,0.45)",
+              }}
+            >
+              <Heart className="h-5 w-5" />
+            </span>
+            <div className="min-w-0">
+              <p
+                className="text-[9px] font-extrabold uppercase tracking-[0.28em] leading-none"
+                style={{ color: "#e5cb8a" }}
+              >
+                VIZA HOME
+              </p>
+              <h2 className="text-lg font-black uppercase tracking-[0.06em] text-white leading-tight mt-1">
+                Lista de Bodas
+              </h2>
+              <p className="text-[11px] font-semibold text-sky-100/85 leading-none mt-1">
+                Datos de los novios, regalos y entregantes en un solo lugar
+              </p>
+            </div>
+          </div>
+          <span
+            className="inline-flex items-center rounded-full px-3 py-1.5 text-[10px] font-extrabold uppercase tracking-[0.12em] shrink-0"
+            style={
+              loadedListId
+                ? { backgroundColor: DORADO, color: AZUL_OSCURO }
+                : {
+                    backgroundColor: "rgba(255,255,255,0.10)",
+                    color: "#fff",
+                    border: "1px solid rgba(217,184,107,0.75)",
+                  }
+            }
+          >
+            {loadedListId ? "Editando lista guardada" : "Nueva lista"}
+          </span>
         </div>
-        <div>
-          <label className="text-[11px] font-semibold text-stone-500 uppercase block mb-1">
-            Fecha del evento (opcional)
-          </label>
-          <input
-            type="date"
-            value={eventDate}
-            onChange={(e) => setField("eventDate", e.target.value)}
-            className="w-full h-10 px-3 rounded-lg border border-stone-200 text-sm focus:border-rose-400 focus:ring-2 focus:ring-rose-100 outline-none"
+
+        <div className="p-5">
+          <EncabezadoBodas
+            numero="01"
+            titulo="Datos de la lista de bodas"
+            detalle="Novios · fecha · observaciones"
           />
-        </div>
-      </div>
-
-      <div className="mt-3">
-        <label className="text-[11px] font-semibold text-stone-500 uppercase block mb-1">
-          Observaciones (opcional)
-        </label>
-        <textarea
-          value={notes}
-          onChange={(e) => setField("notes", e.target.value)}
-          placeholder="Detalles de la boda, forma de entrega, etc."
-          rows={2}
-          className="w-full px-3 py-2 rounded-lg border border-stone-200 text-sm focus:border-rose-400 focus:ring-2 focus:ring-rose-100 outline-none resize-none"
-        />
-      </div>
-
-      {/* ===== TABLA DE REGALOS Y ENTREGANTES ===== */}
-      <div className="mt-4">
-        <div className="flex items-center justify-between gap-2 mb-2 flex-wrap">
-          <p className="text-[10px] uppercase font-bold text-stone-500 tracking-wide flex items-center gap-1.5">
-            <UserRound className="h-3.5 w-3.5" />
-            TABLA DE REGALOS Y ENTREGANTES
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <div>
+              <label className={labelClass}>
+                Título de los novios <span style={{ color: DORADO_OSCURO }}>*</span>
+              </label>
+              <input
+                type="text"
+                value={title}
+                onChange={(e) => setField("title", e.target.value)}
+                placeholder="Ej: Juan Pérez & María López"
+                className={campoGrandeClass}
+              />
+            </div>
+            <div>
+              <label className={labelClass}>Fecha del evento (opcional)</label>
+              <input
+                type="date"
+                value={eventDate}
+                onChange={(e) => setField("eventDate", e.target.value)}
+                className={campoGrandeClass}
+              />
+            </div>
+          </div>
+          <div className="mt-3">
+            <label className={labelClass}>Observaciones (opcional)</label>
+            <textarea
+              value={notes}
+              onChange={(e) => setField("notes", e.target.value)}
+              placeholder="Detalles de la boda, forma de entrega, etc."
+              rows={2}
+              className={`${campoGrandeClass} h-auto py-2.5 resize-none`}
+            />
+          </div>
+          <p className="mt-3 text-[11px] font-semibold text-stone-500">
+            Completá los datos de los novios y abajo agregá los productos:
+            cada regalo se puede cotizar <strong>solo contado</strong> o con{" "}
+            <strong>cualquier plan</strong> (cuotas, mayorista, safra, cheque
+            o especial), con su entregante.
           </p>
+        </div>
+      </section>
+    );
+  }
+
+  // ═══ 03 · REGALOS Y ENTREGANTES + RESUMEN + DOCUMENTOS ═══
+  return (
+    <section className="rounded-[14px] border border-[#ded9ce] bg-white p-5 shadow-[0_2px_10px_rgba(13,61,94,0.06)]">
+      {/* ===== TABLA DE REGALOS Y ENTREGANTES ===== */}
+      <div className="flex items-start justify-between gap-3 flex-wrap">
+        <div className="flex-1 min-w-[240px]">
+          <EncabezadoBodas
+            numero="03"
+            titulo="Regalos y entregantes"
+            detalle="Quién regala · modalidad · valor cotizado"
+          />
+        </div>
           {onAddGift && (
             <button
               onClick={onAddGift}
-              className="h-8 px-3 rounded-lg border border-stone-300 bg-white text-stone-600 hover:text-rose-600 hover:border-rose-400 font-semibold text-[11px] flex items-center gap-1.5 transition-colors"
+              className="h-10 px-4 rounded-[9px] font-extrabold text-[11px] flex items-center gap-1.5 border transition-all hover:brightness-105 shrink-0"
+              style={{ backgroundColor: DORADO, color: AZUL_OSCURO, borderColor: DORADO }}
             >
               <Plus className="h-3.5 w-3.5" />
               AGREGAR REGALO
@@ -489,12 +583,21 @@ export function WeddingListSection({
         </div>
 
         {rows.length === 0 ? (
-          <div className="rounded-xl border border-dashed border-stone-300 bg-stone-50 px-4 py-6 text-center">
-            <p className="text-sm font-medium text-stone-500">
+          <div
+            className="rounded-[12px] border-2 border-dashed bg-[#fbfaf7] px-4 py-8 text-center"
+            style={{ borderColor: "rgba(217,184,107,0.8)" }}
+          >
+            <span
+              className="mx-auto mb-3 inline-flex h-11 w-11 items-center justify-center rounded-full"
+              style={{ backgroundColor: AZUL_OSCURO, color: DORADO }}
+            >
+              <Heart className="h-5 w-5" />
+            </span>
+            <p className="text-sm font-extrabold" style={{ color: AZUL_OSCURO }}>
               Todavía no hay regalos en la lista
             </p>
-            <p className="text-xs text-stone-400 mt-1">
-              Agregá productos con el buscador de arriba para armar la tabla.
+            <p className="text-xs font-semibold text-stone-500 mt-1">
+              Agregá productos en el paso 02 para armar la tabla de regalos.
             </p>
           </div>
         ) : (
@@ -502,12 +605,25 @@ export function WeddingListSection({
             {rows.map(({ item, meta, values }, idx) => (
               <div
                 key={item.productId}
-                className="rounded-xl border border-stone-200 bg-white p-3"
+                className="relative rounded-[12px] border border-[#ded9ce] bg-white p-4 pl-5 shadow-[0_1px_4px_rgba(13,61,94,0.05)] overflow-hidden"
               >
+                <span
+                  className="absolute left-0 top-0 bottom-0 w-1"
+                  style={{ background: "linear-gradient(to bottom, #D9B86B, #b89853)" }}
+                  aria-hidden="true"
+                />
                 <div className="flex items-start justify-between gap-2">
                   <div className="min-w-0 flex-1">
-                    <p className="text-[9px] font-bold uppercase tracking-wide text-stone-400">
-                      Regalo {idx + 1} · {item.sku} · Cant. {item.quantity}
+                    <p className="flex flex-wrap items-center gap-2">
+                      <span
+                        className="inline-flex items-center rounded-full px-2 py-0.5 text-[9px] font-extrabold uppercase tracking-[0.1em]"
+                        style={{ backgroundColor: AZUL_OSCURO, color: DORADO }}
+                      >
+                        Regalo {idx + 1}
+                      </span>
+                      <span className="text-[10px] font-bold uppercase tracking-wide text-stone-400">
+                        {item.sku} · Cant. {item.quantity}
+                      </span>
                     </p>
                     <p className="font-semibold text-stone-900 text-sm leading-snug">
                       {item.name}
@@ -515,7 +631,7 @@ export function WeddingListSection({
                   </div>
                   <button
                     onClick={() => handleQuitarRegalo(item.productId)}
-                    className="h-7 w-7 shrink-0 rounded-lg bg-rose-50 hover:bg-rose-100 text-rose-600 flex items-center justify-center transition-colors"
+                    className="h-8 w-8 shrink-0 rounded-[8px] border border-rose-200 bg-white hover:bg-rose-50 text-rose-600 flex items-center justify-center transition-colors"
                     title="Quitar este regalo de la lista"
                     aria-label={`Quitar ${item.name} de la lista`}
                   >
@@ -640,40 +756,46 @@ export function WeddingListSection({
             ))}
           </div>
         )}
-      </div>
 
       {/* ===== RESUMEN ===== */}
-      <div className="mt-3 rounded-xl border border-stone-200 bg-stone-50 p-3">
+      <div
+        className="mt-4 rounded-[12px] p-4"
+        style={{
+          background: "linear-gradient(90deg, #0b2a4a 0%, #0d3d5e 55%, #155789 100%)",
+          border: "1px solid rgba(217,184,107,0.75)",
+          boxShadow: "inset 0 -3px 0 #d9b86b",
+        }}
+      >
         <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 text-center">
           <div>
-            <p className="text-[9px] uppercase font-semibold text-stone-400 tracking-wide">
+            <p className="text-[9px] uppercase font-extrabold tracking-[0.16em]" style={{ color: DORADO }}>
               Regalos
             </p>
-            <p className="font-bold text-stone-900 text-sm tabular-nums mt-0.5">
+            <p className="font-black text-white text-base tabular-nums mt-1">
               {rows.length}
             </p>
           </div>
           <div>
-            <p className="text-[9px] uppercase font-semibold text-stone-400 tracking-wide">
+            <p className="text-[9px] uppercase font-extrabold tracking-[0.16em]" style={{ color: DORADO }}>
               Asignados
             </p>
-            <p className="font-bold text-stone-900 text-sm tabular-nums mt-0.5">
+            <p className="font-black text-white text-base tabular-nums mt-1">
               {asignados} de {rows.length}
             </p>
           </div>
           <div>
-            <p className="text-[9px] uppercase font-semibold text-stone-400 tracking-wide">
+            <p className="text-[9px] uppercase font-extrabold tracking-[0.16em]" style={{ color: DORADO }}>
               Total contado
             </p>
-            <p className="font-bold text-stone-900 text-sm tabular-nums mt-0.5">
+            <p className="font-black text-white text-base tabular-nums mt-1">
               {formatPYG(totalContado)}
             </p>
           </div>
           <div>
-            <p className="text-[9px] uppercase font-semibold text-stone-400 tracking-wide">
+            <p className="text-[9px] uppercase font-extrabold tracking-[0.16em]" style={{ color: DORADO }}>
               Según modalidad
             </p>
-            <p className="font-bold text-stone-900 text-sm tabular-nums mt-0.5">
+            <p className="font-black text-white text-base tabular-nums mt-1">
               {formatPYG(totalCotizado)}
             </p>
           </div>
@@ -683,7 +805,8 @@ export function WeddingListSection({
             <button
               onClick={handleGuardarComoNueva}
               disabled={savingCopy || saving || items.length === 0 || !title.trim()}
-              className="h-9 px-3 rounded-lg border border-amber-300 bg-amber-50 text-amber-800 hover:bg-amber-100 font-semibold text-xs flex items-center gap-1.5 transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
+              className="h-9 px-4 rounded-[9px] border font-extrabold text-xs flex items-center gap-1.5 transition-all hover:brightness-105 disabled:opacity-50 disabled:cursor-not-allowed"
+              style={{ backgroundColor: DORADO, color: AZUL_OSCURO, borderColor: DORADO }}
               title="Crea una lista nueva con este presupuesto sin pisar la lista original"
             >
               {savingCopy ? (
@@ -695,7 +818,7 @@ export function WeddingListSection({
             </button>
             <button
               onClick={handleNueva}
-              className="h-9 px-3 rounded-lg border border-stone-300 bg-white text-stone-600 hover:text-rose-600 hover:border-rose-400 font-semibold text-xs flex items-center gap-1.5 transition-colors"
+              className="h-9 px-4 rounded-[9px] border border-white/40 bg-white/10 text-white hover:bg-white/20 font-extrabold text-xs flex items-center gap-1.5 transition-colors"
             >
               <RotateCcw className="h-3.5 w-3.5" />
               Nueva lista
@@ -704,11 +827,11 @@ export function WeddingListSection({
         )}
       </div>
 
-      <div className="mt-3 grid grid-cols-2 gap-2">
+      <div className="mt-4 grid grid-cols-2 gap-2.5">
         <button
           onClick={handleSave}
           disabled={saving || savingCopy || items.length === 0 || !title.trim()}
-          className="h-11 rounded-xl font-bold text-xs sm:text-sm flex items-center justify-center gap-2 shadow-sm disabled:opacity-50 disabled:cursor-not-allowed transition-all hover:brightness-105"
+          className="h-11 rounded-[10px] font-black text-xs sm:text-sm flex items-center justify-center gap-2 shadow-md disabled:opacity-50 disabled:cursor-not-allowed transition-all hover:brightness-105"
           style={{
             backgroundImage: `linear-gradient(to right, ${DORADO}, ${DORADO_OSCURO})`,
             color: AZUL_OSCURO,
@@ -719,7 +842,8 @@ export function WeddingListSection({
         </button>
         <button
           onClick={() => setShowSaved((v) => !v)}
-          className="h-11 rounded-xl border-2 border-stone-200 bg-white text-stone-600 hover:border-stone-400 font-bold text-xs sm:text-sm flex items-center justify-center gap-2 transition-colors"
+          className="h-11 rounded-[10px] border bg-white font-black text-xs sm:text-sm flex items-center justify-center gap-2 transition-all hover:brightness-[0.98]"
+          style={{ borderColor: "#cfd8df", color: AZUL_OSCURO }}
         >
           <FolderOpen className="h-4 w-4" />
           GUARDADAS ({savedLists.length})
@@ -727,11 +851,11 @@ export function WeddingListSection({
       </div>
 
       {/* Documentos: presupuesto completo (con financiación) y listado elegante. */}
-      <div className="mt-2 grid grid-cols-1 sm:grid-cols-2 gap-2">
+      <div className="mt-2.5 grid grid-cols-1 sm:grid-cols-2 gap-2.5">
         <button
           onClick={handleGenerarPDF}
           disabled={generatingPdf || items.length === 0}
-          className="h-12 rounded-xl text-white font-bold text-xs sm:text-sm flex items-center justify-center gap-2 shadow-sm disabled:opacity-50 transition-all hover:brightness-110"
+          className="h-12 rounded-[10px] text-white font-black text-xs sm:text-sm flex items-center justify-center gap-2 shadow-md disabled:opacity-50 transition-all hover:brightness-110"
           style={{ backgroundColor: AZUL_OSCURO }}
         >
           {generatingPdf ? (
@@ -744,7 +868,7 @@ export function WeddingListSection({
         <button
           onClick={handleGenerarListado}
           disabled={generatingListado || items.length === 0}
-          className="h-12 rounded-xl font-bold text-xs sm:text-sm flex items-center justify-center gap-2 transition-all hover:brightness-105 disabled:opacity-50 disabled:cursor-not-allowed"
+          className="h-12 rounded-[10px] font-black text-xs sm:text-sm flex items-center justify-center gap-2 transition-all hover:brightness-105 disabled:opacity-50 disabled:cursor-not-allowed"
           style={{
             backgroundImage: `linear-gradient(120deg, #f6e8c6 0%, ${DORADO} 58%, ${DORADO_OSCURO} 100%)`,
             color: AZUL_OSCURO,
@@ -766,8 +890,12 @@ export function WeddingListSection({
       </p>
 
       {showSaved && (
-        <div className="mt-4 rounded-xl border border-stone-200 bg-stone-50 p-3">
-          <p className="text-[10px] uppercase font-bold text-stone-500 tracking-wide mb-2">
+        <div className="mt-4 rounded-[12px] border border-[#ded9ce] bg-[#fbfaf7] p-4">
+          <p
+            className="text-[10px] uppercase font-extrabold tracking-[0.16em] mb-3 flex items-center gap-1.5"
+            style={{ color: AZUL_OSCURO }}
+          >
+            <FolderOpen className="h-3.5 w-3.5" style={{ color: DORADO_OSCURO }} />
             Listas de bodas guardadas
           </p>
           {loadingLists ? (
@@ -790,7 +918,7 @@ export function WeddingListSection({
                 return (
                   <div
                     key={list.id}
-                    className="rounded-lg border border-stone-200 bg-white p-3 flex items-center justify-between gap-3 flex-wrap"
+                    className="rounded-[10px] border border-[#ded9ce] bg-white p-3.5 flex items-center justify-between gap-3 flex-wrap shadow-[0_1px_4px_rgba(13,61,94,0.05)]"
                   >
                     <div className="min-w-0 flex-1">
                       <p className="font-bold text-sm text-stone-900 truncate">
@@ -805,7 +933,7 @@ export function WeddingListSection({
                     <div className="flex items-center gap-2 shrink-0">
                       <button
                         onClick={() => handleCargar(list)}
-                        className="h-8 px-3 rounded-lg text-xs font-bold text-white flex items-center gap-1.5 transition-colors hover:brightness-110"
+                        className="h-9 px-4 rounded-[9px] text-xs font-extrabold text-white flex items-center gap-1.5 transition-all hover:brightness-110"
                         style={{ backgroundColor: AZUL }}
                       >
                         <RotateCcw className="h-3.5 w-3.5" />
@@ -814,7 +942,7 @@ export function WeddingListSection({
                       <button
                         onClick={() => handleEliminar(list)}
                         disabled={deletingId === list.id}
-                        className="h-8 w-8 rounded-lg bg-rose-50 hover:bg-rose-100 text-rose-600 flex items-center justify-center transition-colors disabled:opacity-50"
+                        className="h-9 w-9 rounded-[9px] border border-rose-200 bg-white hover:bg-rose-50 text-rose-600 flex items-center justify-center transition-colors disabled:opacity-50"
                         title="Borrar lista"
                         aria-label="Borrar lista"
                       >
@@ -832,6 +960,6 @@ export function WeddingListSection({
           )}
         </div>
       )}
-    </section>
+        </section>
   );
 }

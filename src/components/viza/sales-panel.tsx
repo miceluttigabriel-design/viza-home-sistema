@@ -1804,12 +1804,24 @@ export function SalesPanel({ user, isSupremo, onGoBase, onGoOrquestador }: Sales
         </>
         )}
 
+        {/* LISTA DE BODAS (pedido del dueño): primero el cuadro de
+            DATOS de la lista (01), abajo AGREGAR PRODUCTOS (02) y por
+            último REGALOS Y ENTREGANTES (03). */}
+        {viewMode === "bodas" && (
+          <WeddingListSection
+            parte="datos"
+            pdfData={weddingPdfData}
+            onItemsLoaded={() => {}}
+          />
+        )}
+
         {/* 2. PRODUCTOS AGREGADOS (con buscador integrado) — COMPARTIDO:
-            PLAN CUOTA y LISTA DE BODAS usan el mismo carrito. */}
+            PLAN CUOTA y LISTA DE BODAS usan el mismo carrito. En bodas
+            es el paso 02: AGREGAR PRODUCTOS. */}
         {(viewMode === "cotizador" || viewMode === "bodas") && (
         <>
         <Section
-          title={`PRODUCTOS AGREGADOS (${items.length})`}
+          title={viewMode === "bodas" ? `02 · AGREGAR PRODUCTOS (${items.length})` : `PRODUCTOS AGREGADOS (${items.length})`}
           icon={<Package className="h-4 w-4" />}
           action={
             (items.length > 0 || planes.length > 0) ? (
@@ -1996,6 +2008,7 @@ export function SalesPanel({ user, isSupremo, onGoBase, onGoOrquestador }: Sales
             carrito que PLAN CUOTA y se guarda en BD con el título de los novios. */}
         {viewMode === "bodas" && (
           <WeddingListSection
+            parte="regalos"
             pdfData={weddingPdfData}
             onAddGift={() => {
               // Lleva al buscador de PRODUCTOS AGREGADOS para sumar otro regalo.
