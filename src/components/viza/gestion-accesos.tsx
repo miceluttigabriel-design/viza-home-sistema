@@ -969,7 +969,7 @@ export function GestionAccesos({ user, onGoOrquestador }: GestionAccesosProps) {
   })();
 
   return (
-    <div className="min-h-screen bg-stone-100">
+    <div className="min-h-screen" style={{ backgroundColor: "#e9edf2" }}>
       <style dangerouslySetInnerHTML={{ __html: `
         @keyframes pulse-dot {
           0%, 100% { opacity: 1; transform: scale(1); }
@@ -988,15 +988,31 @@ export function GestionAccesos({ user, onGoOrquestador }: GestionAccesosProps) {
           transition: background-color 0.5s ease;
         }
       ` }} />
-      <header className="sticky top-0 z-30 border-b" style={{ backgroundColor: "#155789", borderColor: "#0d3d5e" }}>
-        <div className="h-1.5 w-full" style={{ background: "linear-gradient(90deg, #b89853 0%, #D9B86B 50%, #b89853 100%)" }} />
+      <header
+        className="sticky top-0 z-30 shadow-[0_2px_12px_rgba(11,42,74,0.35)]"
+        style={{ background: "linear-gradient(90deg, #0b2a4a 0%, #103a63 55%, #155789 100%)" }}
+      >
+        <div className="h-[3px] w-full" style={{ background: "linear-gradient(90deg, #b89853 0%, #D9B86B 50%, #b89853 100%)" }} />
         <div className="max-w-[1800px] mx-auto px-4 sm:px-6 lg:px-8 py-3 flex items-center justify-between gap-4">
           {/* IZQUIERDA: solo el título de la página. Sin logo "VIZA home" y sin
               el lema "Todo para tu hogar..." (pedidos del dueño, Task 73). */}
           <div className="flex items-center gap-3">
+            <div
+              className="hidden sm:flex h-11 w-1 self-stretch rounded-full"
+              style={{ background: "linear-gradient(180deg, #D9B86B, #b89853)" }}
+              aria-hidden="true"
+            />
             <div>
-              <p className="text-[11px] font-medium text-white/80">SUPREMO · Gestión de Accesos y Contraseñas</p>
-              <div className="flex items-center gap-2">
+              <p className="text-[10px] font-bold uppercase tracking-[0.28em]" style={{ color: "#D9B86B" }}>
+                VIZA HOME · Supremo
+              </p>
+              <h1 className="text-xl sm:text-2xl font-black uppercase tracking-wide text-white leading-tight">
+                Gestion Operativa
+              </h1>
+              <div className="flex items-center gap-2 mt-0.5">
+                <span className="text-[11px] text-white/70">
+                  Accesos, usuarios y controles del sistema
+                </span>
                 <span
                   className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-full text-[9px] font-bold uppercase tracking-wide border"
                   style={{
@@ -1024,7 +1040,7 @@ export function GestionAccesos({ user, onGoOrquestador }: GestionAccesosProps) {
             {onGoOrquestador && (
               <button
                 onClick={onGoOrquestador}
-                className="h-9 px-3 rounded-xl font-bold text-xs flex items-center justify-center whitespace-nowrap transition-all shadow-sm hover:brightness-110"
+                className="h-9 px-4 rounded-md font-extrabold tracking-wide text-xs flex items-center justify-center whitespace-nowrap transition-all shadow-sm hover:brightness-110"
                 style={{ background: "linear-gradient(135deg, #b89853 0%, #D9B86B 100%)", color: "#0d3d5e" }}
                 title="Volver al Orquestador (los 4 cuadros del sistema)"
               >
@@ -1048,17 +1064,32 @@ export function GestionAccesos({ user, onGoOrquestador }: GestionAccesosProps) {
             barra de LA BASE; se mudaron acá,
             a GESTION OPERATIVA, donde solo entra el Supremo, y la Base
             gana espacio. Misma lógica y mismas APIs de siempre. */}
-        <section className="bg-white rounded-xl p-4 border border-stone-200 shadow-sm">
-          <h2 className="text-[11px] uppercase font-semibold tracking-wide text-stone-500">
-            Controles del Supremo
-          </h2>
-          <p className="text-xs text-stone-500 mt-1">
+        <section className="bg-white rounded-md border border-slate-300/80 shadow-[0_1px_4px_rgba(11,42,74,0.10)] overflow-hidden">
+          <div
+            className="flex items-center gap-3 px-4 py-3 border-b border-slate-200"
+            style={{ background: "linear-gradient(90deg, #0b2a4a 0%, #155789 100%)" }}
+          >
+            <span
+              className="flex h-7 w-9 items-center justify-center rounded-sm text-[11px] font-black tracking-widest"
+              style={{ backgroundColor: "#D9B86B", color: "#0b2a4a" }}
+            >
+              01
+            </span>
+            <h2 className="text-[13px] uppercase font-extrabold tracking-[0.14em] text-white">
+              Controles del Supremo
+            </h2>
+            <span className="ml-auto hidden md:block text-[10px] font-bold uppercase tracking-[0.2em] text-white/50">
+              Solo acceso supremo
+            </span>
+          </div>
+          <div className="p-4">
+          <p className="text-xs text-slate-500">
             Copias de seguridad automáticas, actualización automática de stock,
             etiquetas, borrado total de la base, actualización de datos del
             Pedido Especial y actualización de la base de clientes. Solo vos
             ves y usás estos controles.
           </p>
-          <div className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-2">
+          <div className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-2 rounded-md border border-slate-200 bg-slate-50 px-3 py-3">
             <CopiasSeguridadControl />
             <span className="hidden sm:block h-5 w-px bg-stone-200" />
             <StockAutoControl />
@@ -1070,19 +1101,25 @@ export function GestionAccesos({ user, onGoOrquestador }: GestionAccesosProps) {
             <span className="hidden sm:block h-5 w-px bg-stone-200" />
             <ClientesActualizarControl />
           </div>
+          </div>
         </section>
 
         {/* Tarjeta de resumen (Task 76: tarjetas por tipo; Task 139: la
             tarjeta VIP (CRM) pasa a llamarse ESPECIAL (CRM) y se agrega la
             tarjeta VIP al lado — Supremo / Admin / ESPECIAL / VIP / Común) */}
+        <div className="flex items-center gap-3 pt-1">
+          <span className="flex h-6 w-8 items-center justify-center rounded-sm text-[10px] font-black tracking-widest text-white" style={{ backgroundColor: "#0b2a4a" }}>02</span>
+          <h2 className="text-[12px] uppercase font-extrabold tracking-[0.16em]" style={{ color: "#0b2a4a" }}>Resumen por tipo de usuario</h2>
+          <span className="h-px flex-1" style={{ background: "linear-gradient(90deg, #D9B86B, transparent)" }} />
+        </div>
         <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3">
-          <div className="bg-white rounded-xl p-4 border border-stone-200 shadow-sm">
+          <div className="bg-white rounded-md p-4 border border-slate-300/80 border-t-[3px] border-t-[#155789] shadow-[0_1px_4px_rgba(11,42,74,0.10)]">
             <div className="flex items-center gap-2 text-stone-500 text-[11px] uppercase font-semibold tracking-wide">
               <AlertCircle className="h-4 w-4" /> TOTAL USUARIOS
             </div>
             <p className="text-3xl font-black text-stone-900 mt-1">{usuarios.length}</p>
           </div>
-          <div className="bg-white rounded-xl p-4 border border-stone-200 shadow-sm">
+          <div className="bg-white rounded-md p-4 border border-slate-300/80 border-t-[3px] border-t-[#155789] shadow-[0_1px_4px_rgba(11,42,74,0.10)]">
             <div className="flex items-center gap-2 text-amber-700 text-[11px] uppercase font-semibold tracking-wide">
               SUPREMO ADMIN
             </div>
@@ -1090,7 +1127,7 @@ export function GestionAccesos({ user, onGoOrquestador }: GestionAccesosProps) {
               {usuarios.filter((u) => u.role === "supremo_admin").length}
             </p>
           </div>
-          <div className="bg-white rounded-xl p-4 border border-stone-200 shadow-sm">
+          <div className="bg-white rounded-md p-4 border border-slate-300/80 border-t-[3px] border-t-[#155789] shadow-[0_1px_4px_rgba(11,42,74,0.10)]">
             <div className="flex items-center gap-2 text-sky-700 text-[11px] uppercase font-semibold tracking-wide">
               ADMIN
             </div>
@@ -1099,7 +1136,7 @@ export function GestionAccesos({ user, onGoOrquestador }: GestionAccesosProps) {
             </p>
           </div>
           {/* Task 139: los encargados del CRM ahora se llaman ESPECIAL. */}
-          <div className="bg-white rounded-xl p-4 border border-stone-200 shadow-sm">
+          <div className="bg-white rounded-md p-4 border border-slate-300/80 border-t-[3px] border-t-[#155789] shadow-[0_1px_4px_rgba(11,42,74,0.10)]">
             <div className="flex items-center gap-2 text-emerald-700 text-[11px] uppercase font-semibold tracking-wide">
               ESPECIAL (CRM)
             </div>
@@ -1109,7 +1146,7 @@ export function GestionAccesos({ user, onGoOrquestador }: GestionAccesosProps) {
           </div>
           {/* Task 139: tarjeta VIP para los destacados de la central
               (filipe.campos@ y viza.compras@ — solo etiqueta). */}
-          <div className="bg-white rounded-xl p-4 border border-stone-200 shadow-sm">
+          <div className="bg-white rounded-md p-4 border border-slate-300/80 border-t-[3px] border-t-[#155789] shadow-[0_1px_4px_rgba(11,42,74,0.10)]">
             <div className="flex items-center gap-2 text-yellow-700 text-[11px] uppercase font-semibold tracking-wide">
               VIP
             </div>
@@ -1117,7 +1154,7 @@ export function GestionAccesos({ user, onGoOrquestador }: GestionAccesosProps) {
               {usuarios.filter((u) => tipoEfectivo(u) === "VIP").length}
             </p>
           </div>
-          <div className="bg-white rounded-xl p-4 border border-stone-200 shadow-sm">
+          <div className="bg-white rounded-md p-4 border border-slate-300/80 border-t-[3px] border-t-[#155789] shadow-[0_1px_4px_rgba(11,42,74,0.10)]">
             <div className="flex items-center gap-2 text-stone-600 text-[11px] uppercase font-semibold tracking-wide">
               COMÚN
             </div>
@@ -1132,9 +1169,14 @@ export function GestionAccesos({ user, onGoOrquestador }: GestionAccesosProps) {
             Task 139 (pedido del dueño): el cuadrito SIN SUCURSAL se borró —
             ya no queda ningún usuario sin sucursal (florencio fue a LA
             PALOMA y el CREAR USUARIO exige sucursal desde la Task 138). */}
+        <div className="flex items-center gap-3 pt-1">
+          <span className="flex h-6 w-8 items-center justify-center rounded-sm text-[10px] font-black tracking-widest text-white" style={{ backgroundColor: "#0b2a4a" }}>03</span>
+          <h2 className="text-[12px] uppercase font-extrabold tracking-[0.16em]" style={{ color: "#0b2a4a" }}>Usuarios por sucursal</h2>
+          <span className="h-px flex-1" style={{ background: "linear-gradient(90deg, #D9B86B, transparent)" }} />
+        </div>
         <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-3">
           {SUCURSALES_GDA.map((s) => (
-            <div key={s} className="bg-white rounded-xl p-4 border border-stone-200 shadow-sm">
+            <div key={s} className="bg-white rounded-md p-4 border border-slate-300/80 border-t-[3px] border-t-[#D9B86B] shadow-[0_1px_4px_rgba(11,42,74,0.10)]">
               <div
                 className="flex items-center gap-1.5 text-[11px] uppercase font-semibold tracking-wide"
                 style={{ color: "#b89853" }}
@@ -1153,7 +1195,12 @@ export function GestionAccesos({ user, onGoOrquestador }: GestionAccesosProps) {
         </div>
 
         {/* Barra de acciones */}
-        <div className="bg-white rounded-xl p-3 border border-stone-200 shadow-sm flex flex-wrap items-center gap-2">
+        <div className="flex items-center gap-3 pt-1">
+          <span className="flex h-6 w-8 items-center justify-center rounded-sm text-[10px] font-black tracking-widest text-white" style={{ backgroundColor: "#0b2a4a" }}>04</span>
+          <h2 className="text-[12px] uppercase font-extrabold tracking-[0.16em]" style={{ color: "#0b2a4a" }}>Accesos y contraseñas</h2>
+          <span className="h-px flex-1" style={{ background: "linear-gradient(90deg, #D9B86B, transparent)" }} />
+        </div>
+        <div className="bg-white rounded-md p-3 border border-slate-300/80 shadow-[0_1px_4px_rgba(11,42,74,0.10)] flex flex-wrap items-center gap-2">
           <div className="relative flex-1 min-w-[240px]">
             <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-stone-400" />
             <input
@@ -1161,14 +1208,14 @@ export function GestionAccesos({ user, onGoOrquestador }: GestionAccesosProps) {
               value={search}
               onChange={(e) => setSearch(e.target.value)}
               placeholder="Buscar por email o nombre..."
-              className="w-full h-10 pl-10 pr-4 rounded-lg bg-stone-100 border border-stone-200 focus:bg-white focus:border-amber-400 focus:ring-2 focus:ring-amber-100 transition-all text-sm"
+              className="w-full h-10 pl-10 pr-4 rounded-md bg-white border border-slate-300 focus:border-[#155789] focus:ring-2 focus:ring-[#155789]/20 focus:outline-none transition-all text-sm"
             />
           </div>
 
           <select
             value={filtroRol}
             onChange={(e) => setFiltroRol(e.target.value)}
-            className="h-10 px-3 rounded-lg bg-stone-100 border border-stone-200 text-sm font-medium focus:outline-none"
+            className="h-10 px-3 rounded-md bg-white border border-slate-300 text-sm font-semibold text-slate-700 focus:border-[#155789] focus:ring-2 focus:ring-[#155789]/20 focus:outline-none"
           >
             <option value="todos">TODOS</option>
             <option value="supremo_admin">SUPREMO ADMIN</option>
@@ -1184,7 +1231,7 @@ export function GestionAccesos({ user, onGoOrquestador }: GestionAccesosProps) {
           <select
             value={filtroSucursal}
             onChange={(e) => setFiltroSucursal(e.target.value)}
-            className="h-10 px-3 rounded-lg bg-stone-100 border border-stone-200 text-sm font-medium focus:outline-none"
+            className="h-10 px-3 rounded-md bg-white border border-slate-300 text-sm font-semibold text-slate-700 focus:border-[#155789] focus:ring-2 focus:ring-[#155789]/20 focus:outline-none"
             title="Filtrar por sucursal"
           >
             <option value="todas">TODAS LAS SUCURSALES</option>
@@ -1213,7 +1260,7 @@ export function GestionAccesos({ user, onGoOrquestador }: GestionAccesosProps) {
 
           <button
             onClick={descargarListado}
-            className="h-10 px-3 rounded-lg font-medium text-xs sm:text-sm flex items-center gap-2 bg-stone-900 text-white hover:bg-stone-800 transition-colors"
+            className="h-10 px-3 rounded-md font-bold text-xs sm:text-sm flex items-center gap-2 text-white transition-colors hover:brightness-125" style={{ backgroundColor: "#0b2a4a" }}
           >
             <Download className="h-4 w-4" />
             <span className="hidden sm:inline">DESCARGAR LISTADO TXT</span>
@@ -1260,7 +1307,7 @@ export function GestionAccesos({ user, onGoOrquestador }: GestionAccesosProps) {
               que ya existía en el sistema (el POST solo deja al SUPREMO). */}
           <button
             onClick={() => setCrearOpen(true)}
-            className="h-10 px-3 rounded-lg font-medium text-xs sm:text-sm flex items-center gap-2 bg-green-600 text-white hover:bg-green-700 transition-colors shadow-sm"
+            className="h-10 px-3 rounded-md font-bold text-xs sm:text-sm flex items-center gap-2 bg-green-600 text-white hover:bg-green-700 transition-colors shadow-sm"
             title="Crear un usuario nuevo"
           >
             <UserPlus className="h-4 w-4" />
@@ -1280,11 +1327,11 @@ export function GestionAccesos({ user, onGoOrquestador }: GestionAccesosProps) {
         </div>
 
         {/* Tabla de usuarios */}
-        <div className="bg-white rounded-xl border border-stone-200 shadow-sm overflow-hidden">
+        <div className="bg-white rounded-md border border-slate-300/80 shadow-[0_1px_4px_rgba(11,42,74,0.10)] overflow-hidden">
           <div className="overflow-x-auto">
             <table className="w-full text-sm">
               <thead>
-                <tr style={{ backgroundColor: "#155789" }} className="text-white">
+                <tr style={{ background: "linear-gradient(90deg, #0b2a4a 0%, #155789 100%)", borderBottom: "3px solid #D9B86B" }} className="text-white">
                   <th className="text-left px-3 py-3 font-semibold text-[11px] uppercase tracking-wider">Usuario</th>
                   <th className="text-left px-3 py-3 font-semibold text-[11px] uppercase tracking-wider">Nombre</th>
                   {/* SECTOR (planilla FUN.VIZA) con el TIPO DE USUARIO al lado
@@ -1324,7 +1371,7 @@ export function GestionAccesos({ user, onGoOrquestador }: GestionAccesosProps) {
                       return (
                         <tr
                           key={fila.key}
-                          style={{ backgroundColor: "rgba(217, 184, 107, 0.16)", borderBottom: "1px solid #e5d9bd" }}
+                          style={{ backgroundColor: "rgba(217, 184, 107, 0.20)", borderBottom: "1px solid #d9c48f", boxShadow: "inset 4px 0 0 #155789" }}
                         >
                           <td colSpan={9} className="px-3 py-2">
                             <div className="flex items-center gap-2">
@@ -1356,7 +1403,7 @@ export function GestionAccesos({ user, onGoOrquestador }: GestionAccesosProps) {
                     return (
                       <tr
                         key={fila.key}
-                        className={destacado ? "viza-row-highlight" : fila.zebra % 2 === 0 ? "bg-white" : "bg-stone-50/60"}
+                        className={destacado ? "viza-row-highlight" : fila.zebra % 2 === 0 ? "bg-white hover:bg-slate-50" : "bg-slate-50/70 hover:bg-slate-100/70"}
                         style={{ borderBottom: "1px solid #f1f5f9" }}
                         data-usuario-id={u.id}
                       >

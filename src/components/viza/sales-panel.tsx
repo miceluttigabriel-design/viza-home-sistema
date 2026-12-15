@@ -1394,10 +1394,10 @@ export function SalesPanel({ user, onGoAdmin, onGoGestion, isSupremo, onGoBase, 
                 onClick={onGoGestion}
                 className="h-9 px-3 rounded-xl font-bold text-[10px] sm:text-[11px] flex items-center justify-center whitespace-nowrap transition-colors shadow-sm hover:brightness-110 shrink-0 order-4"
                 style={{ background: `linear-gradient(135deg, ${DORADO_OSCURO} 0%, ${DORADO} 100%)`, color: AZUL_OSCURO }}
-                title="Gestión de Accesos y Contraseñas"
-                aria-label="Gestión de Accesos y Contraseñas"
+                title="Gestion Operativa"
+                aria-label="Gestion Operativa"
               >
-                GESTIÓN DE ACCESOS
+                GESTION OPERATIVA
               </button>
             )}
             {/* Task 91 (mudanza visual): ORQUESTADOR — solo supremo (la prop
