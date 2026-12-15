@@ -1,6 +1,6 @@
 "use client";
 
-import { Sofa, Zap, Bike, Search, ShoppingCart, Sparkles } from "lucide-react";
+import { Sofa, Zap, Bike, Search, ShoppingCart, Home } from "lucide-react";
 import { useCartStore } from "@/store/cart";
 
 interface HeaderProps {
@@ -19,7 +19,7 @@ export function Header({ search, setSearch, onOpenCart }: HeaderProps) {
         <div className="flex items-center justify-between gap-4 py-3">
           <div className="flex items-center gap-3">
             <div className="h-11 w-11 rounded-xl bg-gradient-to-br from-amber-500 via-rose-500 to-rose-600 flex items-center justify-center shadow-md shadow-rose-200">
-              <Sparkles className="h-6 w-6 text-white" strokeWidth={2.4} />
+              <Home className="h-6 w-6 text-white" strokeWidth={2.4} />
             </div>
             <div>
               <h1 className="font-bold text-xl text-stone-900 leading-none tracking-tight">

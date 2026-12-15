@@ -13,7 +13,6 @@ import {
   Calculator,
   CheckCircle2,
   AlertTriangle,
-  Sparkles,
   Info,
   Gift,
 } from "lucide-react";
