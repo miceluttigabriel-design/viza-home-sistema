@@ -31,13 +31,18 @@
 //
 // POST /api/pedido-especial/catalogo  { tipo: "..." }
 //   CREA un tipo de producto nuevo (el dueño: opción de crear cuando no
-//   está catalogado). Pueden todos los usuarios logueados MENOS los de
-//   solo consulta. Devuelve { tipo, yaExistia }.
+//   está catalogado). El tipo va a la tabla PedidoEspecialTipo, NO a la
+//   Base de productos. Pueden todos los usuarios logueados, incluidos
+//   ESPECIAL, ADMIN y VIP: ellos son "solo lectura" DE LA BASE, pero en
+//   el Pedido Especial gestionan (ven todo, aprueban, generan la orden),
+//   así que esa traba no los puede dejar afuera de crear un tipo.
+//   Devuelve { tipo, yaExistia }.
 import { NextResponse } from "next/server";
 import { getServerSession } from "next-auth";
 import { authOptions } from "@/lib/auth";
 import { db } from "@/lib/db";
 import { esEmailSoloLectura } from "@/lib/usuarios-consulta";
+import { puedeGestionarPedidosEspeciales } from "@/lib/encargados-sucursal";
 import { mapaPorcentajesDeLaBase } from "@/lib/pedido-especial-porcentajes";
 import {
   listarTiposExtra,
@@ -143,7 +148,15 @@ export async function POST(req: Request) {
     const session = await getServerSession(authOptions);
     if (!session) return NextResponse.json({ error: "No autorizado" }, { status: 401 });
     const email = (session.user?.email || "").trim().toLowerCase();
-    if (esEmailSoloLectura(email)) {
+    const role = (session.user as any)?.role;
+    // ESPECIAL (encargados), ADMIN y VIP son "solo lectura" de la Base,
+    // pero gestionan el Pedido Especial: crear un tipo no toca la Base,
+    // así que esa traba no aplica para ellos. Solo queda afuera un
+    // usuario de solo consulta que no gestione pedidos especiales.
+    if (
+      esEmailSoloLectura(email, role) &&
+      !puedeGestionarPedidosEspeciales(email, role)
+    ) {
       return NextResponse.json(
         { error: "Tu usuario es de solo consulta: no puede crear tipos de producto." },
         { status: 403 }

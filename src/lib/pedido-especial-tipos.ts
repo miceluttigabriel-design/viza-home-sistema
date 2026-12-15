@@ -89,9 +89,10 @@ export async function listarTiposExtra(): Promise<string[]> {
 }
 
 // ─── CREAR un tipo de producto nuevo ───
-// Lo puede hacer cualquier usuario logueado que no sea de solo consulta
-// (lo valida la API): el dueño quiere que EL VENDEDOR pueda crear el
-// tipo desde la pantalla cuando no está catalogado.
+// Lo puede hacer cualquier usuario logueado, incluidos ESPECIAL, ADMIN
+// y VIP (lo valida la API; su "solo lectura" es de la Base, no de acá):
+// el dueño quiere que EL VENDEDOR pueda crear el tipo desde la pantalla
+// cuando no está catalogado.
 // Devuelve { ok, nombre } o { ok: false, error, status }.
 export type ResultadoTipoExtra =
   | { ok: true; nombre: string; yaExistia: boolean }
