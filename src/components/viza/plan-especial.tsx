@@ -18,6 +18,7 @@ import {
   Plus,
   Filter,
   Maximize2,
+  Building2,
   ArrowLeft,
   X,
 } from "lucide-react";
@@ -43,6 +44,7 @@ import { formatPYG } from "@/lib/format";
 import { esProductoAire } from "@/lib/margen-mayorista";
 import { valorBasePlanEstandar } from "@/lib/entrega-inicial";
 import { ClientePicker } from "./cliente-picker";
+import { BaseProveedoresPantallaCompleta } from "./base-proveedores";
 
 // === PEDIDO ESPECIAL (Task 113, pedido del dueño) ===
 // Pantalla del VENDEDOR dentro del panel del cotizador:
@@ -637,6 +639,8 @@ export function PlanEspecial({
   // Plan Pedido Especial: en la pantalla del plan queda solo un acceso
   // compacto con el botón ABRIR HISTORIAL.
   const [historialAbierto, setHistorialAbierto] = useState(false);
+  // BASE DE PROVEEDORES a pantalla completa (solo consulta, por ahora).
+  const [proveedoresAbierto, setProveedoresAbierto] = useState(false);
   // Task 113 v6 (pedido del dueño): FILTRO POR SUCURSAL del historial.
   // El encargado/admin ve TODAS las sucursales; el filtro ("para que el
   // pueda ver apenas en su sucursal también para facilitar") arranca en
@@ -1776,6 +1780,18 @@ export function PlanEspecial({
             : `${historial.length} presupuesto${historial.length !== 1 ? "s" : ""} · ${aprobados} aprobado${aprobados !== 1 ? "s" : ""} · ${verificados} verificado${verificados !== 1 ? "s" : ""}`}
         </p>
       </div>
+      <div className="flex flex-wrap items-center gap-2.5 shrink-0">
+      <button
+        type="button"
+        onClick={() => setProveedoresAbierto(true)}
+        className="h-11 px-5 rounded-[9px] font-extrabold text-xs flex items-center gap-2 border transition-all hover:bg-white/20 shrink-0"
+        style={{ backgroundColor: "rgba(255,255,255,0.10)", color: "#fff", borderColor: "rgba(217,184,107,0.75)" }}
+        title="Abrir la base de proveedores a pantalla completa (solo consulta)"
+      >
+        <Building2 className="h-4 w-4" style={{ color: DORADO_CLARO }} />
+        BASE DE PROVEEDORES
+        <Maximize2 className="h-3.5 w-3.5" />
+      </button>
       <button
         onClick={() => setHistorialAbierto(true)}
         className="h-11 px-5 rounded-[9px] font-extrabold text-xs flex items-center gap-2 border transition-all hover:brightness-105 shrink-0"
@@ -1786,6 +1802,7 @@ export function PlanEspecial({
         ABRIR HISTORIAL
         <Maximize2 className="h-3.5 w-3.5" />
       </button>
+      </div>
     </section>
   );
 
@@ -2892,6 +2909,12 @@ export function PlanEspecial({
       {/* ═══ HISTORIAL A PANTALLA COMPLETA ═══
           Área propia y compacta dentro del Plan Pedido Especial. */}
       {historialPantallaCompleta}
+
+      {/* ═══ BASE DE PROVEEDORES A PANTALLA COMPLETA (solo consulta) ═══ */}
+      <BaseProveedoresPantallaCompleta
+        abierto={proveedoresAbierto}
+        onCerrar={() => setProveedoresAbierto(false)}
+      />
 
       {/* ═══ MODAL ID CTR (Task 113 v5, pedido del dueño) ═══
           "para marcar como aprobado quiero que agregue un campo
