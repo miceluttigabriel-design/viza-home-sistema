@@ -48,6 +48,9 @@ export const USUARIOS_VIP: Record<string, string> = {
   "juliane@viza.com.py": "CENTRAL",
   "julianamoleiro@viza.com.py": "CENTRAL",
   "juliozago@viza.com.py": "CENTRAL",
+  // REDES SOCIALES — VIVIAN MAITE BENITEZ ALVAREZ (pedido del dueño
+  // 2026-12-18: VIP como Arthur y Aldo, visualiza la Base solo lectura)
+  "viza.redes@viza.com.py": "CENTRAL",
 };
 
 // ─── ¿Es VIP? (Task 165) ───────────────────────────────────────────────────

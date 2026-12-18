@@ -29,6 +29,8 @@ export const EMAILS_SOLO_LECTURA_BASE: string[] = [
   "juliane@viza.com.py",
   "julianamoleiro@viza.com.py",
   "juliozago@viza.com.py",
+  // VIP REDES SOCIALES — Vivian Maite Benitez Alvarez (2026-12-18)
+  "viza.redes@viza.com.py",
 ];
 
 // Devuelve true si el email recibido es un usuario de consulta (solo lectura).
