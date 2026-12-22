@@ -13,6 +13,10 @@ import { guardarStockPorSucursal, type GuardarSaldosResultado } from "@/lib/stoc
 import { registrarImportacionStock } from "@/lib/stock-import-log"; // Task 105
 import { esCodigoBajoSinSaldo } from "@/lib/regla-codigo-saldo";
 import { eliminarQuemaDescontinuadoSinStock } from "@/lib/regla-quema-descontinuado";
+import {
+  leerEliminadosPorEtiqueta,
+  olvidarEliminadosPorEtiqueta,
+} from "@/lib/productos-eliminados-etiqueta";
 import { Prisma } from "@prisma/client";
 import {
   computeDbMarginStats,
@@ -276,7 +280,7 @@ function recalculateFull(p: any, tasas: TasasCambio = TASAS_DEFAULT): void {
 // lee ese campo (SOLO LECTURA) como tasa de interés mensual y la planilla de
 // inventario no lo trae.
 function buildNuevoProduct(
-  n: { sku: string; name: string | null; referencia: string | null; subGrupo: string | null; proveedor?: string | null; marca?: string | null; stock: number; costProd: number | null },
+  n: { sku: string; name: string | null; referencia: string | null; subGrupo: string | null; proveedor?: string | null; marca?: string | null; stock: number; costProd: number | null; etiquetaColor?: string | null },
   stats: MarginStats | null,
   safraStats?: SafraStats | null,
   tasas?: TasasCambio
@@ -293,6 +297,9 @@ function buildNuevoProduct(
     marca: n.marca?.trim() || null,
     stock: n.stock,
     costProd: n.costProd,
+    // Eliminado por etiqueta que volvió con saldo: nace con su etiqueta
+    // original (DESCONTINUADO/QUEMA STOCK/VIZA LIQUIDA), no como nuevo.
+    etiquetaColor: n.etiquetaColor ?? null,
     showInCatalog: false,
     brand: null,
     category: n.subGrupo,
@@ -396,11 +403,33 @@ export async function POST(req: NextRequest) {
         costProd: a.costoNuevo ?? null,
       }));
     const todosLosNuevos = [...trulyNewFromNuevos, ...trulyNewFromActualizados];
+    // ─── MEMORIA DE ELIMINADOS POR ETIQUETA (2026-12-22) ───
+    // Código eliminado por DESCONTINUADO/QUEMA STOCK/VIZA LIQUIDA con
+    // saldo cero NO vuelve a la Base en la importación (antes se
+    // recreaba como producto nuevo sin etiqueta). Si la planilla lo
+    // trae con saldo POSITIVO, vuelve CON su etiqueta original.
+    const eliminadosEtiqueta = await leerEliminadosPorEtiqueta();
+    const bloqueadosEtiqueta = todosLosNuevos.filter(
+      (n) => eliminadosEtiqueta.has(n.sku) && n.stock <= 0
+    );
+    const omitidosEliminadosEtiqueta = bloqueadosEtiqueta.length;
+    const skusBloqueadosEtiqueta = new Set(
+      bloqueadosEtiqueta.map((n) => n.sku)
+    );
+    const restauradosEtiqueta = todosLosNuevos.filter(
+      (n) => eliminadosEtiqueta.has(n.sku) && n.stock > 0
+    );
+    for (const n of restauradosEtiqueta) {
+      (n as { etiquetaColor?: string | null }).etiquetaColor =
+        eliminadosEtiqueta.get(n.sku)?.etiquetaColor ?? null;
+    }
     const omitidos = todosLosNuevos.filter((n) =>
       esCodigoBajoSinSaldo(n.sku, n.stock)
     ).length;
     const trulyNew = todosLosNuevos.filter(
-      (n) => !esCodigoBajoSinSaldo(n.sku, n.stock)
+      (n) =>
+        !esCodigoBajoSinSaldo(n.sku, n.stock) &&
+        !skusBloqueadosEtiqueta.has(n.sku)
     );
 
     // Items que ya existen → SOLO costo (COSTO GS) + stock (REGLA DE ORO del
@@ -873,6 +902,14 @@ export async function POST(req: NextRequest) {
       }
     }
 
+    // Los restaurados con saldo ya están de vuelta en la Base con su
+    // etiqueta: salen de la memoria de eliminados.
+    if (restauradosEtiqueta.length > 0) {
+      await olvidarEliminadosPorEtiqueta(
+        restauradosEtiqueta.map((n) => n.sku)
+      );
+    }
+
     // ─── Task 105 (pedido del dueño): dejar constancia de la importación
     // para el mini cuadrito del panel de ventas ("cada vez que actualize
     // nuestro stock el ya se entera cuando fue nuestra ultima actualizacion").
@@ -909,6 +946,9 @@ export async function POST(req: NextRequest) {
       puestosEnCero,
       huerfanosCount,
       omitidos,
+      // Códigos eliminados por etiqueta que la planilla traía con saldo
+      // cero y NO volvieron a la Base.
+      omitidosEliminadosEtiqueta,
       // Task 157: códigos existentes a los que se les completó proveedor/marca
       // (solo cuando el campo estaba vacío; nunca pisa datos cargados).
       proveedorMarcaCompletados,

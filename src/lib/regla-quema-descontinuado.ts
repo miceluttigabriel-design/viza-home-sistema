@@ -1,5 +1,6 @@
 import { db } from "@/lib/db";
 import { leerEtiquetasCreadas } from "@/lib/etiquetas";
+import { registrarEliminadosPorEtiqueta } from "@/lib/productos-eliminados-etiqueta";
 
 // ═══════════════════════════════════════════════════════════════════════════
 // REGLA DEL DUEÑO — QUEMA STOCK / DESCONTINUADO con saldo CERO se ELIMINA
@@ -41,6 +42,9 @@ const NOMBRES_QUEMA_DESCONTINUADO = new Set([
   "DESCONTINUADO",
   "QUEMA STOCK",
   "QUEMA DE STOCK",
+  // 2026-12-22 (pedido del dueño, imagen de las 3 etiquetas): VIZA
+  // LIQUIDA sigue la misma regla — saldo cero, fuera de la Base.
+  "VIZA LIQUIDA",
 ]);
 
 // ¿El nombre de una etiqueta creada es QUEMA STOCK / DESCONTINUADO?
@@ -51,6 +55,8 @@ export function esNombreQuemaODescontinuado(
   const n = String(nombre ?? "")
     .trim()
     .toUpperCase()
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
     .replace(/\s+/g, " ");
   return NOMBRES_QUEMA_DESCONTINUADO.has(n);
 }
@@ -99,7 +105,7 @@ export async function eliminarQuemaDescontinuadoSinStock(
         etiquetaColor: { in: etiquetaIds },
         stock: { lte: 0 },
       },
-      select: { id: true, sku: true },
+      select: { id: true, sku: true, name: true, etiquetaColor: true },
     });
     if (candidatos.length === 0) return vacio;
     const idsCandidatos = candidatos.map((p) => p.id);
@@ -178,6 +184,17 @@ export async function eliminarQuemaDescontinuadoSinStock(
       select: { id: true },
     });
     const idsQuedan = new Set(quedan.map((p) => p.id));
+    // MEMORIA (2026-12-22): anotar los eliminados con su etiqueta para
+    // que la importación de stock no los recree con saldo cero.
+    await registrarEliminadosPorEtiqueta(
+      candidatos
+        .filter((p) => !idsQuedan.has(p.id))
+        .map((p) => ({
+          sku: p.sku,
+          etiquetaColor: p.etiquetaColor,
+          nombre: p.name,
+        }))
+    );
     return {
       eliminados: resultado.count,
       eliminadosIds: idsABorrar.filter((id) => !idsQuedan.has(id)),

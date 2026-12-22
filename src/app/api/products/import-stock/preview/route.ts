@@ -5,6 +5,7 @@ import { authOptions } from "@/lib/auth";
 import { leerProductosProtegidos } from "@/lib/costo-editado";
 import { normalizarSucursal } from "@/lib/stock-sucursal";
 import { esCodigoBajoSinSaldo } from "@/lib/regla-codigo-saldo";
+import { leerEliminadosPorEtiqueta } from "@/lib/productos-eliminados-etiqueta";
 import ExcelJS from "exceljs";
 import {
   computeDbMarginStats,
@@ -485,8 +486,14 @@ export async function POST(req: NextRequest) {
     // que el JSON crezca sin sentido: con el inventario COMPLETO son ~22.000
     // códigos y el request superaba el límite de Vercel (HTTP 413). Se quitan
     // acá y se informan como `omitidosCount`.
+    // Eliminados por etiqueta (DESCONTINUADO/QUEMA STOCK/VIZA LIQUIDA)
+    // con saldo cero tampoco vuelven: se omiten acá para que el preview
+    // cuente lo mismo que el apply va a crear.
+    const eliminadosEtiqueta = await leerEliminadosPorEtiqueta();
     const nuevosUtiles = nuevos.filter(
-      (n) => !esCodigoBajoSinSaldo(n.sku, n.stock)
+      (n) =>
+        !esCodigoBajoSinSaldo(n.sku, n.stock) &&
+        !(eliminadosEtiqueta.has(n.sku) && n.stock <= 0)
     );
     const omitidosCount = nuevos.length - nuevosUtiles.length;
 

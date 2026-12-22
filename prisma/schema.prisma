@@ -317,6 +317,21 @@ model Etiqueta {
   updatedAt DateTime @updatedAt
 }
 
+// ─── MEMORIA DE ELIMINADOS POR ETIQUETA (2026-12-22) ───
+// Código eliminado de la Base por DESCONTINUADO/QUEMA STOCK/VIZA LIQUIDA
+// con saldo cero: queda anotado para que la importación de stock NO lo
+// recree con saldo cero (antes volvía como producto nuevo sin etiqueta).
+// Si vuelve con saldo positivo se recrea con su etiqueta y sale de acá.
+// Tabla auto-gestionada: se crea sola la primera vez que se usa.
+model ProductoEliminadoEtiqueta {
+  id            String   @id @default(cuid())
+  sku           String   @unique
+  etiquetaColor String
+  nombre        String   @default("")
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+}
+
 // ─── SUCURSAL ASIGNADA A CADA USUARIO (CRM · ranking) ───
 // Una fila por usuario (clave = email) con la sucursal que le asigna el
 // admin. La usa el CRM: ranking de presupuestos emitidos por usuario,
