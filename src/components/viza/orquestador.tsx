@@ -27,6 +27,7 @@ import { signOut } from "next-auth/react";
 import { accesosDeUsuario } from "@/lib/acceso-modulos";
 import { CambiarContrasena } from "@/components/viza/cambiar-contrasena";
 import { ESQUINA_TL, ESQUINA_TR, ESQUINA_BL, ESQUINA_BR } from "@/components/viza/navidad-esquinas";
+import { CARTEL_NAVIDAD_ANCHO } from "@/components/viza/navidad-cartel";
 
 const SUCURSALES_CUADROS = ["NUEVA ESPERANZA", "KATUETE", "LA PALOMA", "SALTOS DEL GUAIRA"] as const;
 
