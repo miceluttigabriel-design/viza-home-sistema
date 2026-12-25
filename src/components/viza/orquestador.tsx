@@ -47,7 +47,7 @@ const COPOS = Array.from({ length: 150 }, (_, i) => {
   const semilla = (i * 2654435761) % 1000;
   return {
     left: (semilla % 100) + ((i * 37) % 10) / 10,
-    size: 3 + (semilla % 6),
+    size: 4 + (semilla % 7),
     dur: 7 + (semilla % 9),
     delay: -((semilla % 140) / 10),
     sway: 18 + (semilla % 42),
@@ -57,7 +57,7 @@ const COPOS = Array.from({ length: 150 }, (_, i) => {
 
 function NieveNavidad() {
   return (
-    <div className="pointer-events-none absolute inset-0 overflow-hidden z-30" aria-hidden="true">
+    <div className="pointer-events-none fixed inset-0 overflow-hidden z-50" aria-hidden="true">
       <style>{`
         @keyframes viza-nieve-cae {
           0% { transform: translate3d(0, -6vh, 0); }
@@ -74,9 +74,6 @@ function NieveNavidad() {
           background: radial-gradient(circle, #ffffff 0%, rgba(255,255,255,0.55) 60%, transparent 100%);
           animation: viza-nieve-cae linear infinite;
           will-change: transform;
-        }
-        @media (prefers-reduced-motion: reduce) {
-          .viza-copo { animation: none; display: none; }
         }
       `}</style>
       {COPOS.map((c, i) => (
@@ -805,6 +802,13 @@ function CartelNavidad({ cartel, botones, className, style }: { cartel: typeof C
         }}
       />
 
+
+      {/* fundido verde sobre los adornos superiores del cartel: el marco
+          de las esquinas de la pantalla es el que se ve, como abajo */}
+      <div className="pointer-events-none absolute left-0 top-0 h-[34%] w-[19%]" aria-hidden="true"
+        style={{ background: "radial-gradient(90% 90% at 30% 25%, #0a2a16 55%, transparent 100%)" }} />
+      <div className="pointer-events-none absolute right-0 top-0 h-[34%] w-[19%]" aria-hidden="true"
+        style={{ background: "radial-gradient(90% 90% at 70% 25%, #0a2a16 55%, transparent 100%)" }} />
       {/* lineas de conexion animadas: modulos -> sucursales (estelas doradas) */}
       <svg
         className="pointer-events-none absolute inset-0 h-full w-full"
@@ -826,10 +830,10 @@ function CartelNavidad({ cartel, botones, className, style }: { cartel: typeof C
           const d = `M 430 ${y1} C 800 ${y1 + 130}, 1180 ${y2 + 150}, 1490 ${y2}`;
           return (
             <g key={i}>
-              <path d={d} fill="none" stroke="url(#estelaDorada)" strokeWidth="3" strokeLinecap="round" strokeDasharray="2 14" opacity="0.9">
+              <path d={d} fill="none" stroke="#f3d68a" strokeWidth="4" strokeLinecap="round" strokeDasharray="10 12" opacity="0.55">
                 <animate attributeName="stroke-dashoffset" from="160" to="0" dur="5s" repeatCount="indefinite" />
               </path>
-              <circle r="6" fill="#fde68a">
+              <circle r="8" fill="#fde68a">
                 <animateMotion dur={`${4.5 + i}s`} repeatCount="indefinite" path={d} />
                 <animate attributeName="opacity" values="0;1;1;0" keyTimes="0;0.12;0.88;1" dur={`${4.5 + i}s`} repeatCount="indefinite" />
               </circle>
@@ -954,7 +958,7 @@ export function Orquestador({ user, isSupremo: isSupremoProp, onGoBase, onGoSale
                   aria-hidden="true"
                   style={{ background: "radial-gradient(120% 90% at 50% 45%, transparent 55%, rgba(2,11,6,0.55) 100%)" }}
                 />
-                <MarcoNavidad soloAbajo />
+                <MarcoNavidad />
                 <NieveNavidad />
               </>
             );
