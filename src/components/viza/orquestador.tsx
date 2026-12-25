@@ -230,8 +230,8 @@ function MarcoNavidad() {
   // de la foto con el fondo de la pantalla.
   const base = "pointer-events-none absolute z-20 w-[200px] sm:w-[290px] select-none";
   const mascara = (dir: string): CSSProperties => ({
-    WebkitMaskImage: `radial-gradient(120% 120% at ${dir}, black 55%, transparent 98%)`,
-    maskImage: `radial-gradient(120% 120% at ${dir}, black 55%, transparent 98%)`,
+    WebkitMaskImage: `radial-gradient(120% 120% at ${dir}, black 34%, transparent 92%)`,
+    maskImage: `radial-gradient(120% 120% at ${dir}, black 34%, transparent 92%)`,
   });
   return (
     <div className="pointer-events-none fixed inset-0 z-20 overflow-hidden" aria-hidden="true">
@@ -518,7 +518,7 @@ function DistriCard() {
   return (
     <Tarjeta
       icon={<Network className="h-5 w-5" style={{ color: "#b91c1c" }} />}
-      titulo="DEPARTAMENTO DISTRIBUCIÓN/LOGÍSTICA"
+      titulo={<span className="text-[11px] leading-tight">DEPARTAMENTO DISTRIBUCIÓN/LOGÍSTICA</span>}
       bloqueado
       desarrollo
       hint="Módulo en desarrollo — sin acceso para ningún usuario"
