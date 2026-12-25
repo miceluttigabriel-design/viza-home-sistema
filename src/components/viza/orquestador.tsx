@@ -911,6 +911,15 @@ export function Orquestador({ user, isSupremo: isSupremoProp, onGoBase, onGoSale
                 {/* entra entera: limitada por el ancho y por el alto libre bajo la barra */}
                 <CartelNavidad cartel={CARTEL_ANCHO} botones={botones} className="hidden lg:block" style={{ width: "min(100%, calc((100dvh - 92px) * 2.06))" }} />
                 <CartelNavidad cartel={CARTEL_ALTO} botones={botones} className="w-full max-w-[1000px] lg:hidden" />
+                {/* marco de pino equilibrado en las 4 esquinas + nieve cayendo,
+                    como la preview aprobada; la vineta suaviza las uniones */}
+                <div
+                  className="pointer-events-none fixed inset-0 z-10"
+                  aria-hidden="true"
+                  style={{ background: "radial-gradient(120% 90% at 50% 45%, transparent 55%, rgba(2,11,6,0.55) 100%)" }}
+                />
+                <MarcoNavidad />
+                <NieveNavidad />
               </>
             );
           })()
