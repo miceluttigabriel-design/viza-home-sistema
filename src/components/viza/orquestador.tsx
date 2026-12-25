@@ -784,7 +784,7 @@ type BotonCartel = { nombre: string; onClick?: () => void };
 const CARTEL_ANCHO = { src: CARTEL_NAVIDAD_ANCHO, w: 2060, h: 998, x: 88, ys: [335, 505, 660, 820] };
 const CARTEL_ALTO = { src: "/orquestador/navidad-cartel.webp", w: 1173, h: 1466, x: 44, ys: [425, 590, 755, 918] };
 
-function CartelNavidad({ cartel, botones, className, style }: { cartel: typeof CARTEL_ANCHO; botones: BotonCartel[]; className: string; style?: CSSProperties }) {
+function CartelNavidad({ cartel, botones, className, style, llenar = false }: { cartel: typeof CARTEL_ANCHO; botones: BotonCartel[]; className: string; style?: CSSProperties; llenar?: boolean }) {
   return (
     <div className={`relative ${className}`} style={style}>
       <img
@@ -793,17 +793,27 @@ function CartelNavidad({ cartel, botones, className, style }: { cartel: typeof C
         width={cartel.w}
         height={cartel.h}
         fetchPriority="high"
-        className="block w-full h-auto"
+        className={llenar ? "block h-full w-full object-fill" : "block w-full h-auto"}
         // realce suave de calidad del cartel
         // (contraste/color, sin deformar la imagen)
         style={{
-          WebkitMaskImage: "linear-gradient(90deg, transparent 0, black 2.5%, black 97.5%, transparent 100%)",
-          maskImage: "linear-gradient(90deg, transparent 0, black 2.5%, black 97.5%, transparent 100%)",
           filter: "contrast(1.04) saturate(1.07) brightness(1.02)",
         }}
       />
 
 
+
+      {llenar && (
+        <div
+          className="pointer-events-none absolute left-1/2 -translate-x-1/2 rounded-md border border-amber-200/70 px-5 py-1.5 text-center shadow-[0_4px_18px_rgba(0,0,0,0.55)]"
+          style={{ bottom: "1.6%", background: "linear-gradient(180deg,#d9a441 0%,#b97e1e 55%,#96650f 100%)" }}
+          aria-hidden="true"
+        >
+          <span className="block text-[clamp(11px,1.05vw,17px)] font-bold uppercase tracking-[0.14em] text-amber-50" style={{ textShadow: "0 1px 2px rgba(0,0,0,0.45)" }}>
+            Suc. Central + Salón
+          </span>
+        </div>
+      )}
       {botones.map((b, i) => (
         <button
           key={b.nombre}
@@ -912,7 +922,7 @@ export function Orquestador({ user, isSupremo: isSupremoProp, onGoBase, onGoSale
             return (
               <>
                 {/* entra entera: limitada por el ancho y por el alto libre bajo la barra */}
-                <CartelNavidad cartel={CARTEL_ANCHO} botones={botones} className="hidden lg:block" style={{ width: "min(100%, calc((100dvh - 66px) * 2.064))" }} />
+                <CartelNavidad cartel={CARTEL_ANCHO} botones={botones} llenar className="hidden lg:block" style={{ width: "100%", height: "calc(100dvh - 64px)" }} />
                 <CartelNavidad cartel={CARTEL_ALTO} botones={botones} className="w-full max-w-[1000px] lg:hidden" />
                 {/* marco de pino equilibrado en las 4 esquinas + nieve cayendo,
                     como la preview aprobada; la vineta suaviza las uniones */}
