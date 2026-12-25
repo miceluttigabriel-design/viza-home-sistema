@@ -22,7 +22,7 @@ import { Great_Vibes } from "next/font/google";
 const fuenteNavidad = Great_Vibes({ weight: "400", subsets: ["latin"] });
 const NavidadCtx = createContext(false);
 import type { CSSProperties, ReactNode } from "react";
-import { Database, Calculator, Network, BarChart3, Lock, Users, KeyRound, LogOut, Settings } from "lucide-react";
+import { Database, Calculator, Network, BarChart3, Lock, KeyRound, LogOut, Settings } from "lucide-react";
 import { signOut } from "next-auth/react";
 import { accesosDeUsuario } from "@/lib/acceso-modulos";
 import { CambiarContrasena } from "@/components/viza/cambiar-contrasena";
@@ -118,9 +118,8 @@ function TituloNavidad() {
   return (
     <div className="relative z-20 flex flex-col items-center text-center px-4 pt-1 pb-1 select-none">
       <p
-        className={`${fuenteNavidad.className} text-[58px] sm:text-[84px] leading-[1.25] !normal-case`}
+        className={`${fuenteNavidad.className} text-[58px] sm:text-[84px] leading-none`}
         style={{
-          textTransform: "none",
           background: "linear-gradient(180deg, #fff7e0 0%, #f6e3ac 35%, #e3c476 60%, #b89853 100%)",
           WebkitBackgroundClip: "text",
           backgroundClip: "text",
@@ -509,7 +508,7 @@ function CotizadorCard({ onClick }: { onClick: () => void }) {
 function CrmCard({ onClick }: { onClick: () => void }) {
   return (
     <Tarjeta
-      icon={esEpocaNavidad() ? <Users className="h-5 w-5" /> : <BarChart3 className="h-5 w-5" style={{ color: "#000" }} />}
+      icon={<BarChart3 className="h-5 w-5" style={{ color: "#000" }} />}
       titulo="CRM"
       onClick={onClick}
     />
@@ -532,7 +531,7 @@ function SucursalBanner({ nombre, navidad = false }: { nombre: string; navidad?:
     <div className="relative h-full w-full rounded-xl px-4 flex items-center justify-center text-center gap-2.5 select-none" style={BANNER_DORADO} title={`${nombre} — stock controlado por el Departamento Distribución/Logística`}>
       {navidad && <MonoNavidad className="absolute -top-3 -left-2 h-6 w-9 -rotate-12 drop-shadow" />}
       <div className="min-w-0">
-        <p className={`${navidad ? "text-[15px]" : "text-[12px]"} font-black leading-tight`} style={{ color: AZUL }}>SUCURSAL {nombre}</p>
+        <p className="text-[12px] font-black leading-tight" style={{ color: AZUL }}>SUCURSAL {nombre}</p>
         <p className="text-[9px] font-bold tracking-widest mt-0.5" style={{ color: AZUL_OSC }}>
           SHOWROOM + DEPÓSITO · PRÓXIMAMENTE
         </p>
@@ -674,21 +673,6 @@ function Linea({ d, t, ida = true }: { d: string; t: Estilo; ida?: boolean }) {
   );
 }
 
-// Estela dorada de Navidad: de la Casa Central a cada sucursal.
-function Estela({ d }: { d: string }) {
-  return (
-    <g fill="none" stroke="#f3d68a" strokeLinecap="round">
-      <path d={d} strokeWidth="14" strokeOpacity="0.35" filter="url(#glow)" />
-      {[-14, 0, 14].map((dx) => (
-        <path key={dx} d={d} transform={`translate(${dx} 0)`} strokeWidth={dx ? 1 : 2.2} strokeOpacity={dx ? 0.55 : 1} />
-      ))}
-      <path d={d} strokeWidth="5" strokeDasharray="0.1 22">
-        <animate attributeName="stroke-dashoffset" from="44" to="0" dur="2.4s" repeatCount="indefinite" />
-      </path>
-    </g>
-  );
-}
-
 // ─── Lienzo escalable ───
 const W = 1340;
 const H = 940;
@@ -721,7 +705,7 @@ const R = {
   sgBanner: { x: 990, y: 600, w: 300, h: 56 },
 };
 
-function Escenario({ children, alto = H }: { children: ReactNode; alto?: number }) {
+function Escenario({ children }: { children: ReactNode }) {
   const ref = useRef<HTMLDivElement>(null);
   const [escala, setEscala] = useState(1);
   useEffect(() => {
@@ -737,8 +721,8 @@ function Escenario({ children, alto = H }: { children: ReactNode; alto?: number 
     return () => ro.disconnect();
   }, []);
   return (
-    <div ref={ref} className="hidden lg:block w-full" style={{ height: alto * escala }}>
-      <div style={{ position: "relative", width: W, height: alto, transform: `scale(${escala})`, transformOrigin: "top left" }}>{children}</div>
+    <div ref={ref} className="hidden lg:block w-full" style={{ height: H * escala }}>
+      <div style={{ position: "relative", width: W, height: H, transform: `scale(${escala})`, transformOrigin: "top left" }}>{children}</div>
     </div>
   );
 }
@@ -752,12 +736,9 @@ function Conector({ color = DORADO }: { color?: string }) {
 // las sucursales del dibujo (rombo azul). Así queda "medio 3D", a escala y
 // apenas más grande que una sucursal: no un cartel gigante.
 const CENTRAL_W = 500;
-const CENTRAL_W_NAVIDAD = 700;
 // La foto mide 1200x335: se mantiene la proporción exacta para no deformarla.
 const CENTRAL_H = Math.round((CENTRAL_W * 335) / 1200); // 140
 function CasaCentral({ cx = 780, base = 450, navidad = false }: { cx?: number; base?: number; navidad?: boolean }) {
-  const ancho = navidad ? CENTRAL_W_NAVIDAD : CENTRAL_W;
-  const alto = Math.round((ancho * 335) / 1200);
   return (
     <g>
       {/* halo de luz en el piso */}
@@ -768,33 +749,55 @@ function CasaCentral({ cx = 780, base = 450, navidad = false }: { cx?: number; b
       {/* fachada real de Katuete (foto recortada, fondo transparente) */}
       <image
         href="/orquestador/central-viza-home.webp"
-        x={cx - ancho / 2}
-        y={base - alto}
-        width={ancho}
-        height={alto}
+        x={cx - CENTRAL_W / 2}
+        y={base - CENTRAL_H}
+        width={CENTRAL_W}
+        height={CENTRAL_H}
         preserveAspectRatio="xMidYMid meet"
       />
       {navidad && (
         <g aria-hidden="true">
           {/* nieve en el piso frente a la fachada */}
-          <ellipse cx={cx} cy={base + 16} rx={370} ry={26} fill="#ffffff" opacity="0.75" />
+          <ellipse cx={cx} cy={base + 16} rx={290} ry={26} fill="#ffffff" opacity="0.75" />
           {/* guirnalda de luces colgando sobre la fachada */}
           <GuirnaldaLuces
             r={3.6}
             puntos={Array.from({ length: 17 }, (_, i) => {
               const t = i / 16;
               return {
-                x: cx - 330 + t * 660,
-                y: base - alto + 4 + Math.sin(t * Math.PI) * 30,
+                x: cx - 230 + t * 460,
+                y: base - CENTRAL_H - 6 + Math.sin(t * Math.PI) * 26,
               };
             })}
           />
-          <CoronaNavidad x={cx} y={base - alto + 48} r={26} />
-          <ArbolNavidad x={cx - 385} y={base - 56} s={2.1} />
-          <ArbolNavidad x={cx + 385} y={base - 56} s={2.1} />
+          <CoronaNavidad x={cx} y={base - CENTRAL_H + 40} r={20} />
+          <ArbolNavidad x={cx - 285} y={base - 40} s={1.55} />
+          <ArbolNavidad x={cx + 285} y={base - 40} s={1.55} />
         </g>
       )}
     </g>
+  );
+}
+
+// Navidad: la pantalla ES el cartel aprobado por el dueño, con un botón
+// transparente sobre cada módulo (posiciones en px del cartel de 1173x1466).
+function CartelNavidad({ botones }: { botones: { nombre: string; y: number; onClick?: () => void }[] }) {
+  return (
+    <div className="relative w-full max-w-[1000px]">
+      <img src="/orquestador/navidad-cartel.webp" alt="Feliz Natal, equipe Viza Home" width={1173} height={1466} className="block w-full h-auto" />
+      {botones.map((b) => (
+        <button
+          key={b.nombre}
+          type="button"
+          aria-label={b.nombre}
+          title={b.nombre}
+          onClick={b.onClick}
+          disabled={!b.onClick}
+          className="absolute rounded-2xl transition-shadow enabled:cursor-pointer enabled:hover:shadow-[0_0_28px_rgba(243,214,138,0.8)] focus-visible:outline-2 focus-visible:outline-amber-200"
+          style={{ left: `${(44 / 1173) * 100}%`, width: `${(326 / 1173) * 100}%`, top: `${(b.y / 1466) * 100}%`, height: `${(123 / 1466) * 100}%` }}
+        />
+      ))}
+    </div>
   );
 }
 
@@ -834,8 +837,6 @@ export function Orquestador({ user, isSupremo: isSupremoProp, onGoBase, onGoSale
           backgroundSize: "26px 26px",
         }}
       />
-      {navidad && <NieveNavidad />}
-      {navidad && <MarcoNavidad />}
 
       {/* ─── Barra superior ─── */}
       {/* Barra superior */}
@@ -879,10 +880,20 @@ export function Orquestador({ user, isSupremo: isSupremoProp, onGoBase, onGoSale
       />
 
       <main className="relative z-10 flex-1 flex flex-col items-center pt-4 pb-10">
-        {navidad && <TituloNavidad />}
+        {navidad ? (
+          <CartelNavidad
+            botones={[
+              { nombre: "Gestión Operativa", y: 425, onClick: esSupremo ? onGoGestion : undefined },
+              { nombre: "Base / Núcleo", y: 590, onClick: onGoBase },
+              { nombre: "Cotizador", y: 755, onClick: onGoSales },
+              { nombre: "CRM", y: 918, onClick: onGoCrm },
+            ]}
+          />
+        ) : (
+          <>
         {/* ═══ ECOSISTEMA (pantallas grandes) ═══ */}
-        <Escenario alto={navidad ? 890 : H}>
-          <svg width={W} height={navidad ? 890 : H} className="absolute inset-0 pointer-events-none" aria-hidden="true">
+        <Escenario>
+          <svg width={W} height={H} className="absolute inset-0 pointer-events-none" aria-hidden="true">
             <defs>
               <filter id="glow" x="-20%" y="-20%" width="140%" height="140%">
                 <feGaussianBlur stdDeviation="4" />
@@ -900,18 +911,10 @@ export function Orquestador({ user, isSupremo: isSupremoProp, onGoBase, onGoSale
 
             {/* Las 3 sucursales, adelante y en fila. La Casa Central (centro
                 y arriba) se muestra aparte con la FACHADA REAL de Katuete. */}
-            <Edificio x={380} y={navidad ? 660 : 760} navidad={navidad} />
-            <Edificio x={760} y={navidad ? 660 : 760} navidad={navidad} />
-            <Edificio x={1140} y={navidad ? 660 : 760} navidad={navidad} />
+            <Edificio x={380} y={760} navidad={navidad} />
+            <Edificio x={760} y={760} navidad={navidad} />
+            <Edificio x={1140} y={760} navidad={navidad} />
 
-            {navidad ? (
-              <>
-                <Estela d="M 660 388 C 640 500, 390 450, 380 565" />
-                <Estela d="M 780 390 C 735 455, 825 500, 760 565" />
-                <Estela d="M 900 388 C 920 500, 1130 450, 1140 565" />
-              </>
-            ) : (
-              <>
             {/* Nueva Esperanza → Central */}
             <Linea d="M 530 612 C 570 600, 592 520, 626 452" t="pedidos" ida={false} />
             <Linea d="M 530 630 C 575 620, 606 545, 640 470" t="fisico" ida={false} />
@@ -931,12 +934,9 @@ export function Orquestador({ user, isSupremo: isSupremoProp, onGoBase, onGoSale
             <Linea d="M 308 159 C 400 200, 480 300, 527 418" t="pagos" ida={false} />
             <Linea d="M 308 239 C 405 275, 490 330, 530 440" t="post" ida={false} />
 
-              </>
-            )}
-
             {/* Casa Central: fachada REAL de la sucursal de Katuete sobre
                 plataforma isométrica, a escala con las sucursales. */}
-            <CasaCentral navidad={navidad} base={navidad ? 370 : 450} />
+            <CasaCentral navidad={navidad} />
           </svg>
 
           {/* Columna izquierda: BASE / NUCLEO abre MÓDULOS DEL SISTEMA,
@@ -956,17 +956,13 @@ export function Orquestador({ user, isSupremo: isSupremoProp, onGoBase, onGoSale
           </p>
           <div style={place(R.distri)}><DistriCard /></div>
 
-          {navidad && [114, 194, 274].map((y) => (
-            <div key={y} style={{ position: "absolute", left: 71, top: y, height: 10, borderLeft: "3px dotted #e3c476" }} />
-          ))}
-
           {/* Cartel arriba de la Casa Central */}
           <div style={place(R.centralBanner)}><CentralBanner navidad={navidad} /></div>
 
           {/* Sucursales (adelante, en fila frente a la Central) */}
-          <div style={{ ...place(R.neBanner), ...(navidad ? { top: 798 } : {}) }}><SucursalBanner nombre="NUEVA ESPERANZA" navidad={navidad} /></div>
-          <div style={{ ...place(R.lpBanner), ...(navidad ? { top: 798 } : {}) }}><SucursalBanner nombre="LA PALOMA" navidad={navidad} /></div>
-          <div style={{ ...place(R.sgBanner), ...(navidad ? { top: 798 } : {}) }}><SucursalBanner nombre="SALTOS DEL GUAIRA" navidad={navidad} /></div>
+          <div style={place(R.neBanner)}><SucursalBanner nombre="NUEVA ESPERANZA" navidad={navidad} /></div>
+          <div style={place(R.lpBanner)}><SucursalBanner nombre="LA PALOMA" navidad={navidad} /></div>
+          <div style={place(R.sgBanner)}><SucursalBanner nombre="SALTOS DEL GUAIRA" navidad={navidad} /></div>
         </Escenario>
 
         {/* ═══ CELULAR / TABLET ═══ */}
@@ -986,6 +982,8 @@ export function Orquestador({ user, isSupremo: isSupremoProp, onGoBase, onGoSale
             ))}
           </div>
         </div>
+          </>
+        )}
       </main>
     </div>
     </NavidadCtx.Provider>
