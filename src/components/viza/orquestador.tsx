@@ -789,7 +789,18 @@ const CARTEL_ALTO = { src: "/orquestador/navidad-cartel.webp", w: 1173, h: 1466,
 function CartelNavidad({ cartel, botones, className, style }: { cartel: typeof CARTEL_ANCHO; botones: BotonCartel[]; className: string; style?: CSSProperties }) {
   return (
     <div className={`relative ${className}`} style={style}>
-      <img src={cartel.src} alt="Feliz Natal, equipe Viza Home" width={cartel.w} height={cartel.h} className="block w-full h-auto" />
+      <img
+        src={cartel.src}
+        alt="Feliz Natal, equipe Viza Home"
+        width={cartel.w}
+        height={cartel.h}
+        fetchPriority="high"
+        className="block w-full h-auto"
+        style={{
+          WebkitMaskImage: "linear-gradient(90deg, transparent 0, black 2.5%, black 97.5%, transparent 100%)",
+          maskImage: "linear-gradient(90deg, transparent 0, black 2.5%, black 97.5%, transparent 100%)",
+        }}
+      />
       {botones.map((b, i) => (
         <button
           key={b.nombre}
@@ -898,7 +909,7 @@ export function Orquestador({ user, isSupremo: isSupremoProp, onGoBase, onGoSale
             return (
               <>
                 {/* entra entera: limitada por el ancho y por el alto libre bajo la barra */}
-                <CartelNavidad cartel={CARTEL_ANCHO} botones={botones} className="hidden lg:block" style={{ width: "min(100%, calc((100dvh - 64px) * 2.06))" }} />
+                <CartelNavidad cartel={CARTEL_ANCHO} botones={botones} className="hidden lg:block" style={{ width: "min(100%, calc((100dvh - 92px) * 2.06))" }} />
                 <CartelNavidad cartel={CARTEL_ALTO} botones={botones} className="w-full max-w-[1000px] lg:hidden" />
               </>
             );
