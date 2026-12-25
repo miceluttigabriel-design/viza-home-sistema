@@ -168,13 +168,13 @@ function Chip({
 }
 
 export function CrmPanel({
-  const usuarioActivo = useUsuarioActivoRef(3);
   user,
   modo,
   puedeAsignar = false,
   soloLectura = false,
   onVolver,
 }: CrmPanelProps) {
+  const usuarioActivo = useUsuarioActivoRef(3);
   const [cargando, setCargando] = useState(true);
   const [refrescando, setRefrescando] = useState(false);
   const [ranking, setRanking] = useState<CrmFila[]>([]);
