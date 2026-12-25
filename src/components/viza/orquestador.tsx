@@ -228,13 +228,13 @@ function MarcoNavidad() {
   // Esquinas recortadas de la preview aprobada por el dueño: pino real
   // con bolas rojas y doradas. La máscara radial funde el borde verde
   // de la foto con el fondo de la pantalla.
-  const base = "pointer-events-none absolute z-20 w-[240px] sm:w-[340px] select-none";
+  const base = "pointer-events-none absolute z-20 w-[200px] sm:w-[290px] select-none";
   const mascara = (dir: string): CSSProperties => ({
     WebkitMaskImage: `radial-gradient(120% 120% at ${dir}, black 55%, transparent 98%)`,
     maskImage: `radial-gradient(120% 120% at ${dir}, black 55%, transparent 98%)`,
   });
   return (
-    <div className="pointer-events-none absolute inset-0 overflow-hidden" aria-hidden="true">
+    <div className="pointer-events-none fixed inset-0 z-20 overflow-hidden" aria-hidden="true">
       <img src={ESQUINA_TL} alt="" className={`${base} left-0 top-0`} style={mascara("0% 0%")} />
       <img src={ESQUINA_TR} alt="" className={`${base} right-0 top-0`} style={mascara("100% 0%")} />
       <img src={ESQUINA_BL} alt="" className={`${base} bottom-0 left-0`} style={mascara("0% 100%")} />
@@ -426,8 +426,8 @@ function Tarjeta({
       </div>
       <div className="min-w-0 flex-1">
         <div
-          className={`text-[12px] font-black leading-tight tracking-tight ${navidad && !desarrollo ? "text-amber-50 [&_*]:!text-amber-50" : ""} ${
-            desarrollo ? "text-red-900" : "text-black"
+          className={`text-[12px] font-black leading-tight tracking-tight ${
+            desarrollo ? "text-red-900" : navidad ? "text-amber-50 [&_*]:!text-amber-50" : "text-black"
           }`}
         >
           {titulo}
