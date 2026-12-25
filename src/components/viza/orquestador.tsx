@@ -16,12 +16,17 @@
 // (el export sigue siendo `Orquestador`).
 // ═══════════════════════════════════════════════════════════════════
 
-import { useEffect, useRef, useState } from "react";
+import { createContext, useContext, useEffect, useRef, useState } from "react";
+import { Great_Vibes } from "next/font/google";
+
+const fuenteNavidad = Great_Vibes({ weight: "400", subsets: ["latin"] });
+const NavidadCtx = createContext(false);
 import type { CSSProperties, ReactNode } from "react";
 import { Database, Calculator, Network, BarChart3, Lock, KeyRound, LogOut, Settings } from "lucide-react";
 import { signOut } from "next-auth/react";
 import { accesosDeUsuario } from "@/lib/acceso-modulos";
 import { CambiarContrasena } from "@/components/viza/cambiar-contrasena";
+import { ESQUINA_TL, ESQUINA_TR, ESQUINA_BL, ESQUINA_BR } from "@/components/viza/navidad-esquinas";
 
 const SUCURSALES_CUADROS = ["NUEVA ESPERANZA", "KATUETE", "LA PALOMA", "SALTOS DEL GUAIRA"] as const;
 
@@ -113,11 +118,8 @@ function TituloNavidad() {
   return (
     <div className="relative z-20 flex flex-col items-center text-center px-4 pt-1 pb-1 select-none">
       <p
-        className="text-[46px] sm:text-[64px] leading-none"
+        className={`${fuenteNavidad.className} text-[58px] sm:text-[84px] leading-none`}
         style={{
-          fontFamily: "'Segoe Script', 'Brush Script MT', 'Playfair Display', Georgia, serif",
-          fontStyle: "italic",
-          fontWeight: 700,
           background: "linear-gradient(180deg, #fff7e0 0%, #f6e3ac 35%, #e3c476 60%, #b89853 100%)",
           WebkitBackgroundClip: "text",
           backgroundClip: "text",
@@ -223,13 +225,20 @@ function EsquinaNavidad({ className = "", style }: { className?: string; style?:
 }
 
 function MarcoNavidad() {
-  const base = "pointer-events-none absolute z-20 h-[130px] w-[145px] sm:h-[170px] sm:w-[190px] select-none";
+  // Esquinas recortadas de la preview aprobada por el dueño: pino real
+  // con bolas rojas y doradas. La máscara radial funde el borde verde
+  // de la foto con el fondo de la pantalla.
+  const base = "pointer-events-none absolute z-20 w-[240px] sm:w-[340px] select-none";
+  const mascara = (dir: string): CSSProperties => ({
+    WebkitMaskImage: `radial-gradient(120% 120% at ${dir}, black 55%, transparent 98%)`,
+    maskImage: `radial-gradient(120% 120% at ${dir}, black 55%, transparent 98%)`,
+  });
   return (
     <div className="pointer-events-none absolute inset-0 overflow-hidden" aria-hidden="true">
-      <EsquinaNavidad className={`${base} left-0 top-0`} />
-      <EsquinaNavidad className={`${base} right-0 top-0`} style={{ transform: "scaleX(-1)" }} />
-      <EsquinaNavidad className={`${base} bottom-0 left-0`} style={{ transform: "scaleY(-1)" }} />
-      <EsquinaNavidad className={`${base} bottom-0 right-0`} style={{ transform: "scale(-1, -1)" }} />
+      <img src={ESQUINA_TL} alt="" className={`${base} left-0 top-0`} style={mascara("0% 0%")} />
+      <img src={ESQUINA_TR} alt="" className={`${base} right-0 top-0`} style={mascara("100% 0%")} />
+      <img src={ESQUINA_BL} alt="" className={`${base} bottom-0 left-0`} style={mascara("0% 100%")} />
+      <img src={ESQUINA_BR} alt="" className={`${base} bottom-0 right-0`} style={mascara("100% 100%")} />
     </div>
   );
 }
@@ -341,6 +350,12 @@ interface OrquestadorProps {
   onGoCompra?: () => void; // se conserva por compatibilidad: page.tsx todavía la pasa, ya no se dibuja en el Orquestador
 }
 
+const GLASS_NAVIDAD: CSSProperties = {
+  background: "linear-gradient(160deg, rgba(10,46,26,0.55), rgba(4,23,13,0.88))",
+  border: "1.5px solid rgba(217,184,107,0.55)",
+  boxShadow: "0 0 26px rgba(217,184,107,0.22), inset 0 0 18px rgba(217,184,107,0.08)",
+};
+
 const GLASS: CSSProperties = {
   background: "linear-gradient(160deg, rgba(20,70,150,0.55), rgba(7,25,60,0.88))",
   border: "1.5px solid rgba(56,160,255,0.65)",
@@ -378,7 +393,14 @@ function Tarjeta({
 }) {
   // Pedido del dueño: DISTRIBUCIÓN/LOGÍSTICA queda en rojo, EN DESARROLLO
   // y sin acceso para nadie. Es solo visual: el módulo no se abre.
-  const estilo: CSSProperties = desarrollo
+  const navidad = useContext(NavidadCtx);
+  const estilo: CSSProperties = navidad && !desarrollo
+    ? {
+        background: "linear-gradient(160deg, rgba(10,46,26,0.92), rgba(4,23,13,0.96))",
+        border: "1.5px solid rgba(217,184,107,0.85)",
+        boxShadow: "0 0 22px rgba(217,184,107,0.35), inset 0 0 18px rgba(217,184,107,0.10)",
+      }
+    : desarrollo
     ? {
         background: "linear-gradient(135deg, #fee2e2 0%, #fecaca 100%)",
         border: "1.5px solid #b91c1c",
@@ -393,14 +415,18 @@ function Tarjeta({
     <>
       <span className="absolute inset-x-0 top-0 h-[3px]" style={{ background: "rgba(0,0,0,0.22)" }} />
       <div
-        className="h-10 w-10 shrink-0 rounded-xl flex items-center justify-center"
-        style={{ background: "rgba(0,0,0,0.10)", border: "1px solid rgba(0,0,0,0.35)" }}
+        className={`h-10 w-10 shrink-0 flex items-center justify-center ${navidad && !desarrollo ? "rounded-full [&_svg]:!text-[#e3c476]" : "rounded-xl"}`}
+        style={
+          navidad && !desarrollo
+            ? { background: "rgba(217,184,107,0.10)", border: "1.5px solid rgba(217,184,107,0.85)" }
+            : { background: "rgba(0,0,0,0.10)", border: "1px solid rgba(0,0,0,0.35)" }
+        }
       >
         {icon}
       </div>
       <div className="min-w-0 flex-1">
         <div
-          className={`text-[12px] font-black leading-tight tracking-tight ${
+          className={`text-[12px] font-black leading-tight tracking-tight ${navidad && !desarrollo ? "text-amber-50 [&_*]:!text-amber-50" : ""} ${
             desarrollo ? "text-red-900" : "text-black"
           }`}
         >
@@ -744,9 +770,9 @@ function CasaCentral({ cx = 780, base = 450, navidad = false }: { cx?: number; b
               };
             })}
           />
-          <CoronaNavidad x={cx} y={base - CENTRAL_H + 34} r={15} />
-          <ArbolNavidad x={cx - 268} y={base - 34} s={1.05} />
-          <ArbolNavidad x={cx + 268} y={base - 34} s={1.05} />
+          <CoronaNavidad x={cx} y={base - CENTRAL_H + 40} r={20} />
+          <ArbolNavidad x={cx - 285} y={base - 40} s={1.55} />
+          <ArbolNavidad x={cx + 285} y={base - 40} s={1.55} />
         </g>
       )}
     </g>
@@ -767,6 +793,7 @@ export function Orquestador({ user, isSupremo: isSupremoProp, onGoBase, onGoSale
   // el SUPREMO dentro de GESTIÓN DE ACCESOS. Permisos y roles sin cambios.
 
   return (
+    <NavidadCtx.Provider value={navidad}>
     <div
       className="relative min-h-screen flex flex-col overflow-x-clip"
       style={{
@@ -884,7 +911,7 @@ export function Orquestador({ user, isSupremo: isSupremoProp, onGoBase, onGoSale
 
           {/* Columna izquierda: BASE / NUCLEO abre MÓDULOS DEL SISTEMA,
               seguida de COTIZADOR y CRM; abajo AUTOMATIZACIÓN / INTEGRACIÓN */}
-          <div className="rounded-3xl" style={{ ...place(R.panelMod), ...GLASS }} />
+          <div className="rounded-3xl" style={{ ...place(R.panelMod), ...(navidad ? GLASS_NAVIDAD : GLASS) }} />
           <p style={{ position: "absolute", left: R.panelMod.x, top: 20, width: R.panelMod.w }} className="text-center text-[13px] font-black tracking-[0.18em] text-white">
             MÓDULOS DEL SISTEMA
           </p>
@@ -893,7 +920,7 @@ export function Orquestador({ user, isSupremo: isSupremoProp, onGoBase, onGoSale
           <div style={place(R.cotiz)}><CotizadorCard onClick={onGoSales} /></div>
           <div style={place(R.crm)}><CrmCard onClick={onGoCrm} /></div>
 
-          <div className="rounded-3xl" style={{ ...place(R.panelAuto), ...GLASS }} />
+          <div className="rounded-3xl" style={{ ...place(R.panelAuto), ...(navidad ? GLASS_NAVIDAD : GLASS) }} />
           <p style={{ position: "absolute", left: R.panelAuto.x, top: 392, width: R.panelAuto.w }} className="text-center text-[11px] font-black tracking-[0.16em] text-white">
             AUTOMATIZACIÓN / INTEGRACIÓN
           </p>
@@ -927,5 +954,6 @@ export function Orquestador({ user, isSupremo: isSupremoProp, onGoBase, onGoSale
         </div>
       </main>
     </div>
+    </NavidadCtx.Provider>
   );
 }
