@@ -780,12 +780,17 @@ function CasaCentral({ cx = 780, base = 450, navidad = false }: { cx?: number; b
 }
 
 // Navidad: la pantalla ES el cartel aprobado por el dueño, con un botón
-// transparente sobre cada módulo (posiciones en px del cartel de 1173x1466).
-function CartelNavidad({ botones }: { botones: { nombre: string; y: number; onClick?: () => void }[] }) {
+// transparente sobre cada módulo. En computadora se usa la versión
+// horizontal (entra entera, sin cortar); en celular, la vertical original.
+type BotonCartel = { nombre: string; onClick?: () => void };
+const CARTEL_ANCHO = { src: "/orquestador/navidad-cartel-ancho.webp", w: 2060, h: 1000, x: 84, ys: [320, 485, 650, 813] };
+const CARTEL_ALTO = { src: "/orquestador/navidad-cartel.webp", w: 1173, h: 1466, x: 44, ys: [425, 590, 755, 918] };
+
+function CartelNavidad({ cartel, botones, className, style }: { cartel: typeof CARTEL_ANCHO; botones: BotonCartel[]; className: string; style?: CSSProperties }) {
   return (
-    <div className="relative w-full max-w-[1000px]">
-      <img src="/orquestador/navidad-cartel.webp" alt="Feliz Natal, equipe Viza Home" width={1173} height={1466} className="block w-full h-auto" />
-      {botones.map((b) => (
+    <div className={`relative ${className}`} style={style}>
+      <img src={cartel.src} alt="Feliz Natal, equipe Viza Home" width={cartel.w} height={cartel.h} className="block w-full h-auto" />
+      {botones.map((b, i) => (
         <button
           key={b.nombre}
           type="button"
@@ -794,7 +799,7 @@ function CartelNavidad({ botones }: { botones: { nombre: string; y: number; onCl
           onClick={b.onClick}
           disabled={!b.onClick}
           className="absolute rounded-2xl transition-shadow enabled:cursor-pointer enabled:hover:shadow-[0_0_28px_rgba(243,214,138,0.8)] focus-visible:outline-2 focus-visible:outline-amber-200"
-          style={{ left: `${(44 / 1173) * 100}%`, width: `${(326 / 1173) * 100}%`, top: `${(b.y / 1466) * 100}%`, height: `${(123 / 1466) * 100}%` }}
+          style={{ left: `${(cartel.x / cartel.w) * 100}%`, width: `${(326 / cartel.w) * 100}%`, top: `${(cartel.ys[i] / cartel.h) * 100}%`, height: `${(123 / cartel.h) * 100}%` }}
         />
       ))}
     </div>
@@ -828,6 +833,8 @@ export function Orquestador({ user, isSupremo: isSupremoProp, onGoBase, onGoSale
         background: navidad
           ? "radial-gradient(900px 480px at 50% 0%, rgba(217,184,107,0.20) 0%, transparent 60%), radial-gradient(1100px 620px at 50% -8%, #14532d 0%, #0a2e1a 42%, #04170d 78%, #020b06 100%)"
           : "#000000",
+        // Mismo verde del borde del cartel, para que no se noten los costados.
+        ...(navidad ? { background: "#0a2a16" } : {}),
       }}
     >
       <div
@@ -879,16 +886,23 @@ export function Orquestador({ user, isSupremo: isSupremoProp, onGoBase, onGoSale
         onClose={() => setCambiarContrasenaOpen(false)}
       />
 
-      <main className="relative z-10 flex-1 flex flex-col items-center pt-4 pb-10">
+      <main className={`relative z-10 flex-1 flex flex-col items-center ${navidad ? "justify-center" : "pt-4 pb-10"}`}>
         {navidad ? (
-          <CartelNavidad
-            botones={[
-              { nombre: "Gestión Operativa", y: 425, onClick: esSupremo ? onGoGestion : undefined },
-              { nombre: "Base / Núcleo", y: 590, onClick: onGoBase },
-              { nombre: "Cotizador", y: 755, onClick: onGoSales },
-              { nombre: "CRM", y: 918, onClick: onGoCrm },
-            ]}
-          />
+          (() => {
+            const botones: BotonCartel[] = [
+              { nombre: "Gestión Operativa", onClick: esSupremo ? onGoGestion : undefined },
+              { nombre: "Base / Núcleo", onClick: onGoBase },
+              { nombre: "Cotizador", onClick: onGoSales },
+              { nombre: "CRM", onClick: onGoCrm },
+            ];
+            return (
+              <>
+                {/* entra entera: limitada por el ancho y por el alto libre bajo la barra */}
+                <CartelNavidad cartel={CARTEL_ANCHO} botones={botones} className="hidden lg:block" style={{ width: "min(100%, calc((100dvh - 64px) * 2.06))" }} />
+                <CartelNavidad cartel={CARTEL_ALTO} botones={botones} className="w-full max-w-[1000px] lg:hidden" />
+              </>
+            );
+          })()
         ) : (
           <>
         {/* ═══ ECOSISTEMA (pantallas grandes) ═══ */}
