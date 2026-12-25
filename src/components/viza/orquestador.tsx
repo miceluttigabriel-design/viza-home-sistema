@@ -43,15 +43,15 @@ function esEpocaNavidad(ahora = new Date()): boolean {
 
 // Nieve cayendo sobre toda la pantalla (solo visual, no tapa clicks).
 // Copos deterministas (sin Math.random en render) con vaivén lateral.
-const COPOS = Array.from({ length: 90 }, (_, i) => {
+const COPOS = Array.from({ length: 150 }, (_, i) => {
   const semilla = (i * 2654435761) % 1000;
   return {
     left: (semilla % 100) + ((i * 37) % 10) / 10,
-    size: 2 + (semilla % 5),
+    size: 3 + (semilla % 6),
     dur: 7 + (semilla % 9),
     delay: -((semilla % 140) / 10),
     sway: 18 + (semilla % 42),
-    opacity: 0.35 + ((semilla % 60) / 100),
+    opacity: 0.55 + ((semilla % 45) / 100),
   };
 });
 
@@ -224,7 +224,7 @@ function EsquinaNavidad({ className = "", style }: { className?: string; style?:
   );
 }
 
-function MarcoNavidad() {
+function MarcoNavidad({ soloAbajo = false }: { soloAbajo?: boolean } = {}) {
   // Esquinas recortadas de la preview aprobada por el dueño: pino real
   // con bolas rojas y doradas. La máscara radial funde el borde verde
   // de la foto con el fondo de la pantalla.
@@ -235,8 +235,8 @@ function MarcoNavidad() {
   });
   return (
     <div className="pointer-events-none fixed inset-0 z-20 overflow-hidden" aria-hidden="true">
-      <img src={ESQUINA_TL} alt="" className={`${base} left-0 top-0`} style={mascara("0% 0%")} />
-      <img src={ESQUINA_TR} alt="" className={`${base} right-0 top-0`} style={mascara("100% 0%")} />
+      {!soloAbajo && <img src={ESQUINA_TL} alt="" className={`${base} left-0 top-0`} style={mascara("0% 0%")} />}
+      {!soloAbajo && <img src={ESQUINA_TR} alt="" className={`${base} right-0 top-0`} style={mascara("100% 0%")} />}
       <img src={ESQUINA_BL} alt="" className={`${base} bottom-0 left-0`} style={mascara("0% 100%")} />
       <img src={ESQUINA_BR} alt="" className={`${base} bottom-0 right-0`} style={mascara("100% 100%")} />
     </div>
@@ -796,11 +796,47 @@ function CartelNavidad({ cartel, botones, className, style }: { cartel: typeof C
         height={cartel.h}
         fetchPriority="high"
         className="block w-full h-auto"
+        // realce suave de calidad del cartel
+        // (contraste/color, sin deformar la imagen)
         style={{
           WebkitMaskImage: "linear-gradient(90deg, transparent 0, black 2.5%, black 97.5%, transparent 100%)",
           maskImage: "linear-gradient(90deg, transparent 0, black 2.5%, black 97.5%, transparent 100%)",
+          filter: "contrast(1.04) saturate(1.07) brightness(1.02)",
         }}
       />
+
+      {/* lineas de conexion animadas: modulos -> sucursales (estelas doradas) */}
+      <svg
+        className="pointer-events-none absolute inset-0 h-full w-full"
+        viewBox={`0 0 ${cartel.w} ${cartel.h}`}
+        preserveAspectRatio="none"
+        aria-hidden="true"
+      >
+        <defs>
+          <linearGradient id="estelaDorada" x1="0" y1="0" x2="1" y2="0">
+            <stop offset="0%" stopColor="#f3d68a" stopOpacity="0.15" />
+            <stop offset="50%" stopColor="#f3d68a" stopOpacity="0.95" />
+            <stop offset="100%" stopColor="#f3d68a" stopOpacity="0.15" />
+          </linearGradient>
+        </defs>
+        {cartel.ys.map((y, i) => {
+          const y1 = y + 61;
+          const destinos = [360, 560, 760, 560];
+          const y2 = destinos[i] ?? 560;
+          const d = `M 430 ${y1} C 800 ${y1 + 130}, 1180 ${y2 + 150}, 1490 ${y2}`;
+          return (
+            <g key={i}>
+              <path d={d} fill="none" stroke="url(#estelaDorada)" strokeWidth="3" strokeLinecap="round" strokeDasharray="2 14" opacity="0.9">
+                <animate attributeName="stroke-dashoffset" from="160" to="0" dur="5s" repeatCount="indefinite" />
+              </path>
+              <circle r="6" fill="#fde68a">
+                <animateMotion dur={`${4.5 + i}s`} repeatCount="indefinite" path={d} />
+                <animate attributeName="opacity" values="0;1;1;0" keyTimes="0;0.12;0.88;1" dur={`${4.5 + i}s`} repeatCount="indefinite" />
+              </circle>
+            </g>
+          );
+        })}
+      </svg>
       {botones.map((b, i) => (
         <button
           key={b.nombre}
@@ -918,7 +954,7 @@ export function Orquestador({ user, isSupremo: isSupremoProp, onGoBase, onGoSale
                   aria-hidden="true"
                   style={{ background: "radial-gradient(120% 90% at 50% 45%, transparent 55%, rgba(2,11,6,0.55) 100%)" }}
                 />
-                <MarcoNavidad />
+                <MarcoNavidad soloAbajo />
                 <NieveNavidad />
               </>
             );
