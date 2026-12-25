@@ -218,11 +218,11 @@ export function CrmPanel({
     void cargar(false);
   }, [cargar]);
 
-  // Refresco inmediato: cada 5 s y al volver a la ventana.
+  // Refresco: cada 60 s (ahorro Neon) y al volver a la ventana.
   useEffect(() => {
     const intervalo = window.setInterval(() => {
-      if (!guardandoSuc) void cargar(true);
-    }, 5000);
+      if (!guardandoSuc && !document.hidden) void cargar(true);
+    }, 60000);
     const alVolver = () => {
       if (!guardandoSuc) void cargar(true);
     };

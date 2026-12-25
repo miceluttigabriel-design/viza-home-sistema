@@ -523,12 +523,12 @@ export function GestionAccesos({ user, onGoOrquestador }: GestionAccesosProps) {
     cargar();
   }, []);
 
-  // Polling en tiempo real: cada 5 segundos
+  // Polling: cada 60 segundos (ahorro Neon)
   useEffect(() => {
     if (!pollingActivo) return;
     const intervalId = setInterval(() => {
-      cargar(true);
-    }, 5000);
+      if (!document.hidden) cargar(true);
+    }, 60000);
     return () => clearInterval(intervalId);
   }, [pollingActivo]);
 

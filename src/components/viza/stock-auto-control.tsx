@@ -126,12 +126,12 @@ export function StockAutoControl({ onActualizado }: StockAutoControlProps = {}) 
     };
   }, [cargar]);
 
-  // Refresco: 20 s normal, 5 s mientras esperamos una corrida manual o el
+  // Refresco: 60 s normal, 5 s mientras esperamos una corrida manual o el
   // agente esta en pleno trabajo (exportando / leyendo / importando).
   useEffect(() => {
     const etapaActiva = Boolean(estado?.etapa && ETAPAS_EN_CURSO.has(estado.etapa));
-    const ms = esperandoDesde || etapaActiva ? 5000 : 20000;
-    const id = window.setInterval(() => void cargar(), ms);
+    const ms = esperandoDesde || etapaActiva ? 5000 : 60000;
+    const id = window.setInterval(() => { if (!document.hidden || esperandoDesde || etapaActiva) void cargar(); }, ms);
     return () => window.clearInterval(id);
   }, [cargar, esperandoDesde, estado?.etapa]);
 
