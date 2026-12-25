@@ -435,7 +435,7 @@ function Tarjeta({
         {!onClick && (
           <p className="mt-1 text-[9.5px] font-black tracking-widest">
             {desarrollo ? (
-              <span className="inline-flex items-center gap-1 text-red-700">
+              <span className="inline-flex items-center gap-1 whitespace-nowrap text-[8.5px] tracking-normal text-red-700">
                 <Lock className="h-3 w-3" /> EN DESARROLLO · SIN ACCESO
               </span>
             ) : bloqueado ? (
@@ -518,7 +518,7 @@ function DistriCard() {
   return (
     <Tarjeta
       icon={<Network className="h-5 w-5" style={{ color: "#b91c1c" }} />}
-      titulo={<span className="text-[11px] leading-tight">DEPARTAMENTO DISTRIBUCIÓN/LOGÍSTICA</span>}
+      titulo={<span className="text-[10.5px] leading-[1.05]">DEPARTAMENTO DISTRIBUCIÓN/LOGÍSTICA</span>}
       bloqueado
       desarrollo
       hint="Módulo en desarrollo — sin acceso para ningún usuario"
