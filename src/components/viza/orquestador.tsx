@@ -804,38 +804,6 @@ function CartelNavidad({ cartel, botones, className, style }: { cartel: typeof C
       />
 
 
-      {/* lineas de conexion animadas: modulos -> sucursales (estelas doradas) */}
-      <svg
-        className="pointer-events-none absolute inset-0 h-full w-full"
-        viewBox={`0 0 ${cartel.w} ${cartel.h}`}
-        preserveAspectRatio="none"
-        aria-hidden="true"
-      >
-        <defs>
-          <linearGradient id="estelaDorada" x1="0" y1="0" x2="1" y2="0">
-            <stop offset="0%" stopColor="#f3d68a" stopOpacity="0.15" />
-            <stop offset="50%" stopColor="#f3d68a" stopOpacity="0.95" />
-            <stop offset="100%" stopColor="#f3d68a" stopOpacity="0.15" />
-          </linearGradient>
-        </defs>
-        {cartel.ys.map((y, i) => {
-          const y1 = y + 61;
-          const destinos = [360, 560, 760, 560];
-          const y2 = destinos[i] ?? 560;
-          const d = `M 430 ${y1} C 800 ${y1 + 130}, 1180 ${y2 + 150}, 1490 ${y2}`;
-          return (
-            <g key={i}>
-              <path d={d} fill="none" stroke="#f3d68a" strokeWidth="4" strokeLinecap="round" strokeDasharray="10 12" opacity="0.55">
-                <animate attributeName="stroke-dashoffset" from="160" to="0" dur="5s" repeatCount="indefinite" />
-              </path>
-              <circle r="8" fill="#fde68a">
-                <animateMotion dur={`${4.5 + i}s`} repeatCount="indefinite" path={d} />
-                <animate attributeName="opacity" values="0;1;1;0" keyTimes="0;0.12;0.88;1" dur={`${4.5 + i}s`} repeatCount="indefinite" />
-              </circle>
-            </g>
-          );
-        })}
-      </svg>
       {botones.map((b, i) => (
         <button
           key={b.nombre}
@@ -944,7 +912,7 @@ export function Orquestador({ user, isSupremo: isSupremoProp, onGoBase, onGoSale
             return (
               <>
                 {/* entra entera: limitada por el ancho y por el alto libre bajo la barra */}
-                <CartelNavidad cartel={CARTEL_ANCHO} botones={botones} className="hidden lg:block" style={{ width: "min(100%, calc((100dvh - 92px) * 2.06))" }} />
+                <CartelNavidad cartel={CARTEL_ANCHO} botones={botones} className="hidden lg:block" style={{ width: "min(100%, calc((100dvh - 66px) * 2.064))" }} />
                 <CartelNavidad cartel={CARTEL_ALTO} botones={botones} className="w-full max-w-[1000px] lg:hidden" />
                 {/* marco de pino equilibrado en las 4 esquinas + nieve cayendo,
                     como la preview aprobada; la vineta suaviza las uniones */}
