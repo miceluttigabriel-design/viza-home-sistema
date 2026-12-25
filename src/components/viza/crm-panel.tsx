@@ -26,6 +26,7 @@
 // inmediato sin cerrar y volver a abrir.
 // ═══════════════════════════════════════════════════════════════════
 
+import { useUsuarioActivoRef } from "@/hooks/use-usuario-activo";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import type { ReactNode } from "react";
 import {
@@ -167,6 +168,7 @@ function Chip({
 }
 
 export function CrmPanel({
+  const usuarioActivo = useUsuarioActivoRef(3);
   user,
   modo,
   puedeAsignar = false,
@@ -221,7 +223,7 @@ export function CrmPanel({
   // Refresco: cada 60 s (ahorro Neon) y al volver a la ventana.
   useEffect(() => {
     const intervalo = window.setInterval(() => {
-      if (!guardandoSuc && !document.hidden) void cargar(true);
+      if (!guardandoSuc && usuarioActivo()) void cargar(true);
     }, 60000);
     const alVolver = () => {
       if (!guardandoSuc) void cargar(true);

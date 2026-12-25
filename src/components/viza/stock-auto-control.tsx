@@ -18,6 +18,7 @@
 //    apagada, se ve al instante (no miente "todo bien").
 // ============================================================================
 
+import { useUsuarioActivoRef } from "@/hooks/use-usuario-activo";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { RefreshCw, Wifi, WifiOff } from "lucide-react";
 import { toast } from "sonner";
@@ -81,6 +82,7 @@ interface StockAutoControlProps {
 }
 
 export function StockAutoControl({ onActualizado }: StockAutoControlProps = {}) {
+  const usuarioActivo = useUsuarioActivoRef(3);
   const [estado, setEstado] = useState<EstadoStockAuto | null>(null);
   const [guardando, setGuardando] = useState(false);
   const [pidiendo, setPidiendo] = useState(false);
@@ -131,7 +133,7 @@ export function StockAutoControl({ onActualizado }: StockAutoControlProps = {}) 
   useEffect(() => {
     const etapaActiva = Boolean(estado?.etapa && ETAPAS_EN_CURSO.has(estado.etapa));
     const ms = esperandoDesde || etapaActiva ? 5000 : 60000;
-    const id = window.setInterval(() => { if (!document.hidden || esperandoDesde || etapaActiva) void cargar(); }, ms);
+    const id = window.setInterval(() => { if (usuarioActivo() || esperandoDesde || etapaActiva) void cargar(); }, ms);
     return () => window.clearInterval(id);
   }, [cargar, esperandoDesde, estado?.etapa]);
 

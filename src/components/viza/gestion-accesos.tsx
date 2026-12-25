@@ -1,5 +1,6 @@
 "use client";
 
+import { useUsuarioActivoRef } from "@/hooks/use-usuario-activo";
 import { useEffect, useState } from "react";
 import {
   Search,
@@ -357,6 +358,7 @@ function sectorDe(u: Usuario): string {
 }
 
 export function GestionAccesos({ user, onGoOrquestador }: GestionAccesosProps) {
+  const usuarioActivo = useUsuarioActivoRef(3);
   const [usuarios, setUsuarios] = useState<Usuario[]>([]);
   const [loading, setLoading] = useState(true);
   const [search, setSearch] = useState("");
@@ -527,7 +529,7 @@ export function GestionAccesos({ user, onGoOrquestador }: GestionAccesosProps) {
   useEffect(() => {
     if (!pollingActivo) return;
     const intervalId = setInterval(() => {
-      if (!document.hidden) cargar(true);
+      if (usuarioActivo()) cargar(true);
     }, 60000);
     return () => clearInterval(intervalId);
   }, [pollingActivo]);
