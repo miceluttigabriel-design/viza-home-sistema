@@ -780,7 +780,7 @@ function CasaCentral({ cx = 780, base = 450, navidad = false }: { cx?: number; b
 // transparente sobre cada módulo. En computadora se usa la versión
 // horizontal (entra entera, sin cortar); en celular, la vertical original.
 type BotonCartel = { nombre: string; onClick?: () => void };
-const CARTEL_ANCHO = { src: "/orquestador/navidad-cartel-ancho.webp", w: 2060, h: 1000, x: 84, ys: [320, 485, 650, 813] };
+const CARTEL_ANCHO = { src: CARTEL_NAVIDAD_ANCHO, w: 2060, h: 998, x: 88, ys: [335, 505, 660, 820] };
 const CARTEL_ALTO = { src: "/orquestador/navidad-cartel.webp", w: 1173, h: 1466, x: 44, ys: [425, 590, 755, 918] };
 
 function CartelNavidad({ cartel, botones, className, style }: { cartel: typeof CARTEL_ANCHO; botones: BotonCartel[]; className: string; style?: CSSProperties }) {
@@ -803,12 +803,6 @@ function CartelNavidad({ cartel, botones, className, style }: { cartel: typeof C
       />
 
 
-      {/* fundido verde sobre los adornos superiores del cartel: el marco
-          de las esquinas de la pantalla es el que se ve, como abajo */}
-      <div className="pointer-events-none absolute left-0 top-0 h-[34%] w-[19%]" aria-hidden="true"
-        style={{ background: "radial-gradient(90% 90% at 30% 25%, #0a2a16 55%, transparent 100%)" }} />
-      <div className="pointer-events-none absolute right-0 top-0 h-[34%] w-[19%]" aria-hidden="true"
-        style={{ background: "radial-gradient(90% 90% at 70% 25%, #0a2a16 55%, transparent 100%)" }} />
       {/* lineas de conexion animadas: modulos -> sucursales (estelas doradas) */}
       <svg
         className="pointer-events-none absolute inset-0 h-full w-full"
@@ -958,8 +952,7 @@ export function Orquestador({ user, isSupremo: isSupremoProp, onGoBase, onGoSale
                   aria-hidden="true"
                   style={{ background: "radial-gradient(120% 90% at 50% 45%, transparent 55%, rgba(2,11,6,0.55) 100%)" }}
                 />
-                <MarcoNavidad />
-                <NieveNavidad />
+                      <NieveNavidad />
               </>
             );
           })()
