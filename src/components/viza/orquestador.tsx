@@ -107,29 +107,41 @@ function MonoNavidad({ className = "", style }: { className?: string; style?: CS
   );
 }
 
-// Título de la época, arriba del ecosistema.
+// Título de la época, arriba del ecosistema (estilo de la preview
+// aprobada por el dueño 2026-12-25: dorado elegante, lazos y ornamento).
 function TituloNavidad() {
   return (
-    <div className="relative z-20 flex flex-col items-center text-center px-4 pt-2 pb-1 select-none">
-      <div className="flex items-center gap-3">
-        <MonoNavidad className="h-7 w-10 -rotate-12" />
-        <p
-          className="text-[34px] sm:text-[44px] font-black leading-none tracking-tight"
-          style={{
-            background: "linear-gradient(180deg, #fff7e0 0%, #f3dfa8 38%, #d9b86b 62%, #b89853 100%)",
-            WebkitBackgroundClip: "text",
-            backgroundClip: "text",
-            color: "transparent",
-            filter: "drop-shadow(0 2px 10px rgba(217,184,107,0.35))",
-          }}
-        >
-          Feliz Natal
-        </p>
-        <MonoNavidad className="h-7 w-10 rotate-12" />
-      </div>
-      <p className="mt-1.5 text-[11px] sm:text-[12px] font-black uppercase tracking-[0.42em] text-emerald-200/90">
-        Equipe Viza Home
+    <div className="relative z-20 flex flex-col items-center text-center px-4 pt-1 pb-1 select-none">
+      <p
+        className="text-[46px] sm:text-[64px] leading-none"
+        style={{
+          fontFamily: "'Segoe Script', 'Brush Script MT', 'Playfair Display', Georgia, serif",
+          fontStyle: "italic",
+          fontWeight: 700,
+          background: "linear-gradient(180deg, #fff7e0 0%, #f6e3ac 35%, #e3c476 60%, #b89853 100%)",
+          WebkitBackgroundClip: "text",
+          backgroundClip: "text",
+          color: "transparent",
+          filter: "drop-shadow(0 3px 14px rgba(227,196,118,0.45))",
+          padding: "0 0.18em",
+        }}
+      >
+        Feliz Natal
       </p>
+      <div className="mt-1 flex items-center gap-3" aria-hidden="true">
+        <span className="h-px w-16 sm:w-24" style={{ background: "linear-gradient(90deg, transparent, #d9b86b)" }} />
+        <svg viewBox="0 0 24 24" className="h-4 w-4" fill="none" stroke="#e3c476" strokeWidth="1.6" strokeLinecap="round">
+          <path d="M12 2v20M3.5 7l17 10M20.5 7l-17 10M12 2l-2.5 3M12 2l2.5 3M12 22l-2.5-3M12 22l2.5-3" />
+        </svg>
+        <span className="h-px w-16 sm:w-24" style={{ background: "linear-gradient(90deg, #d9b86b, transparent)" }} />
+      </div>
+      <div className="mt-1.5 flex items-center gap-3">
+        <MonoNavidad className="h-6 w-9 -rotate-12" />
+        <p className="text-[12px] sm:text-[14px] font-bold uppercase tracking-[0.42em] text-amber-100/95">
+          Equipe Viza Home
+        </p>
+        <MonoNavidad className="h-6 w-9 rotate-12" />
+      </div>
       {/* guirnalda de lucecitas bajo el título */}
       <div className="mt-2.5 flex items-center gap-2.5" aria-hidden="true">
         {["#dc2626", "#f59e0b", "#22c55e", "#facc15", "#dc2626", "#22c55e", "#f59e0b", "#dc2626", "#facc15", "#22c55e", "#dc2626"].map((c, i) => (
@@ -140,6 +152,84 @@ function TituloNavidad() {
           />
         ))}
       </div>
+    </div>
+  );
+}
+
+// Marco de Navidad de la preview aprobada: ramas de pino con bolas rojas
+// y doradas, bayas y lucecitas en las cuatro esquinas de la pantalla.
+// Solo decoración (pointer-events-none), no tapa ni mueve nada.
+function EsquinaNavidad({ className = "", style }: { className?: string; style?: CSSProperties }) {
+  const agujas = Array.from({ length: 26 }, (_, i) => {
+    const t = i / 25;
+    const x = 8 + t * 150;
+    const y = 6 + t * t * 92;
+    const len = 34 - t * 14;
+    return { x, y, x2: x - len * 0.55, y2: y + len };
+  });
+  const agujas2 = Array.from({ length: 20 }, (_, i) => {
+    const t = i / 19;
+    const x = 6 + t * t * 96;
+    const y = 10 + t * 132;
+    const len = 30 - t * 12;
+    return { x, y, x2: x + len, y2: y - len * 0.4 };
+  });
+  return (
+    <svg viewBox="0 0 190 170" className={className} style={style} aria-hidden="true">
+      <defs>
+        <radialGradient id="bolaRoja" cx="35%" cy="30%" r="80%">
+          <stop offset="0%" stopColor="#fca5a5" />
+          <stop offset="35%" stopColor="#dc2626" />
+          <stop offset="100%" stopColor="#7f1d1d" />
+        </radialGradient>
+        <radialGradient id="bolaDorada" cx="35%" cy="30%" r="80%">
+          <stop offset="0%" stopColor="#fef3c7" />
+          <stop offset="40%" stopColor="#d9b86b" />
+          <stop offset="100%" stopColor="#92600f" />
+        </radialGradient>
+      </defs>
+      {agujas.map((a, i) => (
+        <line key={`a${i}`} x1={a.x} y1={a.y} x2={a.x2} y2={a.y2} stroke={i % 3 === 0 ? "#22c55e" : "#166534"} strokeWidth="3.4" strokeLinecap="round" opacity="0.95" />
+      ))}
+      {agujas2.map((a, i) => (
+        <line key={`b${i}`} x1={a.x} y1={a.y} x2={a.x2} y2={a.y2} stroke={i % 3 === 0 ? "#16a34a" : "#14532d"} strokeWidth="3.2" strokeLinecap="round" opacity="0.95" />
+      ))}
+      {/* nieve sobre las ramas */}
+      {[[30, 14], [74, 22], [118, 40], [16, 58], [26, 104]].map(([x, y], i) => (
+        <ellipse key={`n${i}`} cx={x} cy={y} rx="13" ry="4.5" fill="#ffffff" opacity="0.8" />
+      ))}
+      {/* bolas colgando */}
+      <line x1="52" y1="10" x2="52" y2="34" stroke="#d9b86b" strokeWidth="1.4" />
+      <circle cx="52" cy="52" r="18" fill="url(#bolaRoja)" />
+      <circle cx="45" cy="44" r="5" fill="#ffffff" opacity="0.55" />
+      <line x1="104" y1="16" x2="104" y2="36" stroke="#d9b86b" strokeWidth="1.4" />
+      <circle cx="104" cy="51" r="15" fill="url(#bolaDorada)" />
+      <circle cx="98" cy="44" r="4" fill="#ffffff" opacity="0.6" />
+      <circle cx="30" cy="96" r="13" fill="url(#bolaRoja)" />
+      <circle cx="25" cy="90" r="3.6" fill="#ffffff" opacity="0.55" />
+      <circle cx="76" cy="86" r="10" fill="url(#bolaDorada)" />
+      {/* bayas rojas */}
+      {[[66, 70], [74, 78], [60, 80], [128, 66], [136, 74], [40, 128], [48, 136]].map(([x, y], i) => (
+        <circle key={`ba${i}`} cx={x} cy={y} r="4" fill="#dc2626" stroke="#7f1d1d" strokeWidth="0.7" />
+      ))}
+      {/* lucecitas cálidas */}
+      {[[88, 34], [140, 52], [22, 76], [58, 116], [112, 84]].map(([x, y], i) => (
+        <circle key={`l${i}`} cx={x} cy={y} r="3" fill="#fde68a">
+          <animate attributeName="opacity" values="0.35;1;0.35" dur="1.8s" begin={`${i * 0.3}s`} repeatCount="indefinite" />
+        </circle>
+      ))}
+    </svg>
+  );
+}
+
+function MarcoNavidad() {
+  const base = "pointer-events-none absolute z-20 h-[130px] w-[145px] sm:h-[170px] sm:w-[190px] select-none";
+  return (
+    <div className="pointer-events-none absolute inset-0 overflow-hidden" aria-hidden="true">
+      <EsquinaNavidad className={`${base} left-0 top-0`} />
+      <EsquinaNavidad className={`${base} right-0 top-0`} style={{ transform: "scaleX(-1)" }} />
+      <EsquinaNavidad className={`${base} bottom-0 left-0`} style={{ transform: "scaleY(-1)" }} />
+      <EsquinaNavidad className={`${base} bottom-0 right-0`} style={{ transform: "scale(-1, -1)" }} />
     </div>
   );
 }
@@ -427,6 +517,9 @@ function SucursalBanner({ nombre, navidad = false }: { nombre: string; navidad?:
 // Cartel de la Casa Central: va arriba de la fachada real y aclara que la
 // Central está en el primer piso y abajo está el salón de Katuete.
 function CentralBanner({ navidad = false }: { navidad?: boolean }) {
+  // En Navidad la Central va sin la placa dorada (preview aprobada por
+  // el dueño 2026-12-25); el resto del año el cartel sigue igual.
+  if (navidad) return null;
   return (
     <div
       className="relative h-full w-full rounded-xl px-4 flex items-center justify-center text-center gap-2.5 select-none"
@@ -684,7 +777,7 @@ export function Orquestador({ user, isSupremo: isSupremoProp, onGoBase, onGoSale
         // En época de Navidad el fondo negro pasa a verde oscuro
         // navideño (como las referencias); el resto del año, negro puro.
         background: navidad
-          ? "radial-gradient(1100px 620px at 50% -8%, #14532d 0%, #0a2e1a 42%, #04170d 78%, #020b06 100%)"
+          ? "radial-gradient(900px 480px at 50% 0%, rgba(217,184,107,0.20) 0%, transparent 60%), radial-gradient(1100px 620px at 50% -8%, #14532d 0%, #0a2e1a 42%, #04170d 78%, #020b06 100%)"
           : "#000000",
       }}
     >
@@ -696,6 +789,7 @@ export function Orquestador({ user, isSupremo: isSupremoProp, onGoBase, onGoSale
         }}
       />
       {navidad && <NieveNavidad />}
+      {navidad && <MarcoNavidad />}
 
       {/* ─── Barra superior ─── */}
       {/* Barra superior */}
