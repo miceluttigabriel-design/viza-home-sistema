@@ -146,6 +146,22 @@ export async function POST(req: NextRequest) {
       );
     }
 
+    // REGLA DEL 50% (2026-12-28, dueño vía Vilmar): el 50% del crédito tiene
+    // que entrar dentro de los 6 meses; si no, el PDF no se genera.
+    if (
+      typeof body.totalPagado6Meses === "number" &&
+      body.totalContado > 0 &&
+      body.totalPagado6Meses < body.totalContado * 0.5
+    ) {
+      const faltan = Math.round(body.totalContado * 0.5 - body.totalPagado6Meses);
+      return NextResponse.json(
+        {
+          error: `No llega al 50% en 6 meses: faltan Gs ${faltan.toLocaleString("es-PY")}. Subí la entrada o adelantá un refuerzo.`,
+        },
+        { status: 400 }
+      );
+    }
+
     const doc = new jsPDF({ unit: "pt", format: "a4" });
     const pageW = doc.internal.pageSize.getWidth();
     const pageH = doc.internal.pageSize.getHeight();

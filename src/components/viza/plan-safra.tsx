@@ -341,10 +341,15 @@ export function PlanSafra({ sucursalMia }: { sucursalMia?: string | null }) {
       toast.error("⚠️ El valor del casco no puede ser mayor al total de productos.");
       return;
     }
-    // REGLA DEL 50% ELIMINADA (Task 82, pedido del dueño): el plan Safra se
-    // calcula TODO AUTOMÁTICO (entrada, refuerzos y pago final con la misma
-    // lógica) y NUNCA bloquea la generación del presupuesto. Solo quedan las
-    // validaciones de integridad: cliente, fechas de refuerzos, casco y saldo en 0.
+    // REGLA DEL 50% (2026-12-28, dueño vía Vilmar): el 50% del crédito tiene
+    // que entrar dentro de los 6 meses. Si no cumple, el PDF NO se genera y
+    // el aviso dice cuánto falta y hasta qué fecha tiene que entrar.
+    if (!cumple50) {
+      toast.error(
+        `Faltan Gs ${faltanPara50.toLocaleString("es-PY")} para llegar al 50% dentro de los 6 meses (hasta el ${fmtFechaPY(sumarMesesISO(fechaBasePlan, 6))}). Subí la entrada o adelantá un refuerzo.`
+      );
+      return;
+    }
     if (!cuadra) {
       toast.error(
         `El saldo final debe ser 0. Saldo actual: Gs ${saldoFinal.toLocaleString()}`
@@ -1056,7 +1061,7 @@ export function PlanSafra({ sucursalMia }: { sucursalMia?: string | null }) {
           fecha y trae un botón CORREGIR que deja la fecha válida en un click.
           Sigue bloqueando igual que antes (no cambia ninguna validación),
           solo que ahora el motivo se entiende y se resuelve sin ayuda. */}
-      {productos.length > 0 && (!cuadra || refuerzos.some(refuerzoFueraDeRango)) && (
+      {productos.length > 0 && (!cuadra || !cumple50 || refuerzos.some(refuerzoFueraDeRango)) && (
         <div className="space-y-3">
           {refuerzos.some(refuerzoFueraDeRango) && (
             <div className="rounded-xl border-2 border-rose-300 bg-rose-50 overflow-hidden">
@@ -1102,6 +1107,21 @@ export function PlanSafra({ sucursalMia }: { sucursalMia?: string | null }) {
                   presupuesto se habilita.
                 </p>
               </div>
+            </div>
+          )}
+
+          {!cumple50 && (
+            <div className="rounded-xl border-2 border-rose-300 bg-rose-50 p-4 space-y-1">
+              <p className="text-sm font-extrabold text-rose-900">
+                No llega al 50% en 6 meses
+              </p>
+              <p className="text-sm text-rose-900 leading-relaxed">
+                Faltan <b>Gs {faltanPara50.toLocaleString("es-PY")}</b> para llegar al
+                50% del crédito dentro de los 6 meses (hasta el{" "}
+                <b>{fmtFechaPY(sumarMesesISO(fechaBasePlan, 6))}</b>). Subí la{" "}
+                <b>ENTRADA</b> o adelantá un <b>refuerzo</b> a esa fecha. Sin eso, el
+                presupuesto no se genera.
+              </p>
             </div>
           )}
 
