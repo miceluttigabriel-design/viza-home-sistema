@@ -282,8 +282,9 @@ export async function GET(req: NextRequest) {
     // No se borra NADA de la tabla: el admin sigue viendo el valor y la fecha
     // para renovarlo. Los presupuestos ya emitidos y los carritos en curso no
     // se tocan (la evidencia del premio queda igual que siempre).
+    const esVistaVentas = searchParams.get("vista") === "ventas";
     const hashtagsSalida = (() => {
-      if (veBaseCompleta) return hashtagsMap;
+      if (veBaseCompleta && !esVistaVentas) return hashtagsMap;
       const hoy = hoyParaguay();
       const filtrado = new Map<string, { valor: number | null; fecha: string | null }>();
       for (const [pid, h] of hashtagsMap) {

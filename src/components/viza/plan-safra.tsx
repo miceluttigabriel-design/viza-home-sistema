@@ -173,7 +173,7 @@ export function PlanSafra({ sucursalMia }: { sucursalMia?: string | null }) {
     setLoadingSearch(true);
     try {
       const res = await fetch(
-        `/api/products?search=${encodeURIComponent(q)}&pageSize=10`
+        `/api/products?vista=ventas&search=${encodeURIComponent(q)}&pageSize=10`
       );
       const data = await res.json();
       setSearchResults(data.products || []);

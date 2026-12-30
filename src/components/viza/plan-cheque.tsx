@@ -64,7 +64,7 @@ export function PlanCheque({ sucursalMia }: { sucursalMia?: string | null }) {
     if (!q.trim()) { setSearchResults([]); return; }
     setLoadingSearch(true);
     try {
-      const res = await fetch(`/api/products?search=${encodeURIComponent(q)}&pageSize=10`);
+      const res = await fetch(`/api/products?vista=ventas&search=${encodeURIComponent(q)}&pageSize=10`);
       const data = await res.json();
       setSearchResults(data.products || []);
     } catch { } finally { setLoadingSearch(false); }

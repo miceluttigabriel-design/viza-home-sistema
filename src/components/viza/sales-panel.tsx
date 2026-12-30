@@ -512,7 +512,7 @@ export function SalesPanel({ user, isSupremo, onGoBase, onGoOrquestador }: Sales
     }
     setLoadingSearch(true);
     try {
-      const res = await fetch(`/api/products?search=${encodeURIComponent(q)}&pageSize=10`);
+      const res = await fetch(`/api/products?vista=ventas&search=${encodeURIComponent(q)}&pageSize=10`);
       const data = await res.json();
       setSearchResults(data.products || []);
     } catch {
@@ -566,7 +566,7 @@ export function SalesPanel({ user, isSupremo, onGoBase, onGoOrquestador }: Sales
     setCargandoEtiqueta(true);
     try {
       const res = await fetch(
-        `/api/products?etiquetaColor=${encodeURIComponent(id)}&pageSize=100&page=${page}`
+        `/api/products?vista=ventas&etiquetaColor=${encodeURIComponent(id)}&pageSize=100&page=${page}`
       );
       const data = await res.json();
       const nuevos: Product[] = data.products || [];
